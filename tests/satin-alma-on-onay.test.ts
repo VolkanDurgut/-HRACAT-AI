@@ -122,7 +122,7 @@ test("toplu onay maili: departman tablosu + tedarikçiye göre kalemler, TEST ko
   assert.match(m.html, /satin-alma\?toplu=00000000-0000-4000-8000-000000000001/);
   assert.match(m.html, /DENEME MARKET <span[^>]*>· 2 kalem/);
   assert.match(m.html, /Eldiven &lt;büyük&gt;/, "HTML kaçışı");
-  assert.ok(m.html.indexOf("MUTFAK") < m.html.indexOf("KANTAR"));
+  assert.ok(m.html.indexOf("Mutfak") < m.html.indexOf("Kantar"), "28.11.2026: departman kısa adı");
   assert.doesNotMatch(m.html, /undefined/);
   assert.match(topluOnayMaili({ ...t, test: true }).konu, /^\[TEST\] /);
 });

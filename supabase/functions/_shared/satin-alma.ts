@@ -227,6 +227,128 @@ export function listeOzeti(l: Pick<SaListe, "kalemler">) {
 }
 
 // ---------------------------------------------------------------------------
+// 28.11.2026 BIRLESIK TOPLU LISTE. Kullanici: "Ayni siparisler birlestirilmeli ve yaninda da
+// hangi departmanlarin ne kadar dahil oldugu da belirtilmeli." Yalniz GORUNUM: veritabaninda
+// kalemler departman (form) bazinda ayri kalir; karar yine kalem bazinda kaydedilir.
+// ---------------------------------------------------------------------------
+
+const trBasHarf = (w: string) => w.charAt(0).toLocaleUpperCase("tr-TR") + w.slice(1).toLocaleLowerCase("tr-TR");
+
+/** Departman kisa adi: "UNEX GIDA- LOJİSTİK" -> "Lojistik", "UNEXLİDAS- İDARİ BİNA" -> "Unex Lidaş"
+ * (kullanici 28.11.2026: Idari Bina = Unex Lidas). Diger Lidas departmanlari "Unex Lidaş · <ad>". */
+export function departmanKisaAd(ad: string | null | undefined): string {
+  const t = (ad || "").replace(/\s+/g, " ").trim();
+  if (!t) return "-";
+  const m = t.match(/^UNEX\s*(GIDA|L[İI]DA[SŞ])\s*-\s*(.+)$/i);
+  if (!m) return t.split(" ").map(trBasHarf).join(" ");
+  const ad2 = m[2].split(" ").map(trBasHarf).join(" ");
+  if (/GIDA/i.test(m[1])) return ad2;
+  return ad2 === "İdari Bina" ? "Unex Lidaş" : `Unex Lidaş · ${ad2}`;
+}
+
+/** Birlesik satir: ayni tedarikci + ayni urun (urunNorm) + ayni birim. Birimi farkli olan ayri satir. */
+export type BirlesikSatir<T extends { k: SaKalem; departman: string }> = {
+  anahtar: string;
+  /** Ilk kalem (urun adi, kategori, tedarikci, birim bundan) */
+  k: SaKalem;
+  toplam: number;
+  acil: boolean;
+  paylar: T[];
+};
+
+export function birlesikSatirlar<T extends { k: SaKalem; departman: string }>(satirlar: T[]): BirlesikSatir<T>[] {
+  const m = new Map<string, BirlesikSatir<T>>();
+  for (const s of satirlar) {
+    const anahtar = `${kalemAnahtari(s.k.urun, s.k.tedarikci)}|${s.k.birim}`;
+    let b = m.get(anahtar);
+    if (!b) { b = { anahtar, k: s.k, toplam: 0, acil: false, paylar: [] }; m.set(anahtar, b); }
+    b.paylar.push(s);
+    b.toplam = Math.round((b.toplam + Number(s.k.miktar)) * 100) / 100;
+    if (s.k.aciliyet === "acil") b.acil = true;
+  }
+  return Array.from(m.values());
+}
+
+const yuvarla2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * "Degistirerek onayla" birlesik satirda yeni toplami departmanlara dagitir (kullanici 28.11.2026,
+ * "departman sayisina bolunsun"):
+ *  1. Toplam departmanlara ESIT bolunur.
+ *  2. Azaltmada hicbir departman istediginden FAZLA almaz; artan pay digerlerine gecer.
+ *  3. Talepler tam sayiysa sonuc tam sayi; kalan birim EN COK isteyene (esitse ilk forma) verilir.
+ * Artirmada fark esit eklenir (kalan birim yine en cok isteyene). 0 pay = o departmana verilmez.
+ */
+export function esitDagit(toplam: number, talepler: number[]): number[] {
+  const n = talepler.length;
+  if (!n || !Number.isFinite(toplam) || toplam < 0) return talepler.map(() => 0);
+  const toplamTalep = talepler.reduce((a, b) => a + b, 0);
+  const tamSayi = Number.isInteger(toplam) && talepler.every(Number.isInteger);
+  if (yuvarla2(toplam) === yuvarla2(toplamTalep)) return [...talepler];
+  const sira = talepler.map((t, i) => ({ t, i })).sort((a, b) => b.t - a.t || a.i - b.i).map((x) => x.i);
+  let pay: number[];
+  if (toplam < toplamTalep) {
+    pay = talepler.map(() => 0);
+    let acik = talepler.map((_, i) => i);
+    let kalan = toplam;
+    while (acik.length) {
+      const esit = kalan / acik.length;
+      const dolan = acik.filter((i) => talepler[i] <= esit);
+      if (!dolan.length) { for (const i of acik) pay[i] = esit; break; }
+      for (const i of dolan) { pay[i] = talepler[i]; kalan -= talepler[i]; }
+      acik = acik.filter((i) => !dolan.includes(i));
+    }
+  } else {
+    const ek = (toplam - toplamTalep) / n;
+    pay = talepler.map((t) => t + ek);
+  }
+  if (tamSayi) {
+    const taban = pay.map((p) => Math.floor(p + 1e-9));
+    let kalanBirim = toplam - taban.reduce((a, b) => a + b, 0);
+    const azaltma = toplam < toplamTalep;
+    for (let tur = 0; kalanBirim > 0 && tur < n * 2; tur++) {
+      for (const i of sira) {
+        if (kalanBirim <= 0) break;
+        if (azaltma && taban[i] + 1 > talepler[i]) continue;
+        taban[i] += 1; kalanBirim -= 1;
+      }
+    }
+    return taban;
+  }
+  const yuv = pay.map(yuvarla2);
+  const fark = yuvarla2(toplam - yuv.reduce((a, b) => a + b, 0));
+  if (fark) yuv[sira[0]] = yuvarla2(yuv[sira[0]] + fark);
+  return yuv;
+}
+
+/** Son siparis (28.11.2026): urun en son ne zaman, ne kadar, hangi departmana onaylandi. */
+export type SonSiparis = { tarih: string; miktar: number | string; birim: Birim; departman: string; liste_no: string | null };
+export const sonSiparisAnahtari = (urun: string | null | undefined, test?: boolean) => `${test ? 1 : 0}|${urunNorm(urun)}`;
+
+/** Sonuclanan listelerden (tum departmanlar) urun -> son onaylanan siparis. Test ve gercek ayri tutulur. */
+export function sonSiparisHaritasi(listeler: Pick<SaListe, "test" | "karar_zamani" | "departman" | "liste_no" | "kalemler" | "durum">[]): Map<string, SonSiparis> {
+  const m = new Map<string, SonSiparis>();
+  for (const l of listeler) {
+    if (l.durum !== "sonuclandi" || !l.karar_zamani) continue;
+    for (const k of l.kalemler || []) {
+      if (k.karar !== "onaylandi" || !urunNorm(k.urun)) continue;
+      const a = sonSiparisAnahtari(k.urun, l.test);
+      const once = m.get(a);
+      if (!once || once.tarih < l.karar_zamani) {
+        m.set(a, { tarih: l.karar_zamani, miktar: onayliMiktar(k), birim: k.birim, departman: l.departman, liste_no: l.liste_no });
+      }
+    }
+  }
+  return m;
+}
+
+/** "14.11.2026 · 2 koli · Muhasebe" */
+export function sonSiparisYazi(s: SonSiparis): string {
+  const gun = saTarih(s.tarih).split(" ")[0];
+  return `${gun} · ${miktarBirim({ miktar: s.miktar, birim: s.birim })} · ${departmanKisaAd(s.departman)}`;
+}
+
+// ---------------------------------------------------------------------------
 // Mail (27.10.2026 kurumsal belge tasarimi)
 // ---------------------------------------------------------------------------
 // Kullanici: "bu tasarimi begenmedim; liste buyuk olursa her turlu sigiyor degil mi?"
@@ -346,10 +468,17 @@ ${dugme(asama === "on_onay" ? "Ön onay ekranını aç" : "Talebi incele ve kara
   return { konu: testKonu(l, konu), html: cerceve(asama === "on_onay" ? "TALEP FORMU · ÖN ONAY" : "SATIN ALMA TALEP FORMU", l.liste_no || "", govde, l.test) };
 }
 
-/** Toplu liste kalem tablosu: departman sutunlu (tedarikci grubunun icinde) */
+/** Toplu liste kalem tablosu (28.11.2026 birlesik): ayni urun TEK satir, toplam miktar +
+ * departman paylari ("Muhasebe: 3 koli · Nuray Helvacı"). Aciklamalar departmanin payinda. */
 function topluKalemTablosu(satirlar: { k: SaKalem; departman: string }[]): string {
-  const govde = satirlar.map(({ k, departman }, i) => `<tr><td class="s n">${i + 1}</td>${urunHucresi(k, false)}<td class="s">${kacis(departman)}</td><td class="r"><b>${kacis(miktarBirim(k))}</b></td><td class="n">${oncelik(k)}</td><td>${kacis(k.talep_eden)}</td></tr>`).join("\n");
-  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th>Departman</th><th class="r">Miktar</th><th>Öncelik</th><th>Talep eden</th></tr>\n${govde}</table>`;
+  const govde = birlesikSatirlar(satirlar).map((b, i) => {
+    const tek = b.paylar.length === 1;
+    const paylar = b.paylar.map(({ k, departman }) =>
+      `<span style="display:block;white-space:nowrap;"><b>${kacis(departmanKisaAd(departman))}</b>${tek ? "" : `: ${kacis(miktarBirim(k))}`}<span style="color:#5B6275;"> · ${kacis(k.talep_eden)}</span></span>${!tek && k.aciklama ? `<span class="a">${kacis(k.aciklama)}</span>` : ""}`).join("");
+    const urun = `<td>${kacis(b.k.urun)}${tek && b.k.aciklama ? `<span class="a">${kacis(b.k.aciklama)}</span>` : ""}${tek ? "" : `<span class="a">${b.paylar.length} departman birleşik</span>`}</td>`;
+    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: b.toplam, birim: b.k.birim }))}</b></td><td class="s">${paylar}</td><td class="n">${b.acil ? `<span class="acil">ACİL</span>` : `<span class="s">Normal</span>`}</td></tr>`;
+  }).join("\n");
+  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th><th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
 }
 
 /** 21.11.2026: Volkan Bey haftalik toplu listeyi olusturdu -> bbt@ (TEK mail, tum departmanlar). */
@@ -359,11 +488,11 @@ export function topluOnayMaili(t: SaToplu): { konu: string; html: string } {
   const satirlar = t.listeler.flatMap((l) => (l.kalemler || []).map((k) => ({ k, departman: l.departman, tedarikci: k.tedarikci })));
   const gruplar = tedarikciGruplari(satirlar);
   const formlar = `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;"><tr><th>Departman</th><th>Talep no</th><th>Gönderen</th><th>Gönderim</th><th class="r">Kalem</th></tr>
-${t.listeler.map((l) => { const lo = listeOzeti(l); return `<tr><td>${kacis(l.departman)}</td><td class="n">${kacis(l.liste_no || "-")}</td><td>${kacis(l.gonderen_ad || "-")}</td><td class="n s">${kacis(saTarih(l.gonderim_zamani))}</td><td class="r">${lo.toplam}${lo.acil ? ` <span class="acil">· ${lo.acil} ACİL</span>` : ""}</td></tr>`; }).join("\n")}</table>`;
-  const govde = `${giris(`Bu haftanın satın alma talepleri <b>tek listede</b> onayınıza sunuldu. Tüm departmanların kalemlerini tek ekranda onaylayabilir, miktarını değiştirebilir ya da reddedebilirsiniz.`)}
+${t.listeler.map((l) => { const lo = listeOzeti(l); return `<tr><td>${kacis(departmanKisaAd(l.departman))}</td><td class="n">${kacis(l.liste_no || "-")}</td><td>${kacis(l.gonderen_ad || "-")}</td><td class="n s">${kacis(saTarih(l.gonderim_zamani))}</td><td class="r">${lo.toplam}${lo.acil ? ` <span class="acil">· ${lo.acil} ACİL</span>` : ""}</td></tr>`; }).join("\n")}</table>`;
+  const govde = `${giris(`Bu haftanın satın alma talepleri <b>tek listede</b> onayınıza sunuldu. Aynı ürünler tek satırda birleştirildi; yanında hangi departmanın ne kadar istediği yazıyor. Kalemleri tek ekranda onaylayabilir, miktarını değiştirebilir ya da reddedebilirsiniz; birleşik satırda miktarı değiştirirseniz yeni toplam departmanlara eşit dağıtılır (hiçbir departman istediğinden fazla almaz).`)}
 ${bilgiTablosu([["Toplu liste no", t.toplu_no], ["Sunulma", saTarih(t.olusturma)], ["Departman", String(o.departman)], ["Talep formu", String(o.form)], ["Kalem", String(o.kalem)], ["Acil kalem", o.acil ? String(o.acil) : "Yok"]])}
 ${baslik(`Talep formları (${o.form})`)}${formlar}
-${baslik(`Kalemler (${o.kalem}) · tedarikçiye göre`)}${gruplar.map((g) => `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem</span></p>${topluKalemTablosu(g.kalemler)}`).join("\n")}
+${baslik(`Kalemler (${o.kalem} kalem · ${birlesikSatirlar(satirlar).length} satır) · tedarikçiye göre`)}${gruplar.map((g) => { const sat = birlesikSatirlar(g.kalemler).length; return `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem${sat < g.kalemler.length ? ` · ${sat} satır (aynı ürünler birleştirildi)` : ""}</span></p>${topluKalemTablosu(g.kalemler)}`; }).join("\n")}
 ${dugme("Toplu listeyi incele ve karar ver", topluAdresi(t.id))}`;
   return { konu: t.test ? `[TEST] ${konu}` : konu, html: cerceve("TOPLU SATIN ALMA LİSTESİ", t.toplu_no, govde, t.test === true) };
 }

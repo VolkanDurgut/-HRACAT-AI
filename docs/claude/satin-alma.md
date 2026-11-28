@@ -301,3 +301,28 @@
   açıklama (`tedarikciNotAyir`; önce not tedarikçi adına yapışıp ayrı grup açıyordu). Birimler +
   `sise` (Şişe), `kavanoz` (Kavanoz): CHECK, `sa_token_kalem_ekle`, `BIRIMLER`, `BIRIM_ESLER` birlikte.
 - Testler: `tests/satin-alma-on-onay.test.ts`.
+
+## 28.11.2026 Birleşik toplu liste, eşit dağıtım, son sipariş, tedarikçi PDF
+
+- Kullanıcı: "Aynı siparişler birleştirilmeli ve yanında da hangi departmanların ne kadar dahil
+  olduğu da belirtilmeli." YALNIZ GÖRÜNÜM: veritabanında kalemler form bazında ayrı kalır,
+  karar kalem bazında kaydedilir (`sa_karar_ver` değişmedi, migration yok).
+- `_shared/satin-alma.ts`: `birlesikSatirlar` (anahtar = tedarikçi + `urunNorm` + birim; birimi
+  farklı olan ayrı satır), `departmanKisaAd` ("UNEX GIDA- LOJİSTİK" → "Lojistik",
+  "UNEXLİDAS- İDARİ BİNA" → "Unex Lidaş", kullanıcı kararı), `esitDagit`, `sonSiparisHaritasi`.
+- `esitDagit(toplam, talepler)` (kullanıcı onayı 28.11): toplam departmanlara EŞİT bölünür;
+  azaltmada kimse istediğinden fazla almaz (artan pay diğerlerine); talepler tam sayıysa sonuç
+  tam sayı, kalan birim en çok isteyene (eşitse ilk forma). 0 pay = o kalem "Toplu onayda miktar
+  azaltıldı" nedeniyle reddedilir. Artırmada fark eşit eklenir.
+- Karar ekranı (toplu): 2+ departmanlı ürün `birlesikSatiri` (Onayla / Değiştir / Reddet tüm
+  paylara). Değiştir: "Yeni toplam" → eşit dağıtım → paylar tek tek düzeltilebilir (0 = verilmez).
+  Tek departmanlı satır eski `kalemSatiri`. Ön onay "Toplu listeyi önizle" de birleşik.
+- Son sipariş: tüm departmanlarda ürünün en son onaylanan siparişi ("14.11.2026 · 2 koli ·
+  Muhasebe"); test ve gerçek ayrı. Karar ekranında ve ön onay önizlemesinde.
+- `topluOnayMaili`: Toplam + "Departman payı" sütunu (talep eden payın yanında). Edge `satin-alma`
+  bu sürümle yeniden deploy edilmeli (deploy sonrası canlı = repo karşılaştırması).
+- Tedarikçi sipariş listesi PDF (`lib/satin-alma/tedarikci-liste.ts` + `tedarikci-pdf.ts`):
+  Unex logolu, departman bilgisi YOK, aynı ürün tek satır. Ön onay önizlemesinde "Sipariş listesi
+  önizle (PDF)" (talep miktarları, ÖNİZLEME filigranı); "Onaylı fişler" üstünde "Tedarikçi
+  sipariş listeleri" (son 3 toplu liste, onaylanan miktarlar). Avansas müşteri temsilcisine
+  e-postayla gönderim henüz YOK (adres bekleniyor; ilk gönderim test adresiyle).

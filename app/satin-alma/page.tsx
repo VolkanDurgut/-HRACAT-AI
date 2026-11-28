@@ -18,13 +18,15 @@ import { haftaKarsilastir, oncekiListeler, type HaftaRozeti } from "@/lib/satin-
 import { YaziAnimasyonu } from "@/components/yazi-animasyonu";
 import { ACCENT, CARD_BG, CARD_BORDER, PAGE_BG, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
 import {
-  BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, cekAdresi, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktarBirim, saTarih, tedarikciGruplari, talepAdresi, urunEslesme,
-  type SaKalem, type SaListe,
+  BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, birlesikSatirlar, cekAdresi, departmanKisaAd, esitDagit, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktarBirim, saTarih,
+  sonSiparisAnahtari, sonSiparisHaritasi, sonSiparisYazi, tedarikciGruplari, talepAdresi, urunEslesme,
+  type BirlesikSatir, type SaKalem, type SaListe, type SonSiparis,
 } from "@/supabase/functions/_shared/satin-alma";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
 import { bekleyenleriAyir, satinAlmaGunuMu, topluSanalListe, varsayilanDahil } from "@/lib/satin-alma/toplu";
 import { topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
+import { tedarikciListeleri } from "@/lib/satin-alma/tedarikci-liste";
 
 /**
  * SATIN ALMA (26.10.2026) - departman ihtiyac listelerinin onayi.
@@ -115,6 +117,8 @@ const girdiStil = { borderColor: CARD_BORDER, backgroundColor: CARD_BG } as Reac
 const TEST_ALICISI = "test";
 /** Hizli red nedenleri (tek tik; istenirse elle yazilir). */
 const RED_NEDENLERI = ["Stokta var", "Bütçe dışı", "Gerekli değil", "Ertelendi"];
+/** 28.11.2026: birlesik satirda toplam azaltilinca payi 0'a dusen departmanin red nedeni */
+const KUCULTME_NEDENI = "Toplu onayda miktar azaltıldı";
 
 function TestRozeti() {
   return <span className="ml-2 align-middle text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 tracking-wide" title={`Test departmanı: e-postalar yalnızca ${TEST_ALICISI} adresine gider`}>TEST</span>;
@@ -178,6 +182,8 @@ function SatinAlmaIcerik() {
   const sonuclananlar = useMemo(() => listeler.filter((l) => l.durum === "sonuclandi"), [listeler]);
   const taslaklar = useMemo(() => new Map(listeler.filter((l) => l.durum === "taslak").map((l) => [l.departman_id, l])), [listeler]);
   const kalemNotlari = useMemo(() => kalemNotlariHesapla(bekleyenler, sonuclananlar), [bekleyenler, sonuclananlar]);
+  // 28.11.2026: urun en son ne zaman / ne kadar / hangi departmana onaylandi (tum departmanlar)
+  const sonSiparisler = useMemo(() => sonSiparisHaritasi(sonuclananlar), [sonuclananlar]);
 
   // Mail'deki "Listeyi incele" baglantisi: ?liste=<id> / ?toplu=<id> -> ilgili sekme + kaydir.
   // 21.11.2026: baglanti yoksa yonetici (Volkan Bey) on onayda form varsa "Ön onay" sekmesiyle acar.
@@ -261,7 +267,7 @@ function SatinAlmaIcerik() {
         ))}
       </div>
 
-      {sekme === "on_onay" && <OnOnayPaneli listeler={onOnaylar} onDegisti={(mesaj, tur, sekmeye) => { showToast(mesaj, tur); if (sekmeye) setSekme(sekmeye); getir(true); }} />}
+      {sekme === "on_onay" && <OnOnayPaneli listeler={onOnaylar} sonSiparisler={sonSiparisler} onDegisti={(mesaj, tur, sekmeye) => { showToast(mesaj, tur); if (sekmeye) setSekme(sekmeye); getir(true); }} />}
 
       {sekme === "bekleyen" && (
         bekleyenler.length === 0
@@ -276,17 +282,18 @@ function SatinAlmaIcerik() {
                 return (
                   <KararKarti key={t.id} liste={{ ...liste, gonderim_maili: bilgi?.onay_maili ?? null, gonderim_maili_hata: bilgi?.onay_maili_hata ?? null, gonderen_ad: bilgi?.olusturan_email || liste.gonderen_ad, gonderim_zamani: bilgi?.olusturma || liste.gonderim_zamani }}
                     vurgulu={t.id === hedefToplu || t.listeler.some((l) => l.id === hedefListe)} onMailTekrar={mailTekrar} notlar={kalemNotlari} onceki={[]}
-                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id) }}
+                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id) }} sonSiparisler={sonSiparisler}
                     onKaydedildi={(mesaj, tur) => { showToast(mesaj, tur); getir(true); }} />
                 );
               })}
               {ayrik.tekler.map((l) => (
-                <KararKarti key={l.id} liste={l} vurgulu={l.id === hedefListe} onMailTekrar={mailTekrar} notlar={kalemNotlari} onceki={oncekiListeler(l, listeler)}
+                <KararKarti key={l.id} liste={l} vurgulu={l.id === hedefListe} onMailTekrar={mailTekrar} notlar={kalemNotlari} onceki={oncekiListeler(l, listeler)} sonSiparisler={sonSiparisler}
                   onKaydedildi={(mesaj, tur) => { showToast(mesaj, tur); getir(true); }} />
               ))}
             </div>
       )}
 
+      {sekme === "cek" && <TedarikciListeleriPaneli listeler={sonuclananlar} toplular={toplular} />}
       {sekme === "cek" && <CekListeleri listeler={sonuclananlar} departmanlar={departmanlar} hedef={hedefListe} onMailTekrar={mailTekrar} onDegisti={() => getir(true)} />}
 
       {sekme === "gecmis" && <DepartmanGecmisi listeler={sonuclananlar} departmanlar={departmanlar} />}
@@ -300,8 +307,9 @@ function SatinAlmaIcerik() {
 // 21.11.2026 ON ONAY (Volkan Bey): formlar hafta boyunca birikir; cumartesi toplu liste,
 // acilse tek form hemen Burak Bey'e. Kalem karari burada VERILMEZ (Burak Bey verir).
 // ---------------------------------------------------------------------------
-function OnOnayPaneli({ listeler, onDegisti }: {
+function OnOnayPaneli({ listeler, sonSiparisler, onDegisti }: {
   listeler: Liste[];
+  sonSiparisler: Map<string, SonSiparis>;
   onDegisti: (mesaj: string, tur: "success" | "error", sekmeye?: Sekme) => void;
 }) {
   // Varsayilan secimden FARKLI isaretlenenler (yeni gelen form varsayilanla secili gelir)
@@ -318,6 +326,8 @@ function OnOnayPaneli({ listeler, onDegisti }: {
   const departmanSayisi = new Set(secilenler.map((l) => l.departman)).size;
   const acilSayisi = kalemler.filter((k) => k.aciliyet === "acil").length;
   const gruplar = useMemo(() => tedarikciGruplari(kalemler), [kalemler]);
+  // 28.11.2026: onizleme Burak Bey'in gorecegi gibi BIRLESIK (ayni urun tek satir + departman paylari)
+  const satirSayisi = useMemo(() => gruplar.reduce((a, g) => a + birlesikSatirlar(g.kalemler.map((k) => ({ k, departman: k.departman }))).length, 0), [gruplar]);
   const cumartesi = satinAlmaGunuMu();
   const testSecili = secilenler.some((l) => l.test);
 
@@ -362,7 +372,7 @@ function OnOnayPaneli({ listeler, onDegisti }: {
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold text-white">Haftalık toplu alışveriş listesi {cumartesi && <span className="ml-1.5 align-middle text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 tracking-wide">BUGÜN SATIN ALMA GÜNÜ</span>}</p>
             <p className="text-xs mt-0.5" style={{ color: TEXT_MUTED }}>
-              Satın alma günü cumartesi. Seçili <b className="text-white">{secilenler.length} form</b> · {departmanSayisi} departman · <b className="text-white">{kalemler.length} kalem</b>{gruplar.some((g) => g.tedarikci) ? ` · ${gruplar.length} tedarikçi` : ""}
+              Satın alma günü cumartesi. Seçili <b className="text-white">{secilenler.length} form</b> · {departmanSayisi} departman · <b className="text-white">{kalemler.length} kalem</b>{satirSayisi < kalemler.length ? <> → <b className="text-white">{satirSayisi} satır</b> (aynı ürünler birleşik)</> : ""}{gruplar.some((g) => g.tedarikci) ? ` · ${gruplar.length} tedarikçi` : ""}
               {acilSayisi > 0 && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-400">{acilSayisi} ACİL</span>}
             </p>
           </div>
@@ -384,22 +394,37 @@ function OnOnayPaneli({ listeler, onDegisti }: {
         </p>
         {onizleme && secilenler.length > 0 && (
           <div data-testid="toplu-onizleme">
-            {gruplar.map((g) => (
-              <div key={g.tedarikci ?? "-"}>
-                <p className="px-4 sm:px-5 py-2 border-b text-sm font-bold text-white" style={{ borderColor: CARD_BORDER, backgroundColor: "rgba(255,255,255,0.03)" }}>
-                  {g.tedarikci ?? "Tedarikçi belirtilmemiş"} <span className="text-xs font-normal" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem</span>
-                </p>
-                <ul className="divide-y border-b" style={{ borderColor: CARD_BORDER }}>
-                  {g.kalemler.map((k) => (
-                    <li key={k.id} className="px-4 sm:px-5 py-1.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_120px_200px] gap-x-3 items-center text-sm" style={{ borderColor: CARD_BORDER }}>
-                      <span className="text-white break-words">{k.urun}{k.aciliyet === "acil" && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}{k.aciklama && <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{k.aciklama}</span>}</span>
-                      <span className="text-right font-semibold text-white whitespace-nowrap tabular-nums">{miktarBirim(k)}</span>
-                      <span className="hidden sm:block text-xs truncate" style={{ color: TEXT_MUTED }}><span className="text-white">{k.departman}</span> · {k.talep_eden}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <p className="px-4 sm:px-5 py-2 border-b text-[11px]" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+              Burak Bey listeyi bu şekilde görür: aynı ürün tek satırda, yanında departman payları. Tedarikçiye gidecek Unex logolu sipariş listesini her tedarikçinin satırından önizleyebilirsiniz (karar öncesi miktarlarla, ÖNİZLEME filigranlı).
+            </p>
+            {gruplar.map((g) => {
+              const birlesik = birlesikSatirlar(g.kalemler.map((k) => ({ k, departman: k.departman })));
+              return (
+                <div key={g.tedarikci ?? "-"}>
+                  <div className="px-4 sm:px-5 py-2 border-b flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: CARD_BORDER, backgroundColor: "rgba(255,255,255,0.03)" }}>
+                    <p className="text-sm font-bold text-white">
+                      {g.tedarikci ?? "Tedarikçi belirtilmemiş"} <span className="text-xs font-normal" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{birlesik.length < g.kalemler.length ? ` → ${birlesik.length} satır` : ""}</span>
+                    </p>
+                    {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme />}
+                  </div>
+                  <ul className="divide-y border-b" style={{ borderColor: CARD_BORDER }}>
+                    {birlesik.map((b) => {
+                      const son = sonSiparisler.get(sonSiparisAnahtari(b.k.urun, testSecili));
+                      return (
+                        <li key={b.anahtar} className="px-4 sm:px-5 py-1.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_120px_260px] gap-x-3 items-center text-sm" style={{ borderColor: CARD_BORDER }} data-testid="onizleme-satir">
+                          <span className="text-white break-words">{b.k.urun}{b.acil && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}
+                            {b.paylar.length === 1 && b.k.aciklama && <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{b.k.aciklama}</span>}
+                            {son && <SonSiparisEtiketi s={son} />}
+                          </span>
+                          <span className="text-right font-semibold text-white whitespace-nowrap tabular-nums">{miktarBirim({ miktar: b.toplam, birim: b.k.birim })}</span>
+                          <span className="hidden sm:block min-w-0"><PayCipleri b={b} /></span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -468,8 +493,8 @@ function OnOnayPaneli({ listeler, onDegisti }: {
 /** 21.11.2026: haftalik toplu liste karari - tum formlarin kalemleri TEK kartta (liste = sanal liste). */
 type TopluKarar = { listeler: Liste[]; kalemFormu: Map<string, Liste>; kalemOnceki: Map<string, Liste[]>; onMailTekrar: () => Promise<void> };
 
-function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki, toplu }: {
-  liste: Liste; vurgulu: boolean; notlar: Map<string, KalemNotlari>; onceki: Liste[];
+function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki, toplu, sonSiparisler }: {
+  liste: Liste; vurgulu: boolean; notlar: Map<string, KalemNotlari>; onceki: Liste[]; sonSiparisler: Map<string, SonSiparis>;
   onKaydedildi: (mesaj: string, tur: "success" | "error") => void;
   onMailTekrar: (l: Liste, tur: "gonderim" | "sonuc") => Promise<void>;
   toplu?: TopluKarar;
@@ -482,6 +507,8 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
   const [mailGonderiliyor, setMailGonderiliyor] = useState(false);
   const [kapali, setKapali] = useState<Set<string>>(() => new Set());
   const [yalnizDegisen, setYalnizDegisen] = useState(false);
+  // 28.11.2026 birlesik satir "Degistir": yeni toplam (metin) -> departmanlara esit dagitilir
+  const [birlesikToplam, setBirlesikToplam] = useState<Record<string, string>>({});
   const o = listeOzeti(liste);
   const onaySayisi = liste.kalemler.filter((k) => secim[k.id]?.karar === "onaylandi").length;
   const redSayisi = liste.kalemler.filter((k) => secim[k.id]?.karar === "reddedildi").length;
@@ -495,12 +522,26 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
   // 14.11.2026: gecen haftaya gore rozetler + tedarikci gruplari
   const rozetler = useMemo(() => new Map(liste.kalemler.map((k) => [k.id, haftaKarsilastir(k, toplu ? toplu.kalemOnceki.get(k.id) || [] : onceki)])), [liste.kalemler, onceki, toplu]);
   const karsilastirmaVar = toplu ? Array.from(toplu.kalemOnceki.values()).some((x) => x.length > 0) : onceki.length > 0;
-  const formAdi = (k: SaKalem) => toplu?.kalemFormu.get(k.id)?.departman;
+  const formAdi = (k: SaKalem) => { const d = toplu?.kalemFormu.get(k.id)?.departman; return d ? departmanKisaAd(d) : undefined; };
   const dikkat = (k: SaKalem) => k.aciliyet === "acil" || notlar.has(k.id) || !!rozetler.get(k.id)?.degisti;
   const degisenSayisi = liste.kalemler.filter(dikkat).length;
   const gruplar = useMemo(() => tedarikciGruplari(liste.kalemler), [liste.kalemler]);
   const gruplu = gruplar.some((g) => g.tedarikci);
-  const sira = useMemo(() => new Map(gruplar.flatMap((g) => g.kalemler).map((k, i) => [k.id, i + 1])), [gruplar]);
+  // 28.11.2026: toplu listede ayni urun (tedarikci + urun + birim) TEK satir; karar yine kalem bazinda
+  type BSatir = BirlesikSatir<{ k: SaKalem; departman: string }>;
+  const birlesikGruplar: Map<string, BSatir[] | null> = useMemo(() => new Map<string, BSatir[] | null>(gruplar.map((g) => [g.tedarikci ?? "-",
+    toplu ? birlesikSatirlar(g.kalemler.map((k) => ({ k, departman: toplu.kalemFormu.get(k.id)?.departman || "-" }))) : null])), [gruplar, toplu]);
+  const sira = useMemo(() => {
+    const m = new Map<string, number>();
+    let i = 0;
+    for (const g of gruplar) {
+      const b = birlesikGruplar.get(g.tedarikci ?? "-");
+      if (b) for (const x of b) { i += 1; for (const p of x.paylar) m.set(p.k.id, i); }
+      else for (const k of g.kalemler) { i += 1; m.set(k.id, i); }
+    }
+    return m;
+  }, [gruplar, birlesikGruplar]);
+  const satirToplami: number = Array.from(birlesikGruplar.values()).reduce((a: number, b) => a + (b ? b.length : 0), 0);
 
   const sec = (id: string, karar: KararSecimi["karar"], degistir = false) =>
     setSecim((s) => {
@@ -512,7 +553,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
       } };
     });
   const kararSec = (k: SaKalem): KararSecimi => ({ karar: "onaylandi", red_nedeni: "", degistir: false, onay_miktar: miktarYaz(k.miktar), onay_notu: "" });
-  const tumunu = () => setSecim(Object.fromEntries(liste.kalemler.map((k) => [k.id, kararSec(k)])));
+  const tumunu = () => { setBirlesikToplam({}); setSecim(Object.fromEntries(liste.kalemler.map((k) => [k.id, kararSec(k)]))); };
   // Hizli akis: once reddedilecekler isaretlenir, sonra karar verilmemis tum kalemler tek tikla onaylanir
   const kalanlariOnayla = (kalemler: SaKalem[] = liste.kalemler) =>
     setSecim((s) => ({ ...s, ...Object.fromEntries(kalemler.filter((k) => !s[k.id]).map((k) => [k.id, kararSec(k)])) }));
@@ -576,6 +617,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
               {KATEGORILER[k.kategori] ?? k.kategori}{k.aciklama ? ` · ${k.aciklama}` : ""}{!gruplu && k.tedarikci ? ` · Tedarikçi: ${k.tedarikci}` : ""}
               <span className="sm:hidden"> · <b className="text-white">{miktarBirim(k)}</b> · {formAdi(k) ? `${formAdi(k)} · ` : ""}{k.talep_eden}</span>
             </p>
+            {sonSiparisler.get(sonSiparisAnahtari(k.urun, liste.test)) && <SonSiparisEtiketi s={sonSiparisler.get(sonSiparisAnahtari(k.urun, liste.test)) as SonSiparis} />}
           </div>
           <span className="hidden sm:block text-sm text-right font-semibold text-white whitespace-nowrap tabular-nums">
             {degistir && yeniMiktar !== null && yeniMiktar !== Number(k.miktar)
@@ -640,6 +682,136 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
     );
   };
 
+  // 28.11.2026 BIRLESIK SATIR (toplu liste, 2+ departman): karar tum paylara birlikte uygulanir.
+  // "Degistir": yeni toplam esitDagit ile departmanlara dagitilir (kimse istediginden fazla almaz,
+  // tam sayi, kalan en cok isteyene); paylar tek tek duzeltilebilir, 0 pay = o departmana verilmez.
+  const birlesikSatiri = (b: BirlesikSatir<{ k: SaKalem; departman: string }>) => {
+    const ks = b.paylar.map((p) => p.k);
+    const ss = ks.map((k) => secim[k.id]);
+    const modDegistir = b.anahtar in birlesikToplam;
+    const hepsiOnay = !modDegistir && ss.every((x) => x?.karar === "onaylandi" && !x.degistir);
+    const hepsiRed = !modDegistir && ss.every((x) => x?.karar === "reddedildi");
+    const toplamMetni = birlesikToplam[b.anahtar] ?? "";
+    const yeniToplam = modDegistir ? (toplamMetni.trim() === "0" ? 0 : miktarOku(toplamMetni)) : null;
+    const modKapat = () => setBirlesikToplam((t) => { const y = { ...t }; delete y[b.anahtar]; return y; });
+    const payYazimi = (k: SaKalem, pay: number | string, once?: KararSecimi): KararSecimi => (String(pay).trim() === "0"
+      ? { karar: "reddedildi", red_nedeni: KUCULTME_NEDENI, degistir: false, onay_miktar: "0", onay_notu: "" }
+      : { karar: "onaylandi", red_nedeni: "", degistir: true, onay_miktar: typeof pay === "number" ? miktarYaz(pay) : pay, onay_notu: once?.onay_notu || "" });
+    const paylariYaz = (paylar: number[]) => setSecim((x) => ({ ...x, ...Object.fromEntries(ks.map((k, i) => [k.id, payYazimi(k, paylar[i], x[k.id])])) }));
+    const onayla = () => { modKapat(); setSecim((x) => ({ ...x, ...Object.fromEntries(ks.map((k) => [k.id, kararSec(k)])) })); };
+    const reddet = () => {
+      modKapat();
+      setSecim((x) => ({ ...x, ...Object.fromEntries(ks.map((k) => [k.id, { karar: "reddedildi", red_nedeni: x[k.id]?.karar === "reddedildi" && x[k.id].red_nedeni !== KUCULTME_NEDENI ? x[k.id].red_nedeni : "", degistir: false, onay_miktar: miktarYaz(k.miktar), onay_notu: "" } as KararSecimi])) }));
+    };
+    const degistirAc = () => { setBirlesikToplam((t) => ({ ...t, [b.anahtar]: miktarYaz(b.toplam) })); paylariYaz(ks.map((k) => Number(k.miktar))); };
+    const toplamYaz = (metin: string) => {
+      setBirlesikToplam((t) => ({ ...t, [b.anahtar]: metin }));
+      const n = metin.trim() === "0" ? 0 : miktarOku(metin);
+      if (n !== null) paylariYaz(esitDagit(n, ks.map((k) => Number(k.miktar))));
+    };
+    const payYaz = (id: string, metin: string) => {
+      const yeni = { ...secim, [id]: payYazimi(ks.find((k) => k.id === id) as SaKalem, metin, secim[id]) };
+      setSecim(yeni);
+      const degerler = ks.map((k) => (yeni[k.id]?.karar === "reddedildi" ? 0 : miktarOku(yeni[k.id]?.onay_miktar || "")));
+      if (degerler.every((d) => d !== null)) setBirlesikToplam((t) => ({ ...t, [b.anahtar]: miktarYaz(Math.round((degerler as number[]).reduce((a, c) => a + c, 0) * 100) / 100) }));
+    };
+    const notYaz = (metin: string) => setSecim((x) => ({ ...x, ...Object.fromEntries(ks.filter((k) => x[k.id]?.karar === "onaylandi").map((k) => [k.id, { ...x[k.id], onay_notu: metin }])) }));
+    const redNedeni = (n: string) => setSecim((x) => ({ ...x, ...Object.fromEntries(ks.map((k) => [k.id, { ...x[k.id], karar: "reddedildi", red_nedeni: n, degistir: false } as KararSecimi])) }));
+    const ortakNot = ks.map((k) => secim[k.id]).find((x) => x?.karar === "onaylandi")?.onay_notu || "";
+    const ortakRed = ss[0]?.red_nedeni || "";
+    const son = sonSiparisler.get(sonSiparisAnahtari(b.k.urun, liste.test));
+    const dugme = (aktif: boolean, renk: React.CSSProperties) => (aktif ? renk : { color: TEXT_MUTED });
+    return (
+      <li key={b.anahtar} className="px-4 sm:px-5 py-2" data-testid="birlesik-satir"
+        style={{ borderColor: CARD_BORDER, backgroundColor: hepsiRed ? "rgba(239,68,68,0.05)" : hepsiOnay || modDegistir ? "rgba(16,185,129,0.04)" : undefined }}>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[28px_minmax(0,1fr)_120px_150px_236px] gap-x-3 gap-y-1 items-center">
+          <span className="hidden sm:block text-xs text-right tabular-nums" style={{ color: TEXT_MUTED }}>{sira.get(ks[0].id)}</span>
+          <div className="min-w-0">
+            <p className="text-sm text-white break-words leading-snug">
+              <span className="font-semibold">{b.k.urun}</span>
+              {b.acil && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}
+              <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-px rounded whitespace-nowrap bg-sky-500/15 text-sky-300">{ks.length} departman birleşik</span>
+            </p>
+            <div className="mt-0.5"><PayCipleri b={b} /></div>
+            {son && <SonSiparisEtiketi s={son} />}
+            <p className="sm:hidden text-[11px]" style={{ color: TEXT_MUTED }}>Toplam <b className="text-white">{miktarBirim({ miktar: b.toplam, birim: b.k.birim })}</b></p>
+          </div>
+          <span className="hidden sm:block text-sm text-right font-semibold text-white whitespace-nowrap tabular-nums">
+            {modDegistir && yeniToplam !== null && yeniToplam !== b.toplam
+              ? <><span className="line-through font-normal mr-1.5" style={{ color: TEXT_MUTED }}>{miktarYaz(b.toplam)}</span><span className="text-emerald-400">{miktarBirim({ miktar: yeniToplam, birim: b.k.birim })}</span></>
+              : miktarBirim({ miktar: b.toplam, birim: b.k.birim })}
+          </span>
+          <span className="hidden sm:block text-xs" style={{ color: TEXT_MUTED }}>Toplam · {ks.length} departman</span>
+          <div className="flex justify-end" role="group" aria-label={`${b.k.urun} kararı (birleşik)`}>
+            <div className="inline-flex rounded-lg border overflow-hidden" style={{ borderColor: CARD_BORDER }}>
+              <button onClick={onayla} aria-pressed={hepsiOnay} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                style={dugme(hepsiOnay, { backgroundColor: "rgba(16,185,129,0.2)", color: "#34D399" })}>
+                <CheckCircle2 size={13} /> Onayla
+              </button>
+              <button onClick={degistirAc} aria-pressed={modDegistir} title="Toplamı değiştir; departmanlara eşit dağıtılır"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-l transition-colors"
+                style={{ borderColor: CARD_BORDER, ...dugme(modDegistir, { backgroundColor: "rgba(245,158,11,0.18)", color: "#FBBF24" }) }}>
+                <Pencil size={12} /> Değiştir
+              </button>
+              <button onClick={reddet} aria-pressed={hepsiRed} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-l transition-colors"
+                style={{ borderColor: CARD_BORDER, ...dugme(hepsiRed, { backgroundColor: "rgba(239,68,68,0.18)", color: "#F87171" }) }}>
+                <XCircle size={13} /> Reddet
+              </button>
+            </div>
+          </div>
+        </div>
+        {modDegistir && (
+          <div className="mt-1.5 sm:ml-[40px] space-y-1.5" data-testid="birlesik-degistir">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: TEXT_MUTED }}>
+                Yeni toplam
+                <input value={toplamMetni} inputMode="decimal" maxLength={12} aria-label={`${b.k.urun} yeni toplam`} onChange={(e) => toplamYaz(e.target.value)}
+                  className="w-20 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                  style={{ ...girdiStil, ...(yeniToplam === null ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                <span>{BIRIMLER[b.k.birim] ?? b.k.birim}</span>
+              </label>
+              <input value={ortakNot} maxLength={300} aria-label={`${b.k.urun} onay notu`} onChange={(e) => notYaz(e.target.value)}
+                placeholder="Onay notu (ör. Bu hafta yarısı alınsın)" className="flex-1 min-w-[200px] px-2.5 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30" style={girdiStil} />
+              {yeniToplam === null && <span className="text-[11px] text-red-400">Toplamı sayı olarak yazın</span>}
+            </div>
+            <p className="text-[11px]" style={{ color: TEXT_MUTED }}>Toplam departmanlara eşit dağıtıldı; hiçbir departman istediğinden fazla almaz. Payları aşağıdan düzeltebilirsiniz, 0 yazılan departmana verilmez.</p>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {b.paylar.map(({ k, departman }) => {
+                const x = secim[k.id];
+                const deger = x?.karar === "reddedildi" ? "0" : x?.onay_miktar ?? "";
+                const gecersiz = x?.karar === "onaylandi" && miktarOku(deger) === null;
+                return (
+                  <li key={k.id} className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: TEXT_MUTED }} data-testid="pay-duzelt">
+                    <span className="text-white font-medium">{departmanKisaAd(departman)}</span>
+                    <span>istedi {miktarYaz(k.miktar)} →</span>
+                    <input value={deger} inputMode="decimal" maxLength={12} aria-label={`${departmanKisaAd(departman)} payı`} onChange={(e) => payYaz(k.id, e.target.value)}
+                      className="w-14 px-1.5 py-0.5 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                      style={{ ...girdiStil, ...(gecersiz ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                    {x?.karar === "reddedildi" && <span className="text-red-400">verilmeyecek</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {hepsiRed && (
+          <div className="mt-1.5 sm:ml-[40px] flex flex-wrap items-center gap-1.5">
+            {RED_NEDENLERI.map((n) => (
+              <button key={n} onClick={() => redNedeni(ortakRed === n ? "" : n)} aria-pressed={ortakRed === n}
+                className="px-2 py-1 rounded-md border text-[11px] font-medium transition-colors"
+                style={ortakRed === n ? { borderColor: "rgba(239,68,68,0.55)", backgroundColor: "rgba(239,68,68,0.12)", color: "#F87171" } : { borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+                {n}
+              </button>
+            ))}
+            <input value={ortakRed} maxLength={300} aria-label={`${b.k.urun} red nedeni`} onChange={(e) => redNedeni(e.target.value)}
+              placeholder="ya da red nedenini yazın (isteğe bağlı)" className="flex-1 min-w-[200px] px-2.5 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-red-500/30" style={girdiStil} />
+          </div>
+        )}
+      </li>
+    );
+  };
+  const birlesikGecersiz = Object.values(birlesikToplam as Record<string, string>).filter((v: string) => v.trim() !== "0" && miktarOku(v) === null).length;
+
   return (
     <section id={`liste-${liste.id}`} className="rounded-xl border overflow-hidden scroll-mt-4"
       style={{ ...kartStil, ...(vurgulu ? { borderColor: ACCENT, boxShadow: `0 0 0 1px ${ACCENT}` } : {}) }}>
@@ -647,13 +819,13 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold text-white">{liste.departman} <span className="font-mono text-sm font-medium whitespace-nowrap" style={{ color: TEXT_MUTED }}>· {liste.liste_no}</span>{liste.test && <TestRozeti />}</p>
           <p className="text-xs mt-0.5" style={{ color: TEXT_MUTED }}>
-            {toplu && "Sunan: "}{liste.gonderen_ad} · {saTarih(liste.gonderim_zamani)}{toplu ? ` · ${toplu.listeler.length} form` : ""} · {o.toplam} kalem{gruplu ? ` · ${gruplar.length} tedarikçi` : ""}
+            {toplu && "Sunan: "}{liste.gonderen_ad} · {saTarih(liste.gonderim_zamani)}{toplu ? ` · ${toplu.listeler.length} form` : ""} · {o.toplam} kalem{toplu && satirToplami < o.toplam ? ` → ${satirToplami} satır (aynı ürünler birleşik)` : ""}{gruplu ? ` · ${gruplar.length} tedarikçi` : ""}
             {o.acil > 0 && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-400">{o.acil} ACİL</span>}
             {notluKalem > 0 && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400" title="Başka departmanda bekleyen, son 30 günde onaylanan ya da formda tekrar eden kalemler">{notluKalem} kalemde not</span>}
           </p>
           {toplu && (
             <p className="text-xs mt-0.5 break-words" style={{ color: TEXT_MUTED }} data-testid="toplu-formlar">
-              Formlar: {toplu.listeler.map((l, i) => <React.Fragment key={l.id}>{i > 0 && ", "}<span className="text-white">{l.departman}</span> ({l.liste_no} · {l.kalemler.length} kalem)</React.Fragment>)}
+              Formlar: {toplu.listeler.map((l, i) => <React.Fragment key={l.id}>{i > 0 && ", "}<span className="text-white" title={l.departman}>{departmanKisaAd(l.departman)}</span> ({l.liste_no} · {l.kalemler.length} kalem)</React.Fragment>)}
             </p>
           )}
           {karsilastirmaVar && (
@@ -679,7 +851,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
             <Check size={12} /> Tümünü onayla
           </button>
           {Object.keys(secim).length > 0 && (
-            <button onClick={() => setSecim({})} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+            <button onClick={() => { setSecim({}); setBirlesikToplam({}); }} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
               <RotateCcw size={12} /> Temizle
             </button>
           )}
@@ -710,7 +882,9 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
         const anahtar = g.tedarikci ?? "-";
         const acik = !kapali.has(anahtar);
         const gorunen = yalnizDegisen ? g.kalemler.filter(dikkat) : g.kalemler;
-        const gizli = g.kalemler.length - gorunen.length;
+        const bs = birlesikGruplar.get(anahtar);
+        const gorunenB = bs ? (yalnizDegisen ? bs.filter((b) => b.paylar.some((p) => dikkat(p.k))) : bs) : null;
+        const gizli = bs && gorunenB ? bs.length - gorunenB.length : g.kalemler.length - gorunen.length;
         const gOnay = g.kalemler.filter((k) => secim[k.id]?.karar === "onaylandi").length;
         const gRed = g.kalemler.filter((k) => secim[k.id]?.karar === "reddedildi").length;
         const gKalan = g.kalemler.length - gOnay - gRed;
@@ -721,7 +895,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
                 <button onClick={() => grupAc(anahtar)} aria-expanded={acik} className="inline-flex items-center gap-1.5 min-w-0 text-left">
                   <ChevronDown size={14} className={`shrink-0 transition-transform ${acik ? "" : "-rotate-90"}`} style={{ color: TEXT_MUTED }} />
                   <span className="text-sm font-bold text-white truncate">{g.tedarikci ?? "Tedarikçi belirtilmemiş"}</span>
-                  <span className="text-xs whitespace-nowrap" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem</span>
+                  <span className="text-xs whitespace-nowrap" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{bs && bs.length < g.kalemler.length ? ` → ${bs.length} satır` : ""}</span>
                 </button>
                 <span className="text-[11px] whitespace-nowrap" style={{ color: TEXT_MUTED }}>
                   {gOnay > 0 && <span className="text-emerald-400 font-semibold">{gOnay} onay</span>}
@@ -740,7 +914,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
             )}
             {acik && (
               <ul className="divide-y border-b last:border-b-0" style={{ borderColor: CARD_BORDER }}>
-                {gorunen.map(kalemSatiri)}
+                {gorunenB ? gorunenB.map((b) => (b.paylar.length === 1 ? kalemSatiri(b.paylar[0].k) : birlesikSatiri(b))) : gorunen.map(kalemSatiri)}
                 {gizli > 0 && (
                   <li className="px-4 sm:px-5 py-1.5 text-[11px] sm:pl-[60px]" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
                     {gizli} değişmeyen kalem gizli{g.kalemler.filter((k) => !dikkat(k) && !secim[k.id]).length > 0 ? " · “Bu grubu onayla” ya da “Kalanları onayla” bunları da onaylar" : ""}
@@ -764,7 +938,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
             {kalan > 0 && <> · <span className="text-amber-400 font-semibold">{kalan} karar bekliyor</span></>}
             {gecersizDegisiklik > 0 && <> · <span className="text-red-400 font-semibold">{gecersizDegisiklik} kalemde onaylanan miktar eksik</span></>}
           </p>
-          <button onClick={() => setOnay(true)} disabled={kalan > 0 || gecersizDegisiklik > 0 || kaydediliyor}
+          <button onClick={() => setOnay(true)} disabled={kalan > 0 || gecersizDegisiklik > 0 || birlesikGecersiz > 0 || kaydediliyor}
             title={kalan > 0 ? "Her kalem için Onayla, Değiştir ya da Reddet seçin" : gecersizDegisiklik > 0 ? "Değiştirilen kalemlerde onaylanan miktarı yazın" : undefined}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110"
             style={{ backgroundColor: ACCENT }}>
@@ -782,6 +956,90 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
         confirmLabel="Evet, kaydet" cancelLabel="Vazgeç"
         onConfirm={kaydet} loading={kaydediliyor} loadingLabel="Kaydediliyor..."
       />
+    </section>
+  );
+}
+
+/** 28.11.2026: "Son sipariş: 14.11.2026 · 2 koli · Muhasebe" (tum departmanlarda en son onaylanan) */
+function SonSiparisEtiketi({ s }: { s: SonSiparis }) {
+  return (
+    <span className="block text-[11px] leading-snug" style={{ color: TEXT_MUTED }} data-testid="son-siparis" title={s.liste_no ? `${s.liste_no} · ${s.departman}` : s.departman}>
+      <History size={10} className="inline -mt-px mr-1" aria-hidden="true" />Son sipariş: <span className="text-slate-300">{sonSiparisYazi(s)}</span>
+    </span>
+  );
+}
+
+/** 28.11.2026: birlesik satirda departman paylari ("Muhasebe 3 · Unex Lidaş 1") */
+function PayCipleri({ b }: { b: BirlesikSatir<{ k: SaKalem; departman: string }> }) {
+  const tek = b.paylar.length === 1;
+  return (
+    <span className="flex flex-wrap gap-1" data-testid="departman-paylari">
+      {b.paylar.map(({ k, departman }) => (
+        <span key={k.id} className="inline-flex items-center gap-1 px-1.5 py-px rounded text-[11px] whitespace-nowrap bg-white/5" style={{ color: TEXT_MUTED }}
+          title={`${departman} · ${k.talep_eden}${k.aciklama ? ` · ${k.aciklama}` : ""}`}>
+          <span className="text-white font-medium">{departmanKisaAd(departman)}</span>{!tek && <span className="tabular-nums">{miktarYaz(k.miktar)}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** 28.11.2026: Unex logolu tedarikci siparis listesi PDF (Avansas temsilcisine eklenecek liste). */
+function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme }: { kalemler: SaKalem[]; tedarikci: string; belgeNo: string; onizleme: boolean }) {
+  const [calisiyor, setCalisiyor] = useState(false);
+  const { showToast } = useToast();
+  const liste = useMemo(() => tedarikciListeleri(kalemler, onizleme ? "onizleme" : "onayli").find((t) => t.tedarikci === tedarikci), [kalemler, tedarikci, onizleme]);
+  if (!liste || !liste.satirlar.length) return null;
+  const indir = async () => {
+    setCalisiyor(true);
+    try {
+      const { indirTedarikciPdf } = await import("@/lib/satin-alma/tedarikci-pdf");
+      indirTedarikciPdf(liste, { belgeNo, onizleme });
+    } catch {
+      showToast("PDF oluşturulamadı. Sayfayı yenileyip tekrar deneyin.", "error");
+    }
+    setCalisiyor(false);
+  };
+  return (
+    <button onClick={indir} disabled={calisiyor} data-testid="tedarikci-pdf"
+      title={onizleme ? "Karar öncesi miktarlarla, ÖNİZLEME filigranlı" : "Onaylanan kalemler ve miktarlarla"}
+      className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+      {calisiyor ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />} {onizleme ? "Sipariş listesi önizle (PDF)" : "Sipariş listesi (PDF)"}
+    </button>
+  );
+}
+
+/** 28.11.2026: karari verilmis toplu listelerin tedarikci siparis listeleri (onaylanan miktarlarla, Unex logolu PDF).
+ * Son 3 toplu liste; tedarikcisi olan onayli kalem yoksa gosterilmez. */
+function TedarikciListeleriPaneli({ listeler, toplular }: { listeler: Liste[]; toplular: TopluSatiri[] }) {
+  const bloklar = useMemo(() => toplular.slice(0, 10).map((t) => {
+    const formlar = listeler.filter((l) => l.toplu_id === t.id && l.durum === "sonuclandi");
+    const kalemler = formlar.flatMap((l) => l.kalemler);
+    return { t, kalemler, tedarikciler: tedarikciListeleri(kalemler, "onayli") };
+  }).filter((b) => b.tedarikciler.length > 0).slice(0, 3), [listeler, toplular]);
+  if (!bloklar.length) return null;
+  return (
+    <section className="rounded-xl border overflow-hidden mb-4" style={kartStil} data-testid="tedarikci-listeleri">
+      <header className="px-4 sm:px-5 py-3 border-b" style={{ borderColor: CARD_BORDER, backgroundColor: ROW_HEADER_BG }}>
+        <p className="text-sm font-bold text-white">Tedarikçi sipariş listeleri</p>
+        <p className="text-xs mt-0.5" style={{ color: TEXT_MUTED }}>Onaylanan kalemler tedarikçiye göre, aynı ürünler birleşik ve departman bilgisi olmadan. Unex logolu PDF&apos;i indirip tedarikçinin müşteri temsilcisine ekleyebilirsiniz.</p>
+      </header>
+      <ul className="divide-y" style={{ borderColor: CARD_BORDER }}>
+        {bloklar.map(({ t, kalemler, tedarikciler }) => (
+          <li key={t.id} className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderColor: CARD_BORDER }}>
+            <span className="text-sm text-white font-semibold font-mono">{t.toplu_no}</span>
+            <span className="text-xs" style={{ color: TEXT_MUTED }}>{saTarih(t.olusturma)}</span>
+            <span className="flex flex-wrap gap-1.5 ml-auto">
+              {tedarikciler.map((x) => (
+                <span key={x.tedarikci} className="inline-flex items-center gap-1.5 text-xs" style={{ color: TEXT_MUTED }}>
+                  <span className="text-white">{x.tedarikci}</span> · {x.satirlar.length} satır
+                  <TedarikciPdfDugmesi kalemler={kalemler} tedarikci={x.tedarikci} belgeNo={t.toplu_no} onizleme={false} />
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

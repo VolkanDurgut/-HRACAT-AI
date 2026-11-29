@@ -326,3 +326,19 @@
   önizle (PDF)" (talep miktarları, ÖNİZLEME filigranı); "Onaylı fişler" üstünde "Tedarikçi
   sipariş listeleri" (son 3 toplu liste, onaylanan miktarlar). Avansas müşteri temsilcisine
   e-postayla gönderim henüz YOK (adres bekleniyor; ilk gönderim test adresiyle).
+
+## 29.11.2026 Tedarikçi ürün kodu (Avansas)
+
+- Migration `20261129100000_sa_urun_tedarikci_kodu.sql` (canlıya ÖNCE uygulandı): `satin_alma_urunleri`
+  + `tedarikci_kodu`, `tedarikci_urun_adi`, `tedarikci_url`, `tedarikci_birim`, `tedarikci_paket_ici`,
+  `tedarikci_fiyat` (site fiyatı, KDV DAHİL, 1 tedarikçi birimi; TEKLİF DEĞİL), `tedarikci_fiyat_tarihi`.
+  `sa_urun_gecmisi_kaydet` tetiği bu kolonlara dokunmaz. Kodlar/fiyatlar (iş verisi) repoda YOK,
+  canlıya SQL ile işlendi (Avansas 9 ürün).
+- `lib/satin-alma/tedarikci-kod.ts`: eşleşme `urunNorm(urun)` = `ad_norm` (+ kalemde tedarikçi
+  yazılıysa aynı tedarikçi). Sipariş hesabı: birim aynıysa miktar aynen; bizde "adet", tedarikçide
+  "N'li paket" ise yukarı yuvarlanmış paket ("50 adet → 1 paket (50'li)"); başka fark → tutar yok +
+  uyarı ("Birim farklı"). `tahminiToplam` grup başlığında ("Tahmini … TL (site fiyatı, KDV dahil)").
+- Ekran: karar ekranı (tek ve birleşik satır, "Değiştir"de yeni toplamla), ön onay önizlemesi;
+  `veri.ts tedarikciKodlariOku` (okunamazsa boş, sayfa bozulmaz).
+- Tedarikçi PDF: "KOD" sütunu, tedarikçinin ürün adı ürünün altında, miktar tedarikçi biriminde
+  (talep açıklamada: "Talep: 50 adet").

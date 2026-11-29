@@ -28,10 +28,10 @@ const ICERIK_G = SAYFA_G - KENAR * 2;
 const ALT_SINIR = 270;
 type Yazi = "r" | "s" | "b";
 
-// Sutunlar (mm): # | Urun | Aciklama | Miktar | Birim
-const S_NO = 9, S_MIKTAR = 22, S_BIRIM = 22;
+// Sutunlar (mm): # | Kod | Urun (+ tedarikci urun adi) | Aciklama | Miktar | Birim
+const S_NO = 8, S_KOD = 17, S_MIKTAR = 18, S_BIRIM = 18;
 const S_URUN = 72;
-const S_ACK = ICERIK_G - S_NO - S_URUN - S_MIKTAR - S_BIRIM;
+const S_ACK = ICERIK_G - S_NO - S_KOD - S_URUN - S_MIKTAR - S_BIRIM;
 
 function belge(): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -105,6 +105,7 @@ function tabloBasligi(doc: jsPDF, y: number): number {
   const ty = y + 4.9;
   let x = KENAR;
   yaz(doc, "#", x + S_NO - 2, ty, { tip: "s", boy: 7.4, renk: BEYAZ, hiza: "right" }); x += S_NO;
+  yaz(doc, "KOD", x + 2, ty, { tip: "s", boy: 7.4, renk: BEYAZ, aralik: 0.4 }); x += S_KOD;
   yaz(doc, "ÜRÜN", x + 2, ty, { tip: "s", boy: 7.4, renk: BEYAZ, aralik: 0.4 }); x += S_URUN;
   yaz(doc, "AÇIKLAMA", x + 2, ty, { tip: "s", boy: 7.4, renk: BEYAZ, aralik: 0.4 }); x += S_ACK;
   yaz(doc, "MİKTAR", x + S_MIKTAR - 2, ty, { tip: "s", boy: 7.4, renk: BEYAZ, hiza: "right", aralik: 0.4 }); x += S_MIKTAR;
@@ -147,8 +148,9 @@ export function tedarikciPdfOlustur(liste: TedarikciListesi, o: TedarikciPdfSece
 
   liste.satirlar.forEach((s, i) => {
     const urun = bol(doc, s.urun, S_URUN - 4, "s", 8.6);
+    const tAd = s.tedarikciUrunAdi ? bol(doc, s.tedarikciUrunAdi, S_URUN - 4, "r", 7.2) : [];
     const ack = s.aciklama ? bol(doc, s.aciklama, S_ACK - 4, "r", 7.8) : [];
-    const h = Math.max(urun.length, ack.length, 1) * 3.9 + 3.4;
+    const h = Math.max(urun.length + tAd.length * 0.85, ack.length, 1) * 3.9 + 3.4;
     if (y + h > ALT_SINIR) {
       doc.addPage();
       ustBant(doc, false, o.belgeNo);
@@ -159,7 +161,10 @@ export function tedarikciPdfOlustur(liste: TedarikciListesi, o: TedarikciPdfSece
     const ty = y + 5;
     let x = KENAR;
     yaz(doc, String(i + 1), x + S_NO - 2, ty, { boy: 7.8, renk: SOLUK, hiza: "right" }); x += S_NO;
-    yaz(doc, urun, x + 2, ty, { tip: "s", boy: 8.6, renk: MUREKKEP }); x += S_URUN;
+    if (s.kod) yaz(doc, s.kod, x + 2, ty, { tip: "b", boy: 8.2, renk: LACIVERT }); x += S_KOD;
+    yaz(doc, urun, x + 2, ty, { tip: "s", boy: 8.6, renk: MUREKKEP });
+    if (tAd.length) yaz(doc, tAd, x + 2, ty + urun.length * 3.9, { boy: 7.2, renk: SOLUK });
+    x += S_URUN;
     if (ack.length) yaz(doc, ack, x + 2, ty, { boy: 7.8, renk: SOLUK }); x += S_ACK;
     yaz(doc, miktarYaz(s.miktar), x + S_MIKTAR - 2, ty, { tip: "b", boy: 9, renk: LACIVERT, hiza: "right" }); x += S_MIKTAR;
     yaz(doc, BIRIMLER[s.birim] ?? s.birim, x + 2, ty, { boy: 8.4, renk: MUREKKEP });

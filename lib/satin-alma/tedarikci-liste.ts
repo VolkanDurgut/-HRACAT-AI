@@ -1,5 +1,6 @@
+import { tedarikciSiparisHesabi, tedarikciUrunuBul, type TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
 import {
-  birlesikSatirlar, onayliMiktar, tedarikciDuzelt, type Birim, type SaKalem,
+  birlesikSatirlar, miktarYaz, BIRIMLER, onayliMiktar, tedarikciDuzelt, type Birim, type SaKalem,
 } from "@/supabase/functions/_shared/satin-alma";
 
 /**
@@ -10,10 +11,14 @@ import {
  *  - onayli  : yalniz onaylanan kalemler, onaylanan miktar (degistirerek onaylandiysa yeni miktar)
  * SAF: Node testinde calisir (tests/satin-alma-tedarikci-liste.test.ts).
  */
-export type TedarikciSatiri = { urun: string; aciklama: string; miktar: number; birim: Birim };
+export type TedarikciSatiri = {
+  urun: string; aciklama: string; miktar: number; birim: Birim;
+  /** 29.11.2026: tedarikci urun kodu ve tedarikcinin urun adi (katalogda varsa) */
+  kod?: string | null; tedarikciUrunAdi?: string | null;
+};
 export type TedarikciListesi = { tedarikci: string; satirlar: TedarikciSatiri[] };
 
-export function tedarikciListeleri(kalemler: SaKalem[], tur: "onizleme" | "onayli"): TedarikciListesi[] {
+export function tedarikciListeleri(kalemler: SaKalem[], tur: "onizleme" | "onayli", kodlar?: Map<string, TedarikciUrunu>): TedarikciListesi[] {
   const gruplar = new Map<string, SaKalem[]>();
   for (const k of kalemler) {
     if (tur === "onayli" && k.karar !== "onaylandi") continue;
@@ -25,12 +30,15 @@ export function tedarikciListeleri(kalemler: SaKalem[], tur: "onizleme" | "onayl
   }
   return Array.from(gruplar.entries()).map(([tedarikci, ks]) => ({
     tedarikci,
-    satirlar: birlesikSatirlar(ks.map((k) => ({ k, departman: "" }))).map((b) => ({
-      urun: b.k.urun,
-      aciklama: Array.from(new Set(b.paylar.map((p) => (p.k.aciklama || "").trim()).filter(Boolean))).join(" · "),
-      miktar: b.toplam,
-      birim: b.k.birim,
-    })),
+    satirlar: birlesikSatirlar(ks.map((k) => ({ k, departman: "" }))).map((b) => {
+      const aciklama = Array.from(new Set(b.paylar.map((p) => (p.k.aciklama || "").trim()).filter(Boolean)));
+      const u = kodlar ? tedarikciUrunuBul(kodlar, b.k.urun, tedarikci) : null;
+      if (!u) return { urun: b.k.urun, aciklama: aciklama.join(" · "), miktar: b.toplam, birim: b.k.birim };
+      // Tedarikcinin satis birimine cevrilir (50 adet -> 1 paket 50'li); talep notta kalir
+      const h = tedarikciSiparisHesabi(b.toplam, b.k.birim, u);
+      if (h.donusum) aciklama.unshift(`Talep: ${miktarYaz(b.toplam)} ${(BIRIMLER[b.k.birim] ?? b.k.birim).toLocaleLowerCase("tr-TR")}`);
+      return { urun: b.k.urun, aciklama: aciklama.join(" · "), miktar: h.miktar, birim: h.birim as Birim, kod: u.tedarikci_kodu, tedarikciUrunAdi: u.tedarikci_urun_adi };
+    }),
   }));
 }
 

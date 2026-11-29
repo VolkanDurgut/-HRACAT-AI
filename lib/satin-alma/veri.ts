@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
 
 /**
  * Satin alma veritabani okumalari (21.11.2026). CLAUDE.md: yeni sorgular yalniz burada.
@@ -23,4 +24,15 @@ export async function topluListeleriOku(companyId: string): Promise<{ veri: Topl
     .order("olusturma", { ascending: false })
     .limit(100);
   return { veri: (data || []) as TopluSatiri[], hata: error ? error.message : null };
+}
+
+/** 29.11.2026: tedarikci urun kodlari (satin_alma_urunleri, kodu olanlar). Okunamazsa bos (sayfa bozulmaz). */
+export async function tedarikciKodlariOku(companyId: string): Promise<TedarikciUrunu[]> {
+  const { data, error } = await supabase
+    .from("satin_alma_urunleri")
+    .select("ad_norm, tedarikci, tedarikci_kodu, tedarikci_urun_adi, tedarikci_url, tedarikci_birim, tedarikci_paket_ici, tedarikci_fiyat, tedarikci_fiyat_tarihi")
+    .eq("company_id", companyId)
+    .not("tedarikci_kodu", "is", null)
+    .limit(2000);
+  return error ? [] : ((data || []) as TedarikciUrunu[]);
 }

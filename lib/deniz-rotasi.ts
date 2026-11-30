@@ -156,6 +156,8 @@ export const LIMAN_GIRISI: Record<string, string> = {
   CHENNAI: "SRI_LANKA_D", MAHAJANGA: "MOZAMBIK_KAN", AGADIR: "KANARYA", SFAX: "MALTA_K", SOUSSE: "MALTA_K",
   // 11.11.2026: Navlun Bildirimi haritasi (acik deniz uzerinden; Mona Gecidi / Hint Okyanusu)
   "SAN JUAN": "KARAYIP_KD", "LA GUAIRA": "KARAYIP_KD", BOSTON: "ATLANTIK_O", VICTORIA: "GUARDAFUI",
+  // 30.11.2026: Khorfakkan Hurmuz DISINDA (en yakin dugum HURMUZ olursa hat Musandam'in ustunden gecerdi); Mindelo Yesil Burun
+  KHORFAKKAN: "HURMUZ_DIS", MINDELO: "DAKAR_OFF",
 };
 
 /**

@@ -54,6 +54,7 @@ export const LIMAN_KOORDINAT: Record<string, [number, number]> = {
   SAFAGA: [26.74, 33.94], SUAKIN: [19.1, 37.33], MASSAWA: [15.61, 39.47], ASSAB: [13.0, 42.74],
   "KING ABDULLAH": [22.5, 39.1], YANBU: [24.09, 38.06], MUKALLA: [14.53, 49.13], SALALAH: [16.94, 54.0],
   SOHAR: [24.5, 56.63], MUSCAT: [23.63, 58.57], "ABU DHABI": [24.52, 54.38],
+  KHORFAKKAN: [25.35, 56.36],   // 30.11.2026 navlun haritasinda konumsuzdu (BAE dogu kiyisi, Hurmuz disi)
   HAMAD: [25.01, 51.6], DOHA: [25.29, 51.55], SHUWAIKH: [29.35, 47.93], KUWAIT: [29.35, 47.93],
   BAHRAIN: [26.21, 50.71], BASRA: [30.5, 47.82], "BANDAR IMAM KHOMEINI": [30.43, 49.08], JUBAIL: [27.0, 49.66],
   // Guney Asya
@@ -76,6 +77,7 @@ export const LIMAN_KOORDINAT: Record<string, [number, number]> = {
   LIBREVILLE: [0.39, 9.45], OWENDO: [0.29, 9.5], "SAO TOME": [0.34, 6.73], "PORT HARCOURT": [4.77, 7.01],
   ONNE: [4.7, 7.15], TINCAN: [6.43, 3.35], KRIBI: [2.74, 9.87], TAKORADI: [4.88, -1.75], "SAN PEDRO": [4.74, -6.62],
   BANJUL: [13.45, -16.58], BISSAU: [11.85, -15.58], PRAIA: [14.92, -23.5], AGADIR: [30.42, -9.63],
+  MINDELO: [16.89, -24.99],   // 30.11.2026 navlun haritasinda konumsuzdu (Yesil Burun, Sao Vicente)
   // Amerika
   "SANTO DOMINGO": [18.47, -69.88], HAINA: [18.42, -70.02], "RIO HAINA": [18.42, -70.02], CAUCEDO: [18.42, -69.63],
   "PORT AU PRINCE": [18.55, -72.35], KINGSTON: [17.97, -76.79], COLON: [9.36, -79.9], BALBOA: [8.95, -79.57],
@@ -194,6 +196,8 @@ export const LIMAN_ES_ADLARI: Record<string, string> = {
   MALDIVES: "MALE", MALDIVLER: "MALE", TAMATAVE: "TOAMASINA",
   // 18.11.2026 navlun haritasinda konumu olmayanlar
   BAHREYN: "BAHRAIN", MAJUNGA: "MAHAJANGA", "DIEGO SUAREZ": "ANTSIRANANA", MOGADISU: "MOGADISHU", "MOGADİŞU": "MOGADISHU",
+  // 30.11.2026: limanAnahtari "PORT" onekini atar ("PORT SUDAN" -> "SUDAN"); Sudan'in tek ticari limani Port Sudan
+  SUDAN: "PORT SUDAN", "KHOR FAKKAN": "KHORFAKKAN",
 };
 
 export function limanKonumu(anahtar: string | null | undefined, ulke?: string | null): LimanKonumu | null {

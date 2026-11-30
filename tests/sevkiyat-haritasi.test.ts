@@ -78,3 +78,23 @@ test("harita konumu: plan Turkce yazimlari dosyalarla ayni noktada; Paramaribo t
   assert.equal(limanKonumu("PARAMARIBO")?.yaklasik, false);
   assert.equal(HARITA_ES_ADLARI.BEYRUT, "BEIRUT", "navlun haritasi ayni tabloyu kullanir");
 });
+
+test("harita konumu (30.11.2026): Port Sudan anahtari SUDAN, Khorfakkan ve Mindelo konumlu, rotalari denizden", () => {
+  // limanAnahtari "PORT" onekini atar: navlun_teklifleri.liman_anahtar = "SUDAN"
+  assert.equal(limanKonumu("SUDAN")?.anahtar, "PORT SUDAN");
+  assert.equal(limanKonumu("SUDAN")?.yaklasik, false);
+  assert.equal(limanKonumu("KHORFAKKAN")?.anahtar, "KHORFAKKAN");
+  assert.equal(limanKonumu("KHOR FAKKAN")?.anahtar, "KHORFAKKAN");
+  assert.equal(limanKonumu("MINDELO")?.anahtar, "MINDELO");
+  assert.equal(limanKonumu("MINDELO (CAPE VERDE)")?.anahtar, "MINDELO", "MSC listesindeki yazim");
+  // "GUNEY SUDAN" ulke esi degismedi (Mombasa uzerinden)
+  assert.equal(limanKonumu("X", "GÜNEY SUDAN")?.anahtar, "MOMBASA");
+  for (const a of ["PORT SUDAN", "KHORFAKKAN", "MINDELO"]) {
+    const k = limanKonumu(a)!;
+    const r = denizRotasi("İstanbul", [41.0, 28.7], k.anahtar, k.k);
+    assert.ok(r && r.nm > 1000, `${a} deniz rotasi`);
+  }
+  // Khorfakkan Hurmuz'un DISINDAN baglanir (bogaza girmez)
+  const kh = limanKonumu("KHORFAKKAN")!;
+  assert.ok(!denizRotasi("İstanbul", [41.0, 28.7], kh.anahtar, kh.k)!.gecisler.some((g) => /Hürmüz|Hurmuz/i.test(g)));
+});

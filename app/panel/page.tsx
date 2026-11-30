@@ -36,6 +36,7 @@ import { ListeGrupCercevesi } from "@/components/panel/liste-grup-cercevesi";
 import { hatEtaOzetleriOku } from "@/lib/hat-takip/veri";
 import { etaFarkiOlanlar, type HatEtaOzeti } from "@/lib/hat-takip/eta-uyari";
 import { HatEtaSeridi } from "@/components/hat-takip/hat-eta-uyarisi";
+import { BetikSaglikSeridi, useBetikSagligi } from "@/components/betik/betik-saglik";
 import { DoluGostergesi, DurumHucresi, durumKenari, IsEmriListeSatiri, OdemeListeSatiri, CutoffSatiri, HUCRE, HUCRE_TAM, HUCRE_EVRAK, LISTE_TABLO, LISTE_GOVDE, LISTE_BASLIK, LISTE_SATIR, LISTE_SUTUN_SAYISI, EVRAK_SAYAC_DAR, HUCRE_GENIS, HUCRE_ISLEM } from "@/components/panel/is-listesi-satirlari";
 
 type FaturaParcasi = { sira: number; fatura_dosya_url: string | null };
@@ -197,6 +198,8 @@ function PanelContent() {
   // 28.11.2026 Hat Takip Asama 2: hat ETA ozeti (yalniz "etd_eta" yetkisi olana; okunamazsa serit gizli)
   const [hatOzetleri, setHatOzetleri] = useState<HatEtaOzeti[]>([]);
   const etdYetkisi = !!yetkiler.sayfa_yetkileri.etd_eta;
+  // 30.11.2026: arsiv mail betikleri (navlun / Pazar / etiket) durursa Ana Panel'de serit; Navlun ya da Pazar yetkisi olana
+  const betikSagligi = useBetikSagligi(!!user?.id && !!companyId && (!!yetkiler.sayfa_yetkileri.navlun || !!yetkiler.sayfa_yetkileri.pazar));
   const isEmirleriniGetir = useCallback(async () => {
     if (!user?.id || !companyId) return;
     // Biri okunamazsa (yetki / ag) digeri yine gelir; okunamayan grup listede gorunmez, dosyalar etkilenmez
@@ -571,6 +574,7 @@ function PanelContent() {
 
       {!loading && <GunlukYuklemeKarti plan={yuklemePlani} kapasite={kapasite} etiket={isEtiketi} karsilastirma={karsilastirma} filo={filoPlani ? <FiloBolumu plan={filoPlani} /> : null} />}
 
+      {!loading && <BetikSaglikSeridi satirlar={betikSagligi} />}
       {!loading && <HatEtaSeridi liste={hatEtaFarklari} />}
 
       {/* 23.11.2026 TEK IS LISTESI: ayri cut-off cubugu / is emri seritleri / dosya sekmeleri kalkti; tek filtre cubugu

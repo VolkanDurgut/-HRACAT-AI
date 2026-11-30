@@ -21,6 +21,15 @@
  *   NAVLUN_GECMIS_I satirini silip navlunGecmis'i "BITTI" yazana kadar calistirin (gecmis alintilar bir kez taranir).
  *
  * GUNCELLEME 16.11.2026 ("Yeniden oku" dugmesi): bu dosyanin yeni halini projeye yapistirip kaydedin; baska adim yok.
+ *
+ * GUNCELLEME 30.11.2026 (olay: 26-29.11.2026 navlunTara Gmail kotasi yuzunden durdu, Google tetikleyiciyi kapatti):
+ *   - "Pazar Gelen Cevap.gs" dosyasinin 30.11.2026 halindeki ortak... fonksiyonlarini kullanir: ONCE o dosyayi guncelleyin.
+ *   - Kayit yeni sunucu kapisindan (edge "arsiv-betik"): metin temizlenir, bir mail hata verse de paketin geri kalani
+ *     kaydedilir; kaydedilemeyen mail Navlun sayfasinda gorunur. Betik ayni araligi sonsuz okumaz.
+ *   - Kota tasarrufu: mailler tek cagriyla (getMessagesForThreads), son 2 saatte islenen mail tekrar acilmaz
+ *     (NAVLUN_ISLENEN), bir calismada en fazla 40 mail.
+ *   - Kota dolarsa hata firlatmaz, 6 saat bekler; her calisma sisteme "nabiz" yazar (sayfada "Son okuma" karti).
+ *   Kurulum: dosyayi yapistirip kaydedin, sonra navlunKur'u bir kez calistirin.
  *   Navlun sayfasinda tarih secilince 15 dk'lik navlunTara, normal okumadan sonra o tarihten itibaren yazismalari sayfa
  *   sayfa yeniden okur (NAVLUN_SON'u elle degistirmeye gerek kalmaz).
  *
@@ -36,6 +45,7 @@ var NAVLUN_ILK_TARIH = '2026/09/01';   // arsivin tamami (11.11.2026: 26.10 once
 var NAVLUN_KENDI = /@(unex\.com\.tr|ihracatasistanim\.com)$/i;
 var NAVLUN_PAKET = 20;
 var NAVLUN_SURE_MS = 4.5 * 60 * 1000;   // Apps Script 6 dk siniri; guvenli pay
+var NAVLUN_SINIR = 40;                   // 30.11.2026: bir calismada en fazla acilan mail (kota)
 
 function navlunKur() {
   navlunKaldir();
@@ -51,26 +61,67 @@ function navlunKaldir() {
   });
 }
 
-/** Tetikleyici: son calismadan beri gelen navlun mailleri. */
+/** Tetikleyici: son calismadan beri gelen navlun mailleri. 30.11.2026: hata firlatmaz, nabiz yazar, kota korumali. */
 function navlunTara() {
   var kilit = LockService.getScriptLock();
   if (!kilit.tryLock(5000)) return;
   var t0 = Date.now();
   try {
+    if (ortakKotaBekliyor('navlun')) return;
     var p = PropertiesService.getScriptProperties();
     var son = Number(p.getProperty('NAVLUN_SON') || (Date.now() - 2 * 24 * 3600 * 1000));
-    var baslangic = son - 3600 * 1000;   // 1 saat geri tasma: gec indekslenen mail kacmasin
+    var baslangic = son - 3600 * 1000;   // 1 saat geri tasma: gec indekslenen mail kacmasin (islenen mail tekrar acilmaz)
+    var islenen = ortakIslenenOku('NAVLUN_ISLENEN');
     var konular = GmailApp.search('subject:(navlun OR "rezervasyon talebi") after:' + Math.floor(baslangic / 1000) + ' -in:trash', 0, 100);
-    var sonuc = navlunIsle(konular, baslangic);
-    p.setProperty('NAVLUN_SON', String(Math.max(sonuc.enYeni, son)));
-    console.log(JSON.stringify(sonuc.ozet));
+    var hepsi = konular.length ? GmailApp.getMessagesForThreads(konular) : [];
+    var adaylar = [];
+    hepsi.forEach(function (liste) {
+      liste.forEach(function (m) {
+        var t = m.getDate().getTime();
+        if (t < baslangic) return;
+        var id = m.getId();
+        if (islenen[id]) return;
+        if (!/navlun|rezervasyon\s*taleb/i.test(m.getSubject() || '')) { islenen[id] = t; return; }
+        adaylar.push({ m: m, t: t, id: id });
+      });
+    });
+    adaylar.sort(function (a, b) { return a.t - b.t; });
+    var secilen = [];
+    var mesajlar = [];
+    for (var i = 0; i < adaylar.length && secilen.length < NAVLUN_SINIR; i++) {
+      if (Date.now() - t0 > NAVLUN_SURE_MS - 60 * 1000) break;   // OCR uzun surebilir; gonderim icin pay birak
+      mesajlar.push(navlunMesaj(adaylar[i].m));
+      secilen.push(adaylar[i]);
+    }
+    var ozet = navlunGonder(mesajlar);
+    ozet.okunan = secilen.length;
+    ozet.kalan = adaylar.length - secilen.length;
+    secilen.forEach(function (a) { islenen[a.id] = a.t; });
+    var yeniSon = secilen.length ? secilen[secilen.length - 1].t : son;
+    p.setProperty('NAVLUN_SON', String(Math.max(son, yeniSon)));
+    ortakIslenenYaz('NAVLUN_ISLENEN', islenen, Math.max(son, yeniSon) - 2 * 3600 * 1000);
+    console.log(JSON.stringify(ozet));
+    ortakNabiz('navlun', 'tamam', ozet, '');
     // 16.11.2026: uygulamadan "Yeniden oku" istendiyse kalan surede bir sayfa daha (normal okumayi asla engellemez)
     if (Date.now() - t0 < 60 * 1000) {
-      try { navlunYenidenOku(); } catch (e) { console.log('Yeniden okuma atlandi: ' + e); }
+      try { navlunYenidenOku(); } catch (e) { console.log('Yeniden okuma atlandi: ' + e); if (ortakKotaMi(e)) ortakHata('navlun', e); }
     }
+  } catch (e) {
+    ortakHata('navlun', e);
   } finally {
     kilit.releaseLock();
   }
+}
+
+/** 30.11.2026: mesajlari sunucu kapisina 20'ser gonderir; 200 disi = sunucuya ulasilamadi (hata firlatir, imlec ilerlemez). */
+function navlunGonder(mesajlar) {
+  var ozet = { gonderilen: mesajlar.length, yeni: 0, guncellenen: 0, okunamadi: 0, atlanan: 0, hatali: 0 };
+  for (var i = 0; i < mesajlar.length; i += NAVLUN_PAKET) {
+    var r = ortakKapi({ islem: 'navlun_kaydet', mesajlar: mesajlar.slice(i, i + NAVLUN_PAKET) });
+    if (r.kod !== 200) throw new Error('UNEX-AI ' + r.kod + ': ' + r.metin);
+    ['yeni', 'guncellenen', 'okunamadi', 'atlanan', 'hatali'].forEach(function (a) { ozet[a] += Number(r.veri[a] || 0); });
+  }
+  return ozet;
 }
 
 /** Tek seferlik gecmis okuma. "BITTI" yazana kadar tekrar calistirin. */
@@ -124,10 +175,6 @@ function navlunCagir(govde) {
 
 function navlunIsle(konular, baslangic, sureMs) {
   var sure = sureMs || NAVLUN_SURE_MS;
-  var p = PropertiesService.getScriptProperties();
-  var anahtar = p.getProperty('ANAHTAR');
-  var anon = p.getProperty('ANON');
-  if (!anahtar || !anon) throw new Error('ANAHTAR ve ANON betik ozellikleri girilmeli (Pazar ile ayni).');
   var bas = Date.now();
   var mesajlar = [];
   var enYeni = 0;
@@ -145,42 +192,29 @@ function navlunIsle(konular, baslangic, sureMs) {
     }
     islenenKonu++;
   }
-  var ozet = { gonderilen: mesajlar.length, yeni: 0, guncellenen: 0, okunamadi: 0, atlanan: 0 };
-  for (var i = 0; i < mesajlar.length; i += NAVLUN_PAKET) {
-    var cevap = UrlFetchApp.fetch(NAVLUN_URL, {
-      method: 'post',
-      contentType: 'application/json',
-      headers: { Authorization: 'Bearer ' + anon, apikey: anon, 'x-pazar-anahtar': anahtar },
-      payload: JSON.stringify({ islem: 'kaydet', mesajlar: mesajlar.slice(i, i + NAVLUN_PAKET) }),
-      muteHttpExceptions: true,
-    });
-    if (cevap.getResponseCode() !== 200) {
-      // Imleci ilerletme: bir sonraki calismada tekrar denenir (sunucu tekrari Message-ID ile ayiklar)
-      throw new Error('Ihracat AI ' + cevap.getResponseCode() + ': ' + cevap.getContentText().slice(0, 200));
-    }
-    var v = JSON.parse(cevap.getContentText());
-    ['yeni', 'guncellenen', 'okunamadi', 'atlanan'].forEach(function (a) { ozet[a] += Number(v[a] || 0); });
-  }
+  // 30.11.2026: gonderim sunucu kapisindan (temizlik + tek tek kayit); 200 disi = hata (imlec ilerlemez)
+  var ozet = navlunGonder(mesajlar);
   return { enYeni: enYeni, islenenKonu: islenenKonu, ozet: ozet };
 }
 
 function navlunMesaj(m) {
   var kimden = navlunAdres(m.getFrom());
   var tam = m.getPlainBody() || '';
-  var govde = navlunAlintisiz(tam).slice(0, 8000);
+  // 30.11.2026: ortakGuvenliKes = emoji ortadan bolunmez, veritabaninin reddettigi karakterler temizlenir
+  var govde = ortakGuvenliKes(navlunAlintisiz(tam), 8000);
   var r = {
     mesaj_id: m.getHeader('Message-ID') || ('gmail:' + m.getId()),
     gonderen: kimden,
-    konu: (m.getSubject() || '').slice(0, 300),
+    konu: ortakGuvenliKes(m.getSubject() || '', 300),
     govde: govde,
     tarih: m.getDate().toISOString(),
   };
   // 13.11.2026: alinti da gonderilir -> arsive hic ulasmamis eski teklif, sonraki yazismanin alintisindan kurtarilir
   // (sunucu ayni teklifin dogrudan gelmis aslini bulursa alintiyi atlar; cift sayim olmaz).
-  if (tam.length > govde.length + 40) r.alinti = tam.slice(0, 30000);
+  if (tam.length > govde.length + 40) r.alinti = ortakGuvenliKes(tam, 30000);
   if (kimden && !NAVLUN_KENDI.test(kimden) && navlunEkGerekli(govde)) {
     var ek = navlunEkMetni(m);
-    if (ek) { r.ek_metin = ek.metin.slice(0, 12000); r.ek_kaynak = ek.kaynak; }
+    if (ek) { r.ek_metin = ortakGuvenliKes(ek.metin, 12000); r.ek_kaynak = ek.kaynak; }
   }
   return r;
 }

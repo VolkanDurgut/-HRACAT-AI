@@ -15,6 +15,10 @@
  *   3) etiketKur    : 30 dakikalik tetikleyiciyi kurar (yeni gelen mailler otomatik gruplanir; kota icin seyrek).
  *   Kaldirmak icin etiketKaldir (yalniz tetikleyiciyi siler; etiketler kalir).
  *
+ * GUNCELLEME 30.11.2026: etiketTara "Pazar Gelen Cevap.gs" dosyasinin 30.11.2026 halindeki ortak... fonksiyonlarini
+ *   kullanir (ONCE o dosyayi guncelleyin). Kota dolarsa hata firlatmaz, 6 saat bekler (Pazar / navlun ile ortak);
+ *   her calisma sisteme "nabiz" yazar. Kurulum: dosyayi yapistirip kaydedin, sonra etiketKur'u bir kez calistirin.
+ *
  * KURALLAR:
  *   - Yalniz ETIKET eklenir: mail silinmez, arsivlenmez, okundu yapilmaz, gelen kutusundan cikmaz.
  *   - Yalniz HIC etiketi olmayan yazismalar islenir; elle etiketlenmis yazismaya dokunulmaz.
@@ -204,13 +208,18 @@ function etiketGecmis() {
   }
 }
 
-/** 3) Tetikleyici: son 3 gunun etiketsiz yazismalari (30 dakikada bir; Gmail gunluk kotasi Pazar/navlun ile ortak). */
+/** 3) Tetikleyici: son 3 gunun etiketsiz yazismalari (30 dakikada bir; Gmail gunluk kotasi Pazar/navlun ile ortak).
+ * 30.11.2026: hata firlatmaz (tetikleyici kapanmasin), kota korumali, nabiz yazar. */
 function etiketTara() {
   var kilit = LockService.getScriptLock();
   if (!kilit.tryLock(5000)) return;
   try {
+    if (ortakKotaBekliyor('etiket')) return;
     var konular = GmailApp.search('has:nouserlabels newer_than:3d -in:trash -in:spam', 0, ETIKET_PAKET);
     if (konular.length) etiketIsle_(konular, true);
+    ortakNabiz('etiket', 'tamam', { etiketlenen: konular.length }, '');
+  } catch (e) {
+    ortakHata('etiket', e);
   } finally {
     kilit.releaseLock();
   }

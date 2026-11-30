@@ -472,3 +472,30 @@
   Malabo (Bata değil), Horoz Bata/Malabo transit 45, Draft Bata transit 42 / Malabo 44, Akkon Mombasa free time 10.
 - Arşive gelmeyen yazışmalar (Akabe, Jebel Ali, Port Sudan, Cotonou ESNA/Horoz, Luanda ESNA, San Juan Evolog, Bata K+N...):
   operasyon CC'ye arşiv adresini eklemeli; yoksa her seferinde elle eklenir.
+
+## 30.11.2026 Arşiv betikleri sağlığı (navlun / Pazar / etiket)
+
+- **Olay (25–29.11.2026):** Pazar "gelen" paketi sunucuda hata verdi (25.11 12:07); Apps Script imleci ilerletmediği
+  için aynı aralığı 10 dakikada bir yeniden okudu, arşiv Gmail'in günlük kotası 26.11 sabahı doldu ("Hizmet bir gün
+  içinde çok fazla defa çağrıldı: gmail"), navlunTara da durdu, Google iki tetikleyiciyi kapattı. Navlun sayfası
+  26.11 07:43'ten beri güncellenmedi; uyarı olmadığı için fark edilmedi.
+- **Sunucu (migration 20261130090000 + 20261130091000, canlıya önce uygulandı):** `pazar_gelen_kaydet` ve
+  `navlun_kaydet` mesaj başına alt işlem (begin/exception): bir mailin hatası paketi düşürmez, mail
+  `betik_hatali_mesajlar`'a yazılır, sonuca `hatali` eklenir; sayaçlar yalnız tam kayıtta artar. Kayıt mantığı
+  değişmedi (canlı gövde ile normalize md5 karşılaştırması). `betik_nabizlari` her betik çalışmasının izi.
+- **Edge `arsiv-betik` (yeni kapı):** `pazar_gelen` / `navlun_kaydet` (metin temizliği `_shared/metin-temizle.ts`:
+  NUL + kontrol karakterleri + eşleşmemiş UTF-16 yarısı; paket hata verirse tek tek; 45 sn süre bütçesi), `nabiz`,
+  `kontrol` (pg_cron `arsiv-betik-kontrol` 30 dk, vault `betik_nabiz_anahtari`). Yetki: betiklerin mevcut `ANAHTAR`'ı
+  (`PAZAR_GELEN_ANAHTAR`). navlun-bildirimi ve pazar-gorev DEĞİŞMEDİ (eski betikler de çalışır).
+- **Kurallar (`_shared/betik-nabiz.ts`, sayfa ve mail aynı kaynak):** 2 saat sessizlik / başarısızlık ya da kota =
+  kritik; uyarı maili 3 saatte, olay başına bir kez, 24 saatte bir hatırlatma, TR 07–21. Alıcı: `BETIK_UYARI_CANLI`
+  = "evet" ise `BETIK_UYARI_ALICISI` (varsayılan execution@), değilse YALNIZ `BETIK_UYARI_TEST_ALICISI` ([TEST]).
+- **Ekran:** Navlun Bildirimi "Son okuma" kartı betiğin nabzından; "Arşiv mail okuma" paneli (3 betik + kaydedilemeyen
+  mailler); Ana Panel şeridi (`BetikSaglikSeridi`, yalnız sorun varken; Navlun ya da Pazar yetkisi). Nabzı hiç gelmeyen
+  betik "Kurulum bekliyor".
+- **Betikler (`docs/apps-script/*.gs`, arşiv projesine elle yapıştırılır):** ortak yardımcılar Pazar dosyasında
+  (`ortak...`); hata fırlatmazlar (tetikleyici kapanmaz), kota hatasında 6 saat bekler (`ARSIV_KOTA_BEKLE`, üç betik
+  ortak), her çalışmada nabız. Kota tasarrufu: `getMessagesForThreads`, son 2 saatte işlenen mail tekrar açılmaz
+  (`PAZAR_ISLENEN` / `NAVLUN_ISLENEN`), çalışma başına sınır (Pazar 60, navlun 40), Pazar aralığı 10 → 15 dk.
+  Metin kesimi emojiyi bölmez (`ortakGuvenliKes`). Sahte Apps Script ortamında senaryo testi: normal, sunucu 500,
+  kota, kota beklemesi, işlenen mailin tekrar açılmaması.

@@ -19,6 +19,9 @@ import { NavlunHaritasi } from "@/components/navlun/navlun-haritasi";
 import { LimanMasasi } from "@/components/navlun/liman-masasi";
 import { acenteAnahtari, karsilastir, type Karsilastirma } from "@/lib/navlun/karsilastirma";
 import { ACCENT, CARD_BG, CARD_BORDER, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
+import { BetikSaglikPaneli, useBetikSagligi } from "@/components/betik/betik-saglik";
+import { hataliMesajlarOku, type HataliMesaj } from "@/lib/betik/veri";
+import { saatYaz } from "@/lib/betik/gorunum";
 
 /**
  * NAVLUN BILDIRIMI (10.11.2026). Kullanici: "Formu birisi doldurmayacak, maillerden guncellenecek. Hangi sirketin
@@ -304,6 +307,11 @@ function NavlunIcerik() {
   const [tabloIslem, setTabloIslem] = useState<"excel" | null>(null);
   const [tabloBilgi, setTabloBilgi] = useState<string | null>(null);
   const [masa, setMasa] = useState<string | null>(null);
+  // 30.11.2026: arsiv betigi sagligi (nabiz) + kaydedilemeyen navlun mailleri; okunamazsa sessiz
+  const betikler = useBetikSagligi(yetkili);
+  const [hatalilar, setHatalilar] = useState<HataliMesaj[]>([]);
+  useEffect(() => { if (yetkili) hataliMesajlarOku("navlun").then(setHatalilar).catch(() => setHatalilar([])); }, [yetkili, veri]);
+  const navlunBetigi = betikler?.find((b) => b.betik === "navlun") || null;
 
   const yukle = useCallback(async () => {
     setYukleniyor(true); setHata(null);
@@ -399,8 +407,12 @@ function NavlunIcerik() {
             <OzetKarti testId="ozet-liman" ikon={<Anchor size={14} />} etiket="Liman" deger={limanlar.length} alt="son 120 gün" />
             <OzetKarti testId="ozet-teklif" ikon={<Mail size={14} />} etiket="Yeni teklif" deger={yediGun} alt="son 7 gün" />
             <OzetKarti testId="ozet-okunamayan" ikon={<FileWarning size={14} />} etiket="Okunamayan" deger={veri.okunamayanlar.length} alt={veri.okunamayanlar.length ? "aşağıda, müdahale bekliyor" : "sorun yok"} />
-            <OzetKarti testId="ozet-son" ikon={<RefreshCw size={14} />} etiket="Son okuma" deger={veri.sonOkuma ? tarihGoster(veri.sonOkuma) : "—"} alt="arşiv mailinden" />
+            <OzetKarti testId="ozet-son" ikon={<RefreshCw size={14} />} etiket="Son okuma"
+              deger={navlunBetigi?.nabiz ? saatYaz(navlunBetigi.nabiz.son_calisma) : veri.sonOkuma ? tarihGoster(veri.sonOkuma) : "—"}
+              alt={navlunBetigi?.durum ? `arşiv betiği · ${navlunBetigi.durum.baslik}` : navlunBetigi ? "arşiv betiği · kurulum bekliyor" : "arşiv mailinden"} />
           </div>
+
+          <BetikSaglikPaneli satirlar={betikler} hatalilar={hatalilar} />
 
           {veri.baglamHatasi && (
             <div className="mb-4 rounded-lg border px-3 py-2 text-sm flex items-start gap-2" style={{ borderColor: "rgba(251,191,36,0.35)", color: "#FCD34D" }} data-testid="baglam-hatasi">

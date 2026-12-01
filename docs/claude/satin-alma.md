@@ -389,3 +389,14 @@
   ön onay önizlemesinde Tutar özeti'ne girilen indirim, onaylı listede toplu listenin kayıtlı indirimi.
 - Görsel kontrol: jsPDF çağrılarını tarayıcıda Inter fontuyla SVG'ye çizen test aracıyla (yerelde jsPDF yok),
   gerçek ön onay verisiyle 4.617,60 / −500 / 4.117,60 doğrulandı.
+
+## 01.12.2026 Ön onayda kalem silme
+
+- Kullanıcı: "Ön onayda ürün silebilmeliyim. Mesela 07 uç kaldırılmalı."
+- Migration `20261201180000_sa_on_onay_kalem_sil.sql` (canlıya ÖNCE; oturum taklidiyle 3 senaryo denendi, geri alındı):
+  `sa_on_onay_kalem_sil(kalem)` YALNIZ `on_onay` formda; formun SON kalemi silinmez (form toplu listeye
+  eklenmez, işareti kaldırılır). Silinen kalemin tamamı `denetim_kayitlari`'nda.
+- Edge `on_onay_kalem_sil` (mail göndermez), v61 dağıtıldı; yayındaki 3 dosya repoyla birebir.
+- Ekran: ön onay kalem satırında düzenle düğmesinin yanında çöp kutusu → onay penceresi ("formdan kaldırılsın mı?");
+  formun tek kalemiyse düğme pasif ve açıklamalı.
+- Veri (01.12.2026, kullanıcı isteği): 07 uç SA-2026-0021 ve SA-2026-0022'den bu fonksiyonla kaldırıldı.

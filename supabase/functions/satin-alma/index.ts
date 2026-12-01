@@ -35,6 +35,7 @@ import { etiketliKonu, type MailEtiketi, UNEX_AI_GONDEREN } from "../_shared/une
 //  - "toplu_sun"    + { indirimler?: {"AVANSAS": 500} } toplu liste olusurken
 //  - "toplu_indirim": { toplu_id, indirimler } karar verilmeden once indirimi gir / duzelt (mail GONDERMEZ)
 //  - "on_onay_kalem_duzenle": { kalem_id, urun, miktar, birim } on onaydaki formun kalemini duzeltir (mail GONDERMEZ)
+//  - "on_onay_kalem_sil": { kalem_id } on onaydaki formdan kalemi kaldirir; formun son kalemi silinmez (mail GONDERMEZ)
 //  Onay maili kalem bazinda tahmini tutar (site fiyati, KDV dahil) + tedarikci bazinda genel toplam / indirim / net yazar.
 //
 // Veritabanina token islemlerinde SADECE service_role + sa_token_* / sa_mail_sonuc
@@ -282,7 +283,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------- Uygulama ici (oturum) ----------------
-    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar" || islem === "toplu_indirim" || islem === "on_onay_kalem_duzenle") {
+    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar" || islem === "toplu_indirim" || islem === "on_onay_kalem_duzenle" || islem === "on_onay_kalem_sil") {
       const yetki = req.headers.get("Authorization") || "";
       if (!yetki.startsWith("Bearer ") || yetki === `Bearer ${ANON_KEY}`) return json({ hata: "Oturum gerekli." }, 401);
 
@@ -304,6 +305,11 @@ Deno.serve(async (req: Request) => {
         const liste = await rpc<SaListe>("sa_on_onay_kalem_duzenle", {
           p_kalem_id: govde.kalem_id, p_urun: metin(govde.urun, 200), p_miktar: miktar, p_birim: metin(govde.birim, 20),
         }, yetki);
+        return json({ basarili: true, liste_no: liste.liste_no });
+      }
+      if (islem === "on_onay_kalem_sil") {
+        if (!uuidGecerli(govde.kalem_id)) return json({ hata: "Geçersiz kalem." }, 400);
+        const liste = await rpc<SaListe>("sa_on_onay_kalem_sil", { p_kalem_id: govde.kalem_id }, yetki);
         return json({ basarili: true, liste_no: liste.liste_no });
       }
       if (islem === "toplu_indirim") {

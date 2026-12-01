@@ -530,7 +530,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
             {goster && (
               <ul className="divide-y border-t" style={{ borderColor: CARD_BORDER }}>
                 {tedarikciGruplari(l.kalemler).flatMap((g) => g.kalemler.map((k) => (
-                  <OnOnayKalemSatiri key={k.id} k={k} kodlar={kodlar} kilitli={calisiyor} onKaydedildi={(mesaj, tur) => onDegisti(mesaj, tur)} />
+                  <OnOnayKalemSatiri key={k.id} k={k} kodlar={kodlar} kilitli={calisiyor} sonKalem={l.kalemler.length === 1} listeNo={l.liste_no || ""} onKaydedildi={(mesaj, tur) => onDegisti(mesaj, tur)} />
                 )))}
               </ul>
             )}
@@ -1099,7 +1099,7 @@ function TutarOzetiEtiketi({ o, onEk = "·" }: { o: TutarOzeti; onEk?: string })
 /** 01.12.2026: on onaydaki formun kalemi - urun adi / miktar / birim duzeltme (Burak Bey'e sunmadan once).
  * Kullanici: "on onay kisminda adet kismini ve urun kisimlarinda duzenleme yapilabilmeli."
  * Kurallari veritabani uygular (sa_on_onay_kalem_duzenle); eski hal degisiklik gecmisine duser. */
-function OnOnayKalemSatiri({ k, kodlar, kilitli, onKaydedildi }: { k: SaKalem; kodlar: Map<string, TedarikciUrunu>; kilitli: boolean; onKaydedildi: (mesaj: string, tur: "success" | "error") => void }) {
+function OnOnayKalemSatiri({ k, kodlar, kilitli, sonKalem, listeNo, onKaydedildi }: { k: SaKalem; kodlar: Map<string, TedarikciUrunu>; kilitli: boolean; sonKalem: boolean; listeNo: string; onKaydedildi: (mesaj: string, tur: "success" | "error") => void }) {
   const ilkMiktar = () => String(Number(k.miktar)).replace(".", ",");
   const [duzenle, setDuzenle] = useState(false);
   const [urun, setUrun] = useState(k.urun);
@@ -1123,9 +1123,19 @@ function OnOnayKalemSatiri({ k, kodlar, kilitli, onKaydedildi }: { k: SaKalem; k
     onKaydedildi(`${r.veri.liste_no} · ${urunTemiz} güncellendi (${miktarBirim({ miktar: m, birim: birim as SaKalem["birim"] })}).`, "success");
   };
   const tus = (e: React.KeyboardEvent) => { if (e.key === "Enter") kaydet(); if (e.key === "Escape") setDuzenle(false); };
+  // 01.12.2026: on onayda kalem silme (kullanici: "On onayda urun silebilmeliyim"); formun son kalemi silinmez
+  const [silOnay, setSilOnay] = useState(false);
+  const sil = async () => {
+    setCalisiyor(true);
+    const r = await satinAlmaCagir<{ liste_no: string }>({ islem: "on_onay_kalem_sil", kalem_id: k.id }, true);
+    setCalisiyor(false);
+    setSilOnay(false);
+    if (!r.ok) { onKaydedildi(r.hata, "error"); return; }
+    onKaydedildi(`${r.veri.liste_no} · ${k.urun} formdan kaldırıldı.`, "success");
+  };
   return (
     <li className="px-4 sm:px-5 py-1.5 text-sm" style={{ borderColor: CARD_BORDER, ...(duzenle ? { backgroundColor: "rgba(245,158,11,0.05)" } : {}) }} data-testid="on-onay-kalem">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_140px_120px_160px_32px] gap-x-3 items-center">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,1fr)_140px_120px_160px_32px_32px] gap-x-2 sm:gap-x-3 items-center">
         <span className="text-white break-words">{k.urun}{k.aciliyet === "acil" && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}{k.aciklama && <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{k.aciklama}</span>}
           <TedarikciKodEtiketi kodlar={kodlar} urun={k.urun} tedarikci={k.tedarikci} miktar={Number(k.miktar)} birim={k.birim} />
         </span>
@@ -1136,6 +1146,12 @@ function OnOnayKalemSatiri({ k, kodlar, kilitli, onKaydedildi }: { k: SaKalem; k
           className="justify-self-end inline-flex items-center justify-center w-7 h-7 rounded-md border hover:bg-white/5 disabled:opacity-40"
           style={{ borderColor: duzenle ? "rgba(245,158,11,0.5)" : CARD_BORDER, color: duzenle ? "#FBBF24" : TEXT_MUTED }}>
           <Pencil size={12} />
+        </button>
+        <button onClick={() => setSilOnay(true)} disabled={kilitli || calisiyor || sonKalem} aria-label={`${k.urun} kalemini formdan kaldır`} data-testid="kalem-sil"
+          title={sonKalem ? "Formdaki son kalem silinemez; bu formu toplu listeye eklemeyin (işaretini kaldırın)" : "Kalemi formdan kaldır"}
+          className="justify-self-end inline-flex items-center justify-center w-7 h-7 rounded-md border hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40 disabled:hover:bg-transparent"
+          style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+          <Trash2 size={12} />
         </button>
       </div>
       {duzenle && (
@@ -1161,6 +1177,14 @@ function OnOnayKalemSatiri({ k, kodlar, kilitli, onKaydedildi }: { k: SaKalem; k
           <span className="w-full text-[11px]" style={{ color: TEXT_MUTED }}>Değişiklik bu formda kalır ve değişiklik geçmişine kaydedilir; talep eden ve tedarikçi değişmez.</span>
         </div>
       )}
+      <ConfirmDialog
+        open={silOnay}
+        onOpenChange={(a) => { if (!a && !calisiyor) setSilOnay(false); }}
+        title={`${k.urun} formdan kaldırılsın mı?`}
+        description={`${listeNo} formundan ${miktarBirim(k)} ${k.urun} (${k.talep_eden}) kaldırılır ve Burak Bey'in onay listesine girmez. Silinen kalem değişiklik geçmişinde saklanır. Bu işlem mail göndermez.`}
+        confirmLabel="Evet, kaldır" cancelLabel="Vazgeç"
+        onConfirm={sil} loading={calisiyor} loadingLabel="Kaldırılıyor..."
+      />
     </li>
   );
 }

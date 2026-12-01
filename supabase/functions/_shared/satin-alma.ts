@@ -435,6 +435,13 @@ export function tahminiToplam(satirlar: { urun: string; miktar: number; birim: s
 
 export const tlYaz = (n: number) => `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
 
+/** 01.12.2026 (kullanici: "birim fiyatlar da belirtilmeli"): "539,90 TL / koli" (tedarikcinin satis birimi). Fiyat yoksa null. */
+export function birimFiyatYazi(u: TedarikciUrunu): string | null {
+  const f = sayiOku(u.tedarikci_fiyat);
+  if (f === null) return null;
+  return `${tlYaz(f)} / ${birimAdi(u.tedarikci_birim || "adet").toLocaleLowerCase("tr-TR")}`;
+}
+
 // ---------------------------------------------------------------------------
 // Toplu listede TEDARIKCI INDIRIMI (01.12.2026). Kullanici: "500 TL indirim aldigimizi da belirtmeliyiz.
 // Indirim girilecek alani her seferinde indirim olacaksa girebilmeliyiz ve genel toplam ve genel
@@ -630,12 +637,14 @@ function topluKalemTablosu(satirlar: { k: SaKalem; departman: string }[], harita
     const h = u ? tedarikciSiparisHesabi(b.toplam, b.k.birim, u) : null;
     const kod = u ? `<span class="a">${kacis(u.tedarikci ? `${u.tedarikci} ` : "")}${kacis(u.tedarikci_kodu)}${h?.donusum ? ` · ${kacis(h.donusum)}` : ""}</span>` : "";
     const urun = `<td>${kacis(b.k.urun)}${tek && b.k.aciklama ? `<span class="a">${kacis(b.k.aciklama)}</span>` : ""}${tek ? "" : `<span class="a">${b.paylar.length} departman birleşik</span>`}${kod}</td>`;
+    const bf = u ? birimFiyatYazi(u) : null;
+    const birimFiyat = !fiyatli ? "" : `<td class="r n${bf ? "" : " s"}">${bf ? kacis(bf) : "—"}</td>`;
     const tutar = !fiyatli ? "" : h && h.tutar !== null
-      ? `<td class="r n">${kacis(tlYaz(h.tutar))}</td>`
+      ? `<td class="r n"><b>${kacis(tlYaz(h.tutar))}</b></td>`
       : `<td class="r s">—${h?.uyari ? `<span class="a" style="color:#B54708;">${kacis(h.uyari)}</span>` : ""}</td>`;
-    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: b.toplam, birim: b.k.birim }))}</b></td>${tutar}<td class="s">${paylar}</td><td class="n">${b.acil ? `<span class="acil">ACİL</span>` : `<span class="s">Normal</span>`}</td></tr>`;
+    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: b.toplam, birim: b.k.birim }))}</b></td>${birimFiyat}${tutar}<td class="s">${paylar}</td><td class="n">${b.acil ? `<span class="acil">ACİL</span>` : `<span class="s">Normal</span>`}</td></tr>`;
   }).join("\n");
-  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th>${fiyatli ? `<th class="r">Tahmini tutar</th>` : ""}<th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
+  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th>${fiyatli ? `<th class="r">Birim fiyat</th><th class="r">Tutar</th>` : ""}<th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
 }
 
 /** Tedarikci grubunun tutar ozeti (genel toplam / indirim / net). Fiyatli satir yoksa bos. */

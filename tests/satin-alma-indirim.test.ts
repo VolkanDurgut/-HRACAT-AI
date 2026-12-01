@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciUrunHaritasi, tutarlariTopla, tutarOzeti,
+  birimFiyatYazi, indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciUrunHaritasi, tutarlariTopla, tutarOzeti,
   topluOnayMaili, type SaKalem, type SaListe, type SaToplu, type TedarikciUrunu,
 } from "@/supabase/functions/_shared/satin-alma";
 
@@ -76,6 +76,9 @@ test("onay maili: kalem tutarı, genel toplam, indirim ve indirimli toplam yazar
   assert.match(html, /2\.000,00 TL/);
   assert.match(html, /300,00 TL/);
   assert.match(html, /2 adet → 1 paket \(10'li\)/);
+  assert.match(html, /<th class="r">Birim fiyat<\/th>/);
+  assert.match(html, /500,00 TL \/ koli/);
+  assert.match(html, /300,00 TL \/ paket/);
   assert.match(html, /Genel toplam \(KDV dahil\)/);
   assert.match(html, /2\.300,00 TL/);
   assert.match(html, /− 500,00 TL/);
@@ -91,10 +94,17 @@ test("onay maili: indirim yoksa indirim satırı yok; fiyat listesi yoksa tutar 
   assert.doesNotMatch(indirimsiz, /İndirimli toplam/);
   const fiyatsiz = topluOnayMaili({ ...toplu({ "DENEME KIRTASIYE": 500 }), fiyatlar: [] }).html;
   assert.doesNotMatch(fiyatsiz, /Tahmini tutar/);
+  assert.doesNotMatch(fiyatsiz, /Birim fiyat/);
   assert.doesNotMatch(fiyatsiz, /Genel toplam/);
 });
 
 test("tahmini toplam (ortak hesap) uygulama ekranıyla aynı", () => {
   const h = tedarikciUrunHaritasi(fiyatlar);
   assert.deepEqual(tahminiToplam([{ urun: "A4 fotokopi kağıdı", miktar: 4, birim: "koli" }, { urun: "İnce pil", miktar: 2, birim: "adet" }, { urun: "07 uç", miktar: 5, birim: "adet" }], h), { toplam: 2300, hesaplanan: 2, eksik: 1 });
+});
+
+test("birim fiyat yazısı: tedarikçinin satış birimiyle; fiyat yoksa null", () => {
+  assert.equal(birimFiyatYazi(fiyatlar[0]), "500,00 TL / koli");
+  assert.equal(birimFiyatYazi({ ...fiyatlar[1], tedarikci_fiyat: null }), null);
+  assert.equal(birimFiyatYazi({ ...fiyatlar[1], tedarikci_birim: null }), "300,00 TL / adet");
 });

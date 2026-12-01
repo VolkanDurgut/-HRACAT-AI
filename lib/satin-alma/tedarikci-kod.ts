@@ -6,6 +6,7 @@
  * SAF: Node testinde calisir (tests/satin-alma-tedarikci-kod.test.ts, tests/satin-alma-indirim.test.ts).
  */
 export {
+  birimFiyatYazi,
   INDIRIM_UST_SINIR,
   indirimBul,
   indirimleriTopla,

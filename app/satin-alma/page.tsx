@@ -26,7 +26,7 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
 import { bekleyenleriAyir, satinAlmaGunuMu, topluSanalListe, varsayilanDahil } from "@/lib/satin-alma/toplu";
 import { tedarikciKodlariOku, topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
-import { indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciSiparisHesabi, tedarikciUrunHaritasi, tedarikciUrunuBul, tlYaz, tutarlariTopla, tutarOzeti, type Indirimler, type TedarikciUrunu, type TutarOzeti } from "@/lib/satin-alma/tedarikci-kod";
+import { birimFiyatYazi, indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciSiparisHesabi, tedarikciUrunHaritasi, tedarikciUrunuBul, tlYaz, tutarlariTopla, tutarOzeti, type Indirimler, type TedarikciUrunu, type TutarOzeti } from "@/lib/satin-alma/tedarikci-kod";
 import { tedarikciListeleri } from "@/lib/satin-alma/tedarikci-liste";
 
 /**
@@ -1075,6 +1075,7 @@ function TedarikciKodEtiketi({ kodlar, urun, tedarikci, miktar, birim }: { kodla
       title={`Site fiyatı, KDV dahil${tarih ? ` (${tarih})` : ""}. Teklif değildir.`}>
       <Tag size={10} className="inline -mt-px mr-1" aria-hidden="true" />
       {u.tedarikci_url ? <a href={u.tedarikci_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{ad}</a> : ad}
+      {birimFiyatYazi(u) && <span> · {birimFiyatYazi(u)}</span>}
       {h.tutar !== null && <span className="text-slate-300"> · ≈ {tlYaz(h.tutar)}</span>}
       {h.donusum && <span> · {h.donusum}</span>}
       {h.uyari && <span className="text-amber-400"> · {h.uyari}</span>}

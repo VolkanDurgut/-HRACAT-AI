@@ -362,3 +362,6 @@
   geçersiz / genel toplamdan büyük indirim sunmayı engeller); karar ekranında grup başlığında indirim ve
   "İndirim gir / düzelt" (karar öncesi), altta "Onayladıklarınız: …" (değiştirilen miktarlarla).
 - Test: `tests/satin-alma-indirim.test.ts` (kurgusal veri).
+- 01.12.2026 (kullanıcı: "birim fiyatlar da belirtilmeli"): `birimFiyatYazi` ("539,90 TL / koli"); onay mailinde
+  "Birim fiyat" + "Tutar" sütunları, ekranda kod etiketinde birim fiyat. Edge `satin-alma` v59 dağıtıldı
+  (yayındaki 3 dosya repoyla birebir karşılaştırıldı).

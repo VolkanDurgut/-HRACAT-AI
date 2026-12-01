@@ -34,6 +34,7 @@ import { etiketliKonu, type MailEtiketi, UNEX_AI_GONDEREN } from "../_shared/une
 // 01.12.2026 tedarikci indirimi (oturum, "satin_alma" yetkisi):
 //  - "toplu_sun"    + { indirimler?: {"AVANSAS": 500} } toplu liste olusurken
 //  - "toplu_indirim": { toplu_id, indirimler } karar verilmeden once indirimi gir / duzelt (mail GONDERMEZ)
+//  - "on_onay_kalem_duzenle": { kalem_id, urun, miktar, birim } on onaydaki formun kalemini duzeltir (mail GONDERMEZ)
 //  Onay maili kalem bazinda tahmini tutar (site fiyati, KDV dahil) + tedarikci bazinda genel toplam / indirim / net yazar.
 //
 // Veritabanina token islemlerinde SADECE service_role + sa_token_* / sa_mail_sonuc
@@ -281,7 +282,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------- Uygulama ici (oturum) ----------------
-    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar" || islem === "toplu_indirim") {
+    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar" || islem === "toplu_indirim" || islem === "on_onay_kalem_duzenle") {
       const yetki = req.headers.get("Authorization") || "";
       if (!yetki.startsWith("Bearer ") || yetki === `Bearer ${ANON_KEY}`) return json({ hata: "Oturum gerekli." }, 401);
 
@@ -294,6 +295,16 @@ Deno.serve(async (req: Request) => {
         const toplu = await rpc<SaToplu>("sa_toplu_olustur", { p_liste_ids: idler, p_indirimler: indirimler }, yetki);
         const sonuc = await topluMailGonder(toplu);
         return json({ basarili: true, toplu_id: toplu.id, toplu_no: toplu.toplu_no, form: toplu.listeler.length, mail: sonuc.mail, alicilar: sonuc.alicilar, test: toplu.test === true });
+      }
+      // 01.12.2026: on onayda kalem duzeltme (urun adi / miktar / birim); kurallari veritabani uygular
+      if (islem === "on_onay_kalem_duzenle") {
+        if (!uuidGecerli(govde.kalem_id)) return json({ hata: "Geçersiz kalem." }, 400);
+        const miktar = typeof govde.miktar === "number" && Number.isFinite(govde.miktar) ? govde.miktar : null;
+        if (miktar === null) return json({ hata: "Miktar geçersiz." }, 400);
+        const liste = await rpc<SaListe>("sa_on_onay_kalem_duzenle", {
+          p_kalem_id: govde.kalem_id, p_urun: metin(govde.urun, 200), p_miktar: miktar, p_birim: metin(govde.birim, 20),
+        }, yetki);
+        return json({ basarili: true, liste_no: liste.liste_no });
       }
       if (islem === "toplu_indirim") {
         if (!uuidGecerli(govde.toplu_id)) return json({ hata: "Geçersiz toplu liste." }, 400);

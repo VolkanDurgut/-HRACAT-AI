@@ -530,12 +530,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
             {goster && (
               <ul className="divide-y border-t" style={{ borderColor: CARD_BORDER }}>
                 {tedarikciGruplari(l.kalemler).flatMap((g) => g.kalemler.map((k) => (
-                  <li key={k.id} className="px-4 sm:px-5 py-1.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_140px_120px_160px] gap-x-3 items-center text-sm" style={{ borderColor: CARD_BORDER }}>
-                    <span className="text-white break-words">{k.urun}{k.aciliyet === "acil" && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}{k.aciklama && <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{k.aciklama}</span>}</span>
-                    <span className="hidden sm:block text-xs truncate" style={{ color: TEXT_MUTED }}>{k.tedarikci || "-"}</span>
-                    <span className="text-right font-semibold text-white whitespace-nowrap tabular-nums">{miktarBirim(k)}</span>
-                    <span className="hidden sm:block text-xs truncate" style={{ color: TEXT_MUTED }}>{k.talep_eden}</span>
-                  </li>
+                  <OnOnayKalemSatiri key={k.id} k={k} kodlar={kodlar} kilitli={calisiyor} onKaydedildi={(mesaj, tur) => onDegisti(mesaj, tur)} />
                 )))}
               </ul>
             )}
@@ -1098,6 +1093,75 @@ function TutarOzetiEtiketi({ o, onEk = "·" }: { o: TutarOzeti; onEk?: string })
       {o.indirim > 0 && <> · İndirim <b className="text-emerald-400 tabular-nums whitespace-nowrap">−{tlYaz(o.indirim)}</b> · İndirimli <b className="text-white tabular-nums whitespace-nowrap" data-testid="indirimli-toplam">{tlYaz(o.net)}</b></>}
       {" "}<span className="text-[10.5px] whitespace-nowrap">(site fiyatı, KDV dahil{o.eksik ? ` · ${o.eksik} satır fiyatsız` : ""})</span>
     </span>
+  );
+}
+
+/** 01.12.2026: on onaydaki formun kalemi - urun adi / miktar / birim duzeltme (Burak Bey'e sunmadan once).
+ * Kullanici: "on onay kisminda adet kismini ve urun kisimlarinda duzenleme yapilabilmeli."
+ * Kurallari veritabani uygular (sa_on_onay_kalem_duzenle); eski hal degisiklik gecmisine duser. */
+function OnOnayKalemSatiri({ k, kodlar, kilitli, onKaydedildi }: { k: SaKalem; kodlar: Map<string, TedarikciUrunu>; kilitli: boolean; onKaydedildi: (mesaj: string, tur: "success" | "error") => void }) {
+  const ilkMiktar = () => String(Number(k.miktar)).replace(".", ",");
+  const [duzenle, setDuzenle] = useState(false);
+  const [urun, setUrun] = useState(k.urun);
+  const [miktar, setMiktar] = useState(ilkMiktar);
+  const [birim, setBirim] = useState<string>(k.birim);
+  const [calisiyor, setCalisiyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+  const urunTemiz = urun.replace(/\s+/g, " ").trim();
+  const m = miktarOku(miktar);
+  const urunHatali = urunTemiz.length < 2 || urunTemiz.length > 200;
+  const degisti = urunTemiz !== k.urun || m !== Number(k.miktar) || birim !== k.birim;
+  const ac = () => { setUrun(k.urun); setMiktar(ilkMiktar()); setBirim(k.birim); setHata(null); setDuzenle(true); };
+  const kaydet = async () => {
+    if (urunHatali || m === null || !degisti || calisiyor) return;
+    setCalisiyor(true);
+    setHata(null);
+    const r = await satinAlmaCagir<{ liste_no: string }>({ islem: "on_onay_kalem_duzenle", kalem_id: k.id, urun: urunTemiz, miktar: m, birim }, true);
+    setCalisiyor(false);
+    if (!r.ok) { setHata(r.hata); return; }
+    setDuzenle(false);
+    onKaydedildi(`${r.veri.liste_no} · ${urunTemiz} güncellendi (${miktarBirim({ miktar: m, birim: birim as SaKalem["birim"] })}).`, "success");
+  };
+  const tus = (e: React.KeyboardEvent) => { if (e.key === "Enter") kaydet(); if (e.key === "Escape") setDuzenle(false); };
+  return (
+    <li className="px-4 sm:px-5 py-1.5 text-sm" style={{ borderColor: CARD_BORDER, ...(duzenle ? { backgroundColor: "rgba(245,158,11,0.05)" } : {}) }} data-testid="on-onay-kalem">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_140px_120px_160px_32px] gap-x-3 items-center">
+        <span className="text-white break-words">{k.urun}{k.aciliyet === "acil" && <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-red-500/15 text-red-400">ACİL</span>}{k.aciklama && <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{k.aciklama}</span>}
+          <TedarikciKodEtiketi kodlar={kodlar} urun={k.urun} tedarikci={k.tedarikci} miktar={Number(k.miktar)} birim={k.birim} />
+        </span>
+        <span className="hidden sm:block text-xs truncate" style={{ color: TEXT_MUTED }}>{k.tedarikci || "-"}</span>
+        <span className="text-right font-semibold text-white whitespace-nowrap tabular-nums">{miktarBirim(k)}</span>
+        <span className="hidden sm:block text-xs truncate" style={{ color: TEXT_MUTED }}>{k.talep_eden}</span>
+        <button onClick={() => (duzenle ? setDuzenle(false) : ac())} disabled={kilitli || calisiyor} aria-expanded={duzenle} aria-label={`${k.urun} kalemini düzenle`} title="Ürün adını, miktarı ya da birimi düzenle" data-testid="kalem-duzenle"
+          className="justify-self-end inline-flex items-center justify-center w-7 h-7 rounded-md border hover:bg-white/5 disabled:opacity-40"
+          style={{ borderColor: duzenle ? "rgba(245,158,11,0.5)" : CARD_BORDER, color: duzenle ? "#FBBF24" : TEXT_MUTED }}>
+          <Pencil size={12} />
+        </button>
+      </div>
+      {duzenle && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2" data-testid="kalem-duzenle-alani">
+          <input value={urun} onChange={(e) => setUrun(e.target.value)} onKeyDown={tus} autoFocus maxLength={200} aria-label="Ürün adı" placeholder="Ürün adı"
+            className="flex-1 min-w-[220px] px-2.5 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+            style={{ ...girdiStil, ...(urunHatali ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+          <input value={miktar} onChange={(e) => setMiktar(e.target.value)} onKeyDown={tus} inputMode="decimal" maxLength={12} aria-label="Miktar"
+            className="w-20 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+            style={{ ...girdiStil, ...(m === null ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+          <select value={birim} onChange={(e) => setBirim(e.target.value)} aria-label="Birim"
+            className="px-2 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30" style={girdiStil}>
+            {Object.entries(BIRIMLER).map(([deger, ad]) => <option key={deger} value={deger}>{ad}</option>)}
+          </select>
+          <button onClick={kaydet} disabled={urunHatali || m === null || !degisti || calisiyor} data-testid="kalem-kaydet"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-white disabled:opacity-40" style={{ backgroundColor: ACCENT }}>
+            {calisiyor ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Kaydet
+          </button>
+          <button onClick={() => setDuzenle(false)} disabled={calisiyor} className="px-2.5 py-1 rounded-md text-xs border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Vazgeç</button>
+          {urunHatali && <span className="text-[11px] text-red-400">Ürün adı 2–200 karakter olmalı</span>}
+          {!urunHatali && m === null && <span className="text-[11px] text-red-400">Miktarı sayı olarak yazın (ör. 2 ya da 2,5)</span>}
+          {hata && <span className="w-full text-[11px] text-red-400" role="alert">{hata}</span>}
+          <span className="w-full text-[11px]" style={{ color: TEXT_MUTED }}>Değişiklik bu formda kalır ve değişiklik geçmişine kaydedilir; talep eden ve tedarikçi değişmez.</span>
+        </div>
+      )}
+    </li>
   );
 }
 

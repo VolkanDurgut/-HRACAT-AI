@@ -365,3 +365,16 @@
 - 01.12.2026 (kullanıcı: "birim fiyatlar da belirtilmeli"): `birimFiyatYazi` ("539,90 TL / koli"); onay mailinde
   "Birim fiyat" + "Tutar" sütunları, ekranda kod etiketinde birim fiyat. Edge `satin-alma` v59 dağıtıldı
   (yayındaki 3 dosya repoyla birebir karşılaştırıldı).
+
+## 01.12.2026 Ön onayda kalem düzenleme
+
+- Kullanıcı: "ön onay kısmında adet kısmını ve ürün kısımlarında düzenleme yapılabilmeli."
+- Migration `20261201170000_sa_on_onay_kalem_duzenle.sql` (canlıya ÖNCE uygulandı; oturum taklidiyle 5 senaryo
+  denendi ve geri alındı): `sa_on_onay_kalem_duzenle(kalem, urun, miktar, birim)` YALNIZ `on_onay` formda;
+  kurallar departman formuyla aynı (ürün 2–200, 0 < miktar ≤ 1.000.000, birim listesi, aynı formda aynı ürün +
+  tedarikçi tekrarı yok). Eski hal `denetim_kayitlari`'na düşer. Talep eden / tedarikçi değişmez.
+- Edge `on_onay_kalem_duzenle` (mail göndermez), v60 dağıtıldı; yayındaki 3 dosya repoyla birebir.
+- Ekran: ön onay formunda "Kalemler" açılınca her satırda kalem düzenleme düğmesi (kalem simgesi) → ürün adı, miktar, birim,
+  Kaydet / Vazgeç (Enter / Esc); satırda Avansas kodu, birim fiyat ve tutar da görünür; kayıttan sonra tutar
+  özeti yenilenir.
+- Veri (01.12.2026, kullanıcı onayıyla): 07 uç Muhasebe 1 + Unex Lidaş 1 (toplam 2).

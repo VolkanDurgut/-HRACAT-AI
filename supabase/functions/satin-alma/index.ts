@@ -33,6 +33,8 @@ import { etiketliKonu, type MailEtiketi, UNEX_AI_GONDEREN } from "../_shared/une
 //  - "toplu_mail_tekrar": { toplu_id }
 // 01.12.2026 tedarikci indirimi (oturum, "satin_alma" yetkisi):
 //  - "toplu_sun"    + { indirimler?: {"AVANSAS": 500} } toplu liste olusurken
+//  - "toplu_sun"    + { sepet?: {"AVANSAS": {teklif, ekler:[{kalem_id, tedarikci_kodu, miktar}]}}, not?: "..." } (01.12.2026 sepet mutabakati;
+//                     sepetteki onceden onayli kalemler + tedarikci teklifi + Burak Bey'e not; kurallari sa_sepet_duzelt uygular)
 //  - "toplu_indirim": { toplu_id, indirimler } karar verilmeden once indirimi gir / duzelt (mail GONDERMEZ)
 //  - "on_onay_kalem_duzenle": { kalem_id, urun, miktar, birim } on onaydaki formun kalemini duzeltir (mail GONDERMEZ)
 //  - "on_onay_kalem_sil": { kalem_id } on onaydaki formdan kalemi kaldirir; formun son kalemi silinmez (mail GONDERMEZ)
@@ -293,7 +295,10 @@ Deno.serve(async (req: Request) => {
         if (!idler.length || idler.length > 100 || !idler.every(uuidGecerli)) return json({ hata: "Toplu listeye eklenecek formları seçin." }, 400);
         const indirimler = indirimAl(govde.indirimler);
         if (indirimler === null) return json({ hata: "İndirim bilgisi geçersiz." }, 400);
-        const toplu = await rpc<SaToplu>("sa_toplu_olustur", { p_liste_ids: idler, p_indirimler: indirimler }, yetki);
+        // 01.12.2026 sepet mutabakati: { "AVANSAS": { teklif, ekler: [{ kalem_id, tedarikci_kodu, miktar }] } } + Burak Bey'e not
+        const sepet = govde.sepet === undefined || govde.sepet === null ? {} : govde.sepet;
+        if (typeof sepet !== "object" || Array.isArray(sepet)) return json({ hata: "Sepet bilgisi geçersiz." }, 400);
+        const toplu = await rpc<SaToplu>("sa_toplu_olustur", { p_liste_ids: idler, p_indirimler: indirimler, p_sepet: sepet, p_not: metin(govde.not, 1000) || null }, yetki);
         const sonuc = await topluMailGonder(toplu);
         return json({ basarili: true, toplu_id: toplu.id, toplu_no: toplu.toplu_no, form: toplu.listeler.length, mail: sonuc.mail, alicilar: sonuc.alicilar, test: toplu.test === true });
       }

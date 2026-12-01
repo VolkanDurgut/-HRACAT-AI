@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
+import type { Sepet, TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
 
 /**
  * Satin alma veritabani okumalari (21.11.2026). CLAUDE.md: yeni sorgular yalniz burada.
@@ -15,13 +15,16 @@ export type TopluSatiri = {
   onay_maili_hata: string | null;
   /** 01.12.2026: tedarikci indirimi {"AVANSAS": 500} (bos = yok) */
   indirimler: Record<string, number> | null;
+  /** 01.12.2026 sepet mutabakati (onceden onayli sepet kalemleri + tedarikci teklifi) ve Burak Bey'e not */
+  sepet: Sepet | null;
+  sunum_notu: string | null;
 };
 
 /** Haftalik toplu listeler (son 100). */
 export async function topluListeleriOku(companyId: string): Promise<{ veri: TopluSatiri[]; hata: string | null }> {
   const { data, error } = await supabase
     .from("satin_alma_toplu")
-    .select("id, toplu_no, test, olusturma, olusturan_email, onay_maili, onay_maili_hata, indirimler")
+    .select("id, toplu_no, test, olusturma, olusturan_email, onay_maili, onay_maili_hata, indirimler, sepet, sunum_notu")
     .eq("company_id", companyId)
     .order("olusturma", { ascending: false })
     .limit(100);

@@ -1,4 +1,4 @@
-import { tedarikciSiparisHesabi, tedarikciUrunuBul, type TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
+import { sepetEkKaynagi, tedarikciSiparisHesabi, tedarikciUrunuBul, type SepetEkSatiri, type TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
 import {
   birlesikSatirlar, miktarYaz, BIRIMLER, onayliMiktar, tedarikciDuzelt, type Birim, type SaKalem,
 } from "@/supabase/functions/_shared/satin-alma";
@@ -45,6 +45,17 @@ export function tedarikciListeleri(kalemler: SaKalem[], tur: "onizleme" | "onayl
         birimFiyat: h.tutar !== null && fiyat !== null && Number.isFinite(fiyat) ? fiyat : null, tutar: h.tutar,
       };
     }),
+  }));
+}
+
+/** 01.12.2026 sepet mutabakati: sepetteki ONCEDEN ONAYLI kalemler tedarikci listesine eklenir
+ * (tedarikci sepetiyle birebir ayni liste; aciklamada onay fisi). */
+export function sepetEkTedarikciSatirlari(ekler: SepetEkSatiri[]): TedarikciSatiri[] {
+  return ekler.map((s) => ({
+    urun: s.ek.urun || s.u?.tedarikci_urun_adi || s.ek.tedarikci_kodu,
+    aciklama: `Önceden onaylı · ${sepetEkKaynagi(s.ek)}`,
+    miktar: s.miktar, birim: s.birim as Birim, kod: s.ek.tedarikci_kodu, tedarikciUrunAdi: s.u?.tedarikci_urun_adi ?? null,
+    birimFiyat: s.tutar !== null ? s.birimFiyat : null, tutar: s.tutar,
   }));
 }
 

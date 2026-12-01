@@ -11,6 +11,14 @@ export {
   indirimBul,
   indirimleriTopla,
   indirimMetniOku,
+  koddanUrun,
+  sepetBul,
+  sepetEkKaynagi,
+  sepetEkSatirlari,
+  sepetEkToplami,
+  teklifKarsilastir,
+  teklifYazi,
+  tedarikciKatalogu,
   tahminiToplam,
   tedarikciSiparisHesabi,
   tedarikciUrunHaritasi,
@@ -19,4 +27,4 @@ export {
   tutarlariTopla,
   tutarOzeti,
 } from "@/supabase/functions/_shared/satin-alma";
-export type { Indirimler, SiparisHesabi, TedarikciUrunu, TutarOzeti } from "@/supabase/functions/_shared/satin-alma";
+export type { Indirimler, Sepet, SepetEki, SepetEkSatiri, SepetTedarikci, SiparisHesabi, TedarikciUrunu, TeklifKarsilastirma, TutarOzeti } from "@/supabase/functions/_shared/satin-alma";

@@ -109,6 +109,10 @@ export type SaToplu = {
   indirimler?: Indirimler | null;
   /** 01.12.2026: sirketin tedarikci kodlu urunleri (onay mailinde tahmini tutar icin; sa_toplu_json) */
   fiyatlar?: TedarikciUrunu[] | null;
+  /** 01.12.2026 sepet mutabakati: onceden onayli sepet kalemleri + tedarikci teklifi (tedarikci bazinda) */
+  sepet?: Sepet | null;
+  /** 01.12.2026: Burak Bey'e not (mailde ve ekranda) */
+  sunum_notu?: string | null;
   listeler: SaListe[];
 };
 
@@ -488,20 +492,115 @@ export function indirimleriTopla(metinler: Record<string, string>): { indirimler
   return { indirimler, hatali };
 }
 
-export type TutarOzeti = { brut: number; hesaplanan: number; eksik: number; indirim: number; net: number };
+/** brut = liste kalemleri + (varsa) sepetteki onceden onayli kalemler (ek); net = brut - indirim. */
+export type TutarOzeti = { brut: number; hesaplanan: number; eksik: number; indirim: number; net: number; ek: number };
+type HamToplam = { toplam: number; hesaplanan: number; eksik: number };
 
-/** Genel toplam (site fiyati, KDV dahil) - indirim = net. Indirim genel toplami asarsa net 0. */
-export function tutarOzeti(t: { toplam: number; hesaplanan: number; eksik: number }, indirim: number): TutarOzeti {
+/** Genel toplam (site fiyati, KDV dahil) - indirim = net. Indirim genel toplami asarsa net 0.
+ * 01.12.2026: ek = sepette olan, onceden onaylanmis kalemlerin toplami (genel toplama dahil). */
+export function tutarOzeti(t: HamToplam, indirim: number, ek?: HamToplam | null): TutarOzeti {
+  const e = ek || { toplam: 0, hesaplanan: 0, eksik: 0 };
+  const brut = yuvarla2(t.toplam + e.toplam);
   const i = yuvarla2(Math.max(0, indirim || 0));
-  return { brut: t.toplam, hesaplanan: t.hesaplanan, eksik: t.eksik, indirim: i, net: yuvarla2(Math.max(0, t.toplam - i)) };
+  return { brut, hesaplanan: t.hesaplanan + e.hesaplanan, eksik: t.eksik + e.eksik, indirim: i, net: yuvarla2(Math.max(0, brut - i)), ek: yuvarla2(e.toplam) };
 }
 
 /** Birden cok tedarikci grubunun toplami (tum liste). */
 export function tutarlariTopla(ozetler: TutarOzeti[]): TutarOzeti {
   return ozetler.reduce((a, o) => ({
     brut: yuvarla2(a.brut + o.brut), hesaplanan: a.hesaplanan + o.hesaplanan, eksik: a.eksik + o.eksik,
-    indirim: yuvarla2(a.indirim + o.indirim), net: yuvarla2(a.net + o.net),
-  }), { brut: 0, hesaplanan: 0, eksik: 0, indirim: 0, net: 0 });
+    indirim: yuvarla2(a.indirim + o.indirim), net: yuvarla2(a.net + o.net), ek: yuvarla2(a.ek + o.ek),
+  }), { brut: 0, hesaplanan: 0, eksik: 0, indirim: 0, net: 0, ek: 0 });
+}
+
+// ---------------------------------------------------------------------------
+// SEPET MUTABAKATI (01.12.2026). Kullanici: "Biz bunun onayini onceden zaten almistik. Burak Bey onay
+// ekraninda onlarin zaten onceden onaylandigini gorebilmeli." Tedarikci sepeti toplu listede olmayan,
+// DAHA ONCE onaylanmis ve henuz alinmamis kalemleri de icerebilir (Kantar SA-2026-0007 "A5 KANTAR
+// ETIKETI" = Avansas 63020). Bunlar BILGI satiridir (Burak Bey karar vermez) ve sepet toplamina girer;
+// tedarikcinin teklif tutari girilirse indirimli toplamla karsilastirilir.
+// Veritabani: satin_alma_toplu.sepet (sa_sepet_duzelt dogrular ve urun / fis bilgisinin kopyasini yazar).
+// ---------------------------------------------------------------------------
+export type SepetEki = {
+  kalem_id: string;
+  tedarikci_kodu: string;
+  /** Tedarikcinin satis biriminde miktar (ornek 1 paket) */
+  miktar: number | string;
+  /** Sunulma anindaki kopya: onaylanan kalem */
+  urun?: string | null;
+  kalem_miktar?: number | string | null;
+  kalem_birim?: string | null;
+  liste_no?: string | null;
+  departman?: string | null;
+};
+export type SepetTedarikci = { teklif?: number | string | null; ekler?: SepetEki[] | null };
+export type Sepet = Record<string, SepetTedarikci>;
+
+/** Tedarikcinin sepet bilgisi (ad buyuk/kucuk harf, Turkce harf farki onemsiz). Yoksa null. */
+export function sepetBul(sepet: Sepet | null | undefined, tedarikci: string | null | undefined): SepetTedarikci | null {
+  const a = urunNorm(tedarikci);
+  if (!sepet || !a) return null;
+  for (const [k, v] of Object.entries(sepet)) if (urunNorm(k) === a && v && typeof v === "object") return v;
+  return null;
+}
+
+/** Tedarikcinin katalogunda koda gore urun (ayni kod birden cok ad_norm'da olabilir; ilki yeter). */
+export function koddanUrun(urunler: Iterable<TedarikciUrunu>, tedarikci: string | null | undefined, kod: string | null | undefined): TedarikciUrunu | null {
+  const k = (kod || "").trim();
+  if (!k) return null;
+  const t = urunNorm(tedarikci);
+  for (const u of urunler) if (u.tedarikci_kodu === k && (!t || !u.tedarikci || urunNorm(u.tedarikci) === t)) return u;
+  return null;
+}
+
+/** Tedarikcinin katalogu (kod tekil, ada gore sirali): ekranda "sepetteki urun" secimi icin. */
+export function tedarikciKatalogu(urunler: Iterable<TedarikciUrunu>, tedarikci: string | null | undefined): TedarikciUrunu[] {
+  const t = urunNorm(tedarikci);
+  const m = new Map<string, TedarikciUrunu>();
+  for (const u of urunler) if (u.tedarikci_kodu && urunNorm(u.tedarikci) === t && !m.has(u.tedarikci_kodu)) m.set(u.tedarikci_kodu, u);
+  return Array.from(m.values()).sort((a, b) => (a.tedarikci_urun_adi || a.ad_norm).localeCompare(b.tedarikci_urun_adi || b.ad_norm, "tr"));
+}
+
+export type SepetEkSatiri = { ek: SepetEki; u: TedarikciUrunu | null; miktar: number; birim: string; birimFiyat: number | null; tutar: number | null };
+
+/** Sepet eklerinin tutari: miktar (tedarikci biriminde) x site fiyati. Urun / fiyat yoksa tutar null. */
+export function sepetEkSatirlari(ekler: SepetEki[] | null | undefined, urunler: Iterable<TedarikciUrunu>, tedarikci: string | null | undefined): SepetEkSatiri[] {
+  const liste = Array.from(urunler);
+  return (ekler || []).map((ek) => {
+    const u = koddanUrun(liste, tedarikci, ek.tedarikci_kodu);
+    const miktar = sayiOku(ek.miktar) ?? 0;
+    const fiyat = u ? sayiOku(u.tedarikci_fiyat) : null;
+    return { ek, u, miktar, birim: u?.tedarikci_birim || "adet", birimFiyat: fiyat, tutar: fiyat === null ? null : yuvarla2(miktar * fiyat) };
+  });
+}
+
+export function sepetEkToplami(satirlar: SepetEkSatiri[]): HamToplam {
+  let toplam = 0, hesaplanan = 0, eksik = 0;
+  for (const s of satirlar) { if (s.tutar !== null) { toplam += s.tutar; hesaplanan += 1; } else eksik += 1; }
+  return { toplam: yuvarla2(toplam), hesaplanan, eksik };
+}
+
+/** "SA-2026-0007 · Kantar · onaylanan: 2 top" */
+export function sepetEkKaynagi(ek: SepetEki): string {
+  const parcalar = [ek.liste_no || "Önceki fiş", ek.departman ? departmanKisaAd(ek.departman) : null];
+  if (ek.kalem_miktar !== null && ek.kalem_miktar !== undefined && ek.kalem_birim) parcalar.push(`onaylanan: ${miktarYaz(ek.kalem_miktar)} ${birimAdi(ek.kalem_birim).toLocaleLowerCase("tr-TR")}`);
+  return parcalar.filter(Boolean).join(" · ");
+}
+
+export type TeklifKarsilastirma = { teklif: number; fark: number; tutuyor: boolean };
+
+/** Tedarikcinin teklifi (indirimli sepet tutari) ile hesaplanan indirimli toplam. fark = hesap - teklif. */
+export function teklifKarsilastir(net: number, teklif: number | string | null | undefined): TeklifKarsilastirma | null {
+  const t = sayiOku(teklif ?? null);
+  if (t === null || t <= 0) return null;
+  const fark = yuvarla2(net - t);
+  return { teklif: yuvarla2(t), fark, tutuyor: Math.abs(fark) < 0.005 };
+}
+
+/** "Teklifle tutuyor" / "Teklif 4.133,70 TL · fark +12,00 TL (hesap fazla)" */
+export function teklifYazi(k: TeklifKarsilastirma): string {
+  if (k.tutuyor) return `Teklifle tutuyor (${tlYaz(k.teklif)})`;
+  return `Teklif ${tlYaz(k.teklif)} · fark ${k.fark > 0 ? "+" : "−"}${tlYaz(Math.abs(k.fark))} (${k.fark > 0 ? "hesap teklifin üstünde" : "hesap teklifin altında"})`;
 }
 
 // ---------------------------------------------------------------------------
@@ -647,15 +746,34 @@ function topluKalemTablosu(satirlar: { k: SaKalem; departman: string }[], harita
   return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th>${fiyatli ? `<th class="r">Birim fiyat</th><th class="r">Tutar</th>` : ""}<th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
 }
 
-/** Tedarikci grubunun tutar ozeti (genel toplam / indirim / net). Fiyatli satir yoksa bos. */
-function tutarOzetiTablosu(o: TutarOzeti, etiket: string): string {
+/** Tedarikci grubunun tutar ozeti (genel toplam / indirim / net). Fiyatli satir yoksa bos.
+ * 01.12.2026: onceden onayli sepet kalemi varsa "Bu liste + Onceden onayli = Sepet toplami";
+ * tedarikci teklifi girildiyse indirimli toplamla karsilastirma satiri. */
+function tutarOzetiTablosu(o: TutarOzeti, etiket: string, teklif?: TeklifKarsilastirma | null): string {
   if (!o.hesaplanan) return "";
   const satir = (ad: string, deger: string, stil = "") => `<tr><td style="padding:4px 10px;color:#5B6275;${stil}">${ad}</td><td style="padding:4px 10px;text-align:right;white-space:nowrap;${stil}">${deger}</td></tr>`;
+  const ekli = o.ek > 0;
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0 auto;border-collapse:collapse;border:1px solid #D5D9E0;font-size:12px;min-width:300px;">
-${satir(`Genel toplam${etiket}`, `<b>${kacis(tlYaz(o.brut))}</b>`)}
+${ekli ? satir("Bu liste (karar bekleyen)", kacis(tlYaz(yuvarla2(o.brut - o.ek)))) : ""}
+${ekli ? satir("Önceden onaylı (sepette)", kacis(`+ ${tlYaz(o.ek)}`)) : ""}
+${satir(`${ekli ? "Sepet toplamı" : "Genel toplam"}${etiket}`, `<b>${kacis(tlYaz(o.brut))}</b>`, ekli ? "border-top:1px solid #D5D9E0;" : "")}
 ${o.indirim > 0 ? satir("İndirim", `<b style="color:#17704A;">− ${kacis(tlYaz(o.indirim))}</b>`) : ""}
 ${o.indirim > 0 ? satir("<b style=\"color:#161B2E;\">İndirimli toplam</b>", `<b style="font-size:13px;color:#161B2E;">${kacis(tlYaz(o.net))}</b>`, "border-top:1px solid #D5D9E0;background:#F5F6F8;") : ""}
+${teklif ? satir("Tedarikçi teklifi", `<b style="color:${teklif.tutuyor ? "#17704A" : "#B42318"};">${kacis(tlYaz(teklif.teklif))} ${teklif.tutuyor ? "✓ tutuyor" : `· fark ${teklif.fark > 0 ? "+" : "−"}${kacis(tlYaz(Math.abs(teklif.fark)))}`}</b>`, "border-top:1px solid #D5D9E0;") : ""}
 </table>${o.eksik ? `<p style="margin:3px 0 0;text-align:right;color:#8B91A8;font-size:11px;">${o.eksik} satırın fiyatı yok; toplama dahil değil.</p>` : ""}`;
+}
+
+/** 01.12.2026: sepette olan, ONCEDEN ONAYLANMIS kalemler (bilgi; karar gerekmez). */
+function sepetEkTablosu(satirlar: SepetEkSatiri[]): string {
+  if (!satirlar.length) return "";
+  const govde = satirlar.map((s, i) => {
+    const u = s.u;
+    const urun = `<td>${kacis(s.ek.urun || u?.tedarikci_urun_adi || s.ek.tedarikci_kodu)}<span class="a">${kacis(u?.tedarikci ? `${u.tedarikci} ` : "")}${kacis(s.ek.tedarikci_kodu)}${u?.tedarikci_urun_adi ? ` · ${kacis(u.tedarikci_urun_adi)}` : ""}</span></td>`;
+    const bf = u ? birimFiyatYazi(u) : null;
+    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: s.miktar, birim: s.birim as Birim }))}</b></td><td class="r n${bf ? "" : " s"}">${bf ? kacis(bf) : "—"}</td><td class="r n">${s.tutar !== null ? `<b>${kacis(tlYaz(s.tutar))}</b>` : "—"}</td><td class="s"><span style="color:#17704A;font-weight:bold;">Onaylı</span> · ${kacis(sepetEkKaynagi(s.ek))}</td></tr>`;
+  }).join("\n");
+  return `<p style="margin:12px 0 6px;font-size:12px;font-weight:bold;color:#17704A;">Sepette · önceden onaylı (${satirlar.length}) <span style="color:#5B6275;font-weight:normal;">· karar gerekmez, sipariş tutarına dahil</span></p>
+<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;background:#F6FBF8;"><tr><th>#</th><th>Ürün</th><th class="r">Sepette</th><th class="r">Birim fiyat</th><th class="r">Tutar</th><th>Onay</th></tr>\n${govde}</table>`;
 }
 
 /** 21.11.2026: Volkan Bey haftalik toplu listeyi olusturdu -> bbt@ (TEK mail, tum departmanlar). */
@@ -665,20 +783,32 @@ export function topluOnayMaili(t: SaToplu): { konu: string; html: string } {
   const satirlar = t.listeler.flatMap((l) => (l.kalemler || []).map((k) => ({ k, departman: l.departman, tedarikci: k.tedarikci })));
   const gruplar = tedarikciGruplari(satirlar);
   // 01.12.2026: tahmini tutar + tedarikci indirimi (genel toplam / indirim / net)
-  const harita = tedarikciUrunHaritasi(t.fiyatlar || []);
-  const grupOzetleri = gruplar.map((g) => tutarOzeti(
-    tahminiToplam(birlesikSatirlar(g.kalemler).map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })), harita),
-    indirimBul(t.indirimler, g.tedarikci)));
-  const genel = tutarlariTopla(grupOzetleri);
+  // + sepet mutabakati (sepetteki onceden onayli kalemler, tedarikci teklifi)
+  const fiyatlar = t.fiyatlar || [];
+  const harita = tedarikciUrunHaritasi(fiyatlar);
+  const grupBilgi = gruplar.map((g) => {
+    const sepet = g.tedarikci ? sepetBul(t.sepet, g.tedarikci) : null;
+    const ekler = sepetEkSatirlari(sepet?.ekler, fiyatlar, g.tedarikci);
+    const ozet = tutarOzeti(
+      tahminiToplam(birlesikSatirlar(g.kalemler).map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })), harita),
+      indirimBul(t.indirimler, g.tedarikci), sepetEkToplami(ekler));
+    return { ekler, ozet, teklif: teklifKarsilastir(ozet.net, sepet?.teklif) };
+  });
+  const genel = tutarlariTopla(grupBilgi.map((x) => x.ozet));
+  const tumTeklifler = grupBilgi.map((x) => x.teklif).filter((x): x is TeklifKarsilastirma => !!x);
   const tutarAlani: [string, string][] = genel.hesaplanan
-    ? [["Tahmini tutar", `${tlYaz(genel.brut)}${genel.indirim ? ` − ${tlYaz(genel.indirim)} indirim = ${tlYaz(genel.net)}` : ""}`], ["Fiyat", "Site liste fiyatı, KDV dahil (teklif değildir)"]]
+    ? [["Tahmini tutar", `${tlYaz(genel.brut)}${genel.indirim ? ` − ${tlYaz(genel.indirim)} indirim = ${tlYaz(genel.net)}` : ""}`],
+       ["Fiyat", tumTeklifler.length ? (tumTeklifler.every((x) => x.tutuyor) ? "Tedarikçi teklifiyle tutuyor (KDV dahil)" : "Tedarikçi teklifiyle FARK var, aşağıya bakın") : "Site liste fiyatı, KDV dahil (teklif değildir)"]]
     : [];
+  const ekSayisi = grupBilgi.reduce((a, x) => a + x.ekler.length, 0);
   const formlar = `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;"><tr><th>Departman</th><th>Talep no</th><th>Gönderen</th><th>Gönderim</th><th class="r">Kalem</th></tr>
 ${t.listeler.map((l) => { const lo = listeOzeti(l); return `<tr><td>${kacis(departmanKisaAd(l.departman))}</td><td class="n">${kacis(l.liste_no || "-")}</td><td>${kacis(l.gonderen_ad || "-")}</td><td class="n s">${kacis(saTarih(l.gonderim_zamani))}</td><td class="r">${lo.toplam}${lo.acil ? ` <span class="acil">· ${lo.acil} ACİL</span>` : ""}</td></tr>`; }).join("\n")}</table>`;
-  const govde = `${giris(`Bu haftanın satın alma talepleri <b>tek listede</b> onayınıza sunuldu. Aynı ürünler tek satırda birleştirildi; yanında hangi departmanın ne kadar istediği yazıyor. Kalemleri tek ekranda onaylayabilir, miktarını değiştirebilir ya da reddedebilirsiniz; birleşik satırda miktarı değiştirirseniz yeni toplam departmanlara eşit dağıtılır (hiçbir departman istediğinden fazla almaz).`)}
+  const not = (t.sunum_notu || "").trim();
+  const govde = `${giris(`Bu haftanın satın alma talepleri <b>tek listede</b> onayınıza sunuldu. Aynı ürünler tek satırda birleştirildi; yanında hangi departmanın ne kadar istediği yazıyor. Kalemleri tek ekranda onaylayabilir, miktarını değiştirebilir ya da reddedebilirsiniz; birleşik satırda miktarı değiştirirseniz yeni toplam departmanlara eşit dağıtılır (hiçbir departman istediğinden fazla almaz).${ekSayisi ? ` Tedarikçi sepetinde ayrıca <b>önceden onayladığınız ${ekSayisi} kalem</b> var; bunlar için yeniden karar gerekmez, yalnız sipariş tutarına dahildir.` : ""}`)}
+${not ? `<p style="margin:0 0 14px;padding:9px 12px;border-left:3px solid ${SEFTALI};background:#F5F6F8;font-size:13px;line-height:1.5;white-space:pre-line;"><b style="color:#5B6275;">Not:</b> ${kacis(not)}</p>` : ""}
 ${bilgiTablosu([["Toplu liste no", t.toplu_no], ["Sunulma", saTarih(t.olusturma)], ["Departman", String(o.departman)], ["Talep formu", String(o.form)], ["Kalem", String(o.kalem)], ["Acil kalem", o.acil ? String(o.acil) : "Yok"], ...tutarAlani])}
 ${baslik(`Talep formları (${o.form})`)}${formlar}
-${baslik(`Kalemler (${o.kalem} kalem · ${birlesikSatirlar(satirlar).length} satır) · tedarikçiye göre`)}${gruplar.map((g, gi) => { const sat = birlesikSatirlar(g.kalemler).length; return `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem${sat < g.kalemler.length ? ` · ${sat} satır (aynı ürünler birleştirildi)` : ""}</span></p>${topluKalemTablosu(g.kalemler, harita)}${tutarOzetiTablosu(grupOzetleri[gi], " (KDV dahil)")}`; }).join("\n")}
+${baslik(`Kalemler (${o.kalem} kalem · ${birlesikSatirlar(satirlar).length} satır) · tedarikçiye göre`)}${gruplar.map((g, gi) => { const sat = birlesikSatirlar(g.kalemler).length; const b = grupBilgi[gi]; return `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem${sat < g.kalemler.length ? ` · ${sat} satır (aynı ürünler birleştirildi)` : ""}</span></p>${topluKalemTablosu(g.kalemler, harita)}${sepetEkTablosu(b.ekler)}${tutarOzetiTablosu(b.ozet, " (KDV dahil)", b.teklif)}`; }).join("\n")}
 ${gruplar.length > 1 && genel.hesaplanan ? tutarOzetiTablosu(genel, " · tüm liste (KDV dahil)") : ""}
 ${dugme("Toplu listeyi incele ve karar ver", topluAdresi(t.id))}`;
   return { konu: t.test ? `[TEST] ${konu}` : konu, html: cerceve("TOPLU SATIN ALMA LİSTESİ", t.toplu_no, govde, t.test === true) };

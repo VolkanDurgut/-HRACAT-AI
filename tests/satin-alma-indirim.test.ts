@@ -41,11 +41,11 @@ test("indirim bul: büyük/küçük harf ve Türkçe harf farkı önemsiz; yoksa
 
 test("tutar özeti: genel toplam - indirim = indirimli; indirim toplamı aşarsa 0; toplam", () => {
   const a = tutarOzeti({ toplam: 4617.6, hesaplanan: 8, eksik: 2 }, 500);
-  assert.deepEqual(a, { brut: 4617.6, hesaplanan: 8, eksik: 2, indirim: 500, net: 4117.6 });
+  assert.deepEqual(a, { brut: 4617.6, hesaplanan: 8, eksik: 2, indirim: 500, net: 4117.6, ek: 0 });
   assert.equal(tutarOzeti({ toplam: 100, hesaplanan: 1, eksik: 0 }, 250).net, 0);
   assert.equal(tutarOzeti({ toplam: 100, hesaplanan: 1, eksik: 0 }, 0).indirim, 0);
   const b = tutarOzeti({ toplam: 200.1, hesaplanan: 1, eksik: 0 }, 0);
-  assert.deepEqual(tutarlariTopla([a, b]), { brut: 4817.7, hesaplanan: 9, eksik: 2, indirim: 500, net: 4317.7 });
+  assert.deepEqual(tutarlariTopla([a, b]), { brut: 4817.7, hesaplanan: 9, eksik: 2, indirim: 500, net: 4317.7, ek: 0 });
 });
 
 // ---- Onay maili ----

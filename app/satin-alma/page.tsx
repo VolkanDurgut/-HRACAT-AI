@@ -18,16 +18,20 @@ import { haftaKarsilastir, oncekiListeler, type HaftaRozeti } from "@/lib/satin-
 import { YaziAnimasyonu } from "@/components/yazi-animasyonu";
 import { ACCENT, CARD_BG, CARD_BORDER, PAGE_BG, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
 import {
-  BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, birlesikSatirlar, cekAdresi, departmanKisaAd, esitDagit, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktarBirim, saTarih,
+  BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, birlesikSatirlar, cekAdresi, departmanKisaAd, esitDagit, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktar, onayliMiktarBirim, saTarih,
   sonSiparisAnahtari, sonSiparisHaritasi, sonSiparisYazi, tedarikciGruplari, talepAdresi, urunEslesme, urunNorm,
-  type BirlesikSatir, type SaKalem, type SaListe, type SonSiparis,
+  type BirlesikSatir, type SaKalem, type SaListe, type SepetEki, type SonSiparis,
 } from "@/supabase/functions/_shared/satin-alma";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
 import { bekleyenleriAyir, satinAlmaGunuMu, topluSanalListe, varsayilanDahil } from "@/lib/satin-alma/toplu";
 import { tedarikciKodlariOku, topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
-import { birimFiyatYazi, indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciSiparisHesabi, tedarikciUrunHaritasi, tedarikciUrunuBul, tlYaz, tutarlariTopla, tutarOzeti, type Indirimler, type TedarikciUrunu, type TutarOzeti } from "@/lib/satin-alma/tedarikci-kod";
-import { tedarikciListeleri } from "@/lib/satin-alma/tedarikci-liste";
+import {
+  birimFiyatYazi, indirimBul, indirimleriTopla, indirimMetniOku, sepetBul, sepetEkKaynagi, sepetEkSatirlari, sepetEkToplami, tahminiToplam, tedarikciKatalogu, tedarikciSiparisHesabi,
+  tedarikciUrunHaritasi, tedarikciUrunuBul, teklifKarsilastir, teklifYazi, tlYaz, tutarlariTopla, tutarOzeti,
+  type Indirimler, type Sepet, type SepetEkSatiri, type TedarikciUrunu, type TeklifKarsilastirma, type TutarOzeti,
+} from "@/lib/satin-alma/tedarikci-kod";
+import { sepetEkTedarikciSatirlari, tedarikciListeleri } from "@/lib/satin-alma/tedarikci-liste";
 
 /**
  * SATIN ALMA (26.10.2026) - departman ihtiyac listelerinin onayi.
@@ -189,6 +193,10 @@ function SatinAlmaIcerik() {
   const kalemNotlari = useMemo(() => kalemNotlariHesapla(bekleyenler, sonuclananlar), [bekleyenler, sonuclananlar]);
   // 28.11.2026: urun en son ne zaman / ne kadar / hangi departmana onaylandi (tum departmanlar)
   const sonSiparisler = useMemo(() => sonSiparisHaritasi(sonuclananlar), [sonuclananlar]);
+  // 01.12.2026 sepet mutabakati: onaylanmis ama henuz alinmamis kalemler (tedarikci sepetinde olabilir)
+  const alinmamislar = useMemo<OnayliKalem[]>(() => sonuclananlar
+    .flatMap((l) => l.kalemler.filter((k) => k.karar === "onaylandi" && !k.alindi).map((k) => ({ k, l })))
+    .sort((a, b) => (b.l.karar_zamani || "").localeCompare(a.l.karar_zamani || "")), [sonuclananlar]);
 
   // Mail'deki "Listeyi incele" baglantisi: ?liste=<id> / ?toplu=<id> -> ilgili sekme + kaydir.
   // 21.11.2026: baglanti yoksa yonetici (Volkan Bey) on onayda form varsa "Ön onay" sekmesiyle acar.
@@ -280,7 +288,7 @@ function SatinAlmaIcerik() {
         ))}
       </div>
 
-      {sekme === "on_onay" && <OnOnayPaneli listeler={onOnaylar} sonSiparisler={sonSiparisler} kodlar={kodlar} onDegisti={(mesaj, tur, sekmeye) => { showToast(mesaj, tur); if (sekmeye) setSekme(sekmeye); getir(true); }} />}
+      {sekme === "on_onay" && <OnOnayPaneli listeler={onOnaylar} sonSiparisler={sonSiparisler} kodlar={kodlar} alinmamislar={alinmamislar} onDegisti={(mesaj, tur, sekmeye) => { showToast(mesaj, tur); if (sekmeye) setSekme(sekmeye); getir(true); }} />}
 
       {sekme === "bekleyen" && (
         bekleyenler.length === 0
@@ -295,7 +303,7 @@ function SatinAlmaIcerik() {
                 return (
                   <KararKarti key={t.id} liste={{ ...liste, gonderim_maili: bilgi?.onay_maili ?? null, gonderim_maili_hata: bilgi?.onay_maili_hata ?? null, gonderen_ad: bilgi?.olusturan_email || liste.gonderen_ad, gonderim_zamani: bilgi?.olusturma || liste.gonderim_zamani }}
                     vurgulu={t.id === hedefToplu || t.listeler.some((l) => l.id === hedefListe)} onMailTekrar={mailTekrar} notlar={kalemNotlari} onceki={[]}
-                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id), indirimler: bilgi?.indirimler || {}, onIndirimKaydet: (ind) => topluIndirimKaydet(t.id, ind) }} sonSiparisler={sonSiparisler} kodlar={kodlar}
+                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id), indirimler: bilgi?.indirimler || {}, onIndirimKaydet: (ind) => topluIndirimKaydet(t.id, ind), sepet: bilgi?.sepet || {}, sunumNotu: bilgi?.sunum_notu ?? null }} sonSiparisler={sonSiparisler} kodlar={kodlar}
                     onKaydedildi={(mesaj, tur) => { showToast(mesaj, tur); getir(true); }} />
                 );
               })}
@@ -320,10 +328,16 @@ function SatinAlmaIcerik() {
 // 21.11.2026 ON ONAY (Volkan Bey): formlar hafta boyunca birikir; cumartesi toplu liste,
 // acilse tek form hemen Burak Bey'e. Kalem karari burada VERILMEZ (Burak Bey verir).
 // ---------------------------------------------------------------------------
-function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
+/** 01.12.2026 sepet mutabakati: onaylanmis, henuz alinmamis kalem (+ formu) */
+type OnayliKalem = { k: SaKalem; l: Liste };
+/** On onayda sepet eki girdisi (metin halinde; gecerliligi ekranda ve veritabaninda kontrol edilir) */
+type SepetEkGirdisi = { anahtar: string; kalem_id: string; kod: string; miktar: string };
+
+function OnOnayPaneli({ listeler, sonSiparisler, kodlar, alinmamislar, onDegisti }: {
   listeler: Liste[];
   sonSiparisler: Map<string, SonSiparis>;
   kodlar: Map<string, TedarikciUrunu>;
+  alinmamislar: OnayliKalem[];
   onDegisti: (mesaj: string, tur: "success" | "error", sekmeye?: Sekme) => void;
 }) {
   // Varsayilan secimden FARKLI isaretlenenler (yeni gelen form varsayilanla secili gelir)
@@ -349,10 +363,44 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
   const tutarSatirlari = useMemo(() => gruplar.filter((g) => g.tedarikci)
     .map((g) => ({ tedarikci: g.tedarikci as string, t: tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar) })), [gruplar, kodlar]);
   const indirimDurumu = useMemo(() => indirimleriTopla(Object.fromEntries(tutarSatirlari.map((x) => [x.tedarikci, indirimMetni[x.tedarikci] ?? ""]))), [tutarSatirlari, indirimMetni]);
-  const ozetler = tutarSatirlari.map((x) => ({ tedarikci: x.tedarikci, o: tutarOzeti(x.t, indirimBul(indirimDurumu.indirimler, x.tedarikci)) }));
+  // 01.12.2026 SEPET MUTABAKATI (kullanici: "Burak Bey onay ekraninda onlarin zaten onceden onaylandigini
+  // gorebilmeli"): tedarikci sepetindeki onceden onayli kalemler + tedarikcinin teklif tutari + Burak Bey'e not
+  const [ekGirdi, setEkGirdi] = useState<Record<string, SepetEkGirdisi[]>>({});
+  const [teklifMetni, setTeklifMetni] = useState<Record<string, string>>({});
+  const [sunumNotu, setSunumNotu] = useState("");
+  const urunler = useMemo(() => Array.from(kodlar.values()), [kodlar]);
+  const adaylar = useMemo(() => alinmamislar.filter((x) => (x.l.test === true) === testSecili), [alinmamislar, testSecili]);
+  const sepetDurumu = tutarSatirlari.map((x) => {
+    const girdiler = ekGirdi[x.tedarikci] || [];
+    const ekler: SepetEki[] = [];
+    let eksik = 0;
+    for (const g of girdiler) {
+      const a = adaylar.find((y) => y.k.id === g.kalem_id);
+      const m = miktarOku(g.miktar);
+      if (!a || !g.kod || m === null) { eksik += 1; continue; }
+      ekler.push({ kalem_id: a.k.id, tedarikci_kodu: g.kod, miktar: m, urun: a.k.urun, kalem_miktar: onayliMiktar(a.k), kalem_birim: a.k.birim, liste_no: a.l.liste_no, departman: a.l.departman });
+    }
+    const teklif = indirimMetniOku(teklifMetni[x.tedarikci] ?? "");
+    return { tedarikci: x.tedarikci, girdiler, ekler, satirlar: sepetEkSatirlari(ekler, urunler, x.tedarikci), eksik, teklif };
+  });
+  const sepetBilgi = (t: string) => sepetDurumu.find((x) => x.tedarikci === t);
+  const ozetler = tutarSatirlari.map((x) => {
+    const sd = sepetBilgi(x.tedarikci);
+    const o = tutarOzeti(x.t, indirimBul(indirimDurumu.indirimler, x.tedarikci), sd?.satirlar.length ? sepetEkToplami(sd.satirlar) : null);
+    return { tedarikci: x.tedarikci, o, teklif: teklifKarsilastir(o.net, sd?.teklif || null) };
+  });
   const genelOzet = tutarlariTopla(ozetler.map((x) => x.o));
   const indirimFazla = ozetler.filter((x) => x.o.indirim > x.o.brut).map((x) => x.tedarikci);
-  const indirimEngeli = indirimDurumu.hatali.length > 0 || indirimFazla.length > 0;
+  const sepetEksik = sepetDurumu.filter((x) => x.eksik > 0).map((x) => x.tedarikci);
+  const teklifHatali = sepetDurumu.filter((x) => x.teklif === null).map((x) => x.tedarikci);
+  const notUzun = sunumNotu.trim().length > 1000;
+  const indirimEngeli = indirimDurumu.hatali.length > 0 || indirimFazla.length > 0 || sepetEksik.length > 0 || teklifHatali.length > 0 || notUzun;
+  const teklifFarklari = ozetler.filter((x) => x.teklif && !x.teklif.tutuyor);
+  const sepetGovdesi = () => Object.fromEntries(sepetDurumu
+    .filter((x) => x.ekler.length || (x.teklif ?? 0) > 0)
+    .map((x) => [x.tedarikci, { teklif: x.teklif || null, ekler: x.ekler.map((e) => ({ kalem_id: e.kalem_id, tedarikci_kodu: e.tedarikci_kodu, miktar: Number(e.miktar) })) }]));
+  const ekGuncelle = (tedarikci: string, yeni: SepetEkGirdisi[]) => setEkGirdi((x) => ({ ...x, [tedarikci]: yeni }));
+  const kullanilanKalemler = new Set(Object.values(ekGirdi).flat().map((g) => g.kalem_id).filter(Boolean));
 
   const degistir = (id: string) => setDegisen((s) => { const y = new Set(s); if (y.has(id)) y.delete(id); else y.add(id); return y; });
   const ac = (id: string) => setAcik((s) => { const y = new Set(s); if (y.has(id)) y.delete(id); else y.add(id); return y; });
@@ -361,12 +409,15 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
     if (!onay) return;
     setCalisiyor(true);
     if (onay.tur === "toplu") {
-      const r = await satinAlmaCagir<{ toplu_no: string; form: number; mail: string; alicilar: string[] }>({ islem: "toplu_sun", liste_ids: secilenler.map((l) => l.id), indirimler: indirimDurumu.indirimler }, true);
+      const r = await satinAlmaCagir<{ toplu_no: string; form: number; mail: string; alicilar: string[] }>({ islem: "toplu_sun", liste_ids: secilenler.map((l) => l.id), indirimler: indirimDurumu.indirimler, sepet: sepetGovdesi(), not: sunumNotu.trim() || undefined }, true);
       setCalisiyor(false);
       setOnay(null);
       if (!r.ok) { onDegisti(r.hata, "error"); return; }
       setDegisen(new Set());
       setIndirimMetni({});
+      setEkGirdi({});
+      setTeklifMetni({});
+      setSunumNotu("");
       onDegisti(r.veri.mail === "gonderildi"
         ? `${r.veri.toplu_no} toplu listesi (${r.veri.form} form) Burak Bey'in onayına sunuldu; e-posta ${r.veri.alicilar.join(", ")} adresine gitti.`
         : `${r.veri.toplu_no} onaya sunuldu ancak e-posta gönderilemedi. "Onay bekleyen"den tekrar gönderebilirsiniz.`,
@@ -406,7 +457,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
               <ChevronDown size={12} className={`transition-transform ${onizleme ? "" : "-rotate-90"}`} /> Toplu listeyi önizle
             </button>
             <button onClick={() => setOnay({ tur: "toplu" })} disabled={!secilenler.length || karisik || calisiyor || indirimEngeli} data-testid="toplu-sun"
-              title={karisik ? "Test departmanının formları gerçek formlarla aynı listeye eklenemez" : indirimEngeli ? "İndirim tutarını düzeltin" : undefined}
+              title={karisik ? "Test departmanının formları gerçek formlarla aynı listeye eklenemez" : indirimEngeli ? "Tutar özetindeki hatayı düzeltin (indirim, sepet kalemi, teklif ya da not)" : undefined}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110" style={{ backgroundColor: ACCENT }}>
               {calisiyor && onay?.tur === "toplu" ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Toplu listeyi oluştur ve Burak Bey&apos;e sun
             </button>
@@ -419,30 +470,50 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
         {secilenler.length > 0 && ozetler.length > 0 && (
           <div className="px-4 sm:px-5 py-3 border-b" style={{ borderColor: CARD_BORDER }} data-testid="tutar-ozeti">
             <p className="text-[11px] mb-1.5" style={{ color: TEXT_MUTED }}>
-              <b className="text-white font-semibold uppercase tracking-wide text-[10.5px]">Tutar özeti</b> · site liste fiyatı, KDV dahil (teklif değildir). Tedarikçiden indirim aldıysanız tutarını o tedarikçinin satırına yazın; Burak Bey genel toplamı, indirimi ve indirimli toplamı görür.
+              <b className="text-white font-semibold uppercase tracking-wide text-[10.5px]">Tutar özeti</b> · site liste fiyatı, KDV dahil. Tedarikçiden indirim aldıysanız tutarını yazın. Tedarikçinin sepetinde bu listede olmayan, <b className="text-white font-semibold">önceden onaylanmış</b> kalem varsa <b className="text-white font-semibold">Önceden onaylı kalem ekle</b> ile ekleyin (Burak Bey bunları &quot;önceden onaylı&quot; görür, yeniden karar vermez). Tedarikçinin teklif tutarını yazarsanız sistem tutup tutmadığını gösterir.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full min-w-[680px] text-sm">
                 <thead>
                   <tr className="text-[10px] uppercase tracking-wide" style={{ color: TEXT_MUTED }}>
-                    <th className="text-left font-semibold py-1">Tedarikçi</th><th className="text-right font-semibold">Genel toplam</th><th className="text-right font-semibold">İndirim (TL)</th><th className="text-right font-semibold">İndirimli toplam</th>
+                    <th className="text-left font-semibold py-1">Tedarikçi</th><th className="text-right font-semibold">Genel toplam</th><th className="text-right font-semibold">İndirim (TL)</th><th className="text-right font-semibold">İndirimli toplam</th><th className="text-right font-semibold">Tedarikçi teklifi (TL)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ozetler.map(({ tedarikci, o }) => {
+                  {ozetler.map(({ tedarikci, o, teklif }) => {
                     const hatali = indirimDurumu.hatali.includes(tedarikci) || indirimFazla.includes(tedarikci);
+                    const sd = sepetBilgi(tedarikci);
                     return (
-                      <tr key={tedarikci} className="border-t" style={{ borderColor: CARD_BORDER }} data-testid="tutar-satiri">
-                        <td className="py-1.5 pr-3 text-white font-semibold">{tedarikci}{o.eksik > 0 && <span className="block text-[11px] font-normal" style={{ color: TEXT_MUTED }}>{o.eksik} satır fiyatsız, toplama dahil değil</span>}</td>
-                        <td className="py-1.5 text-right tabular-nums text-white whitespace-nowrap">{o.hesaplanan ? tlYaz(o.brut) : "—"}</td>
-                        <td className="py-1.5 pl-3 text-right">
-                          <input value={indirimMetni[tedarikci] ?? ""} onChange={(e) => setIndirimMetni((x) => ({ ...x, [tedarikci]: e.target.value }))}
-                            disabled={!o.hesaplanan || calisiyor} inputMode="decimal" maxLength={14} placeholder="0,00" aria-label={`${tedarikci} indirimi (TL)`} data-testid="indirim-girdi"
-                            className="w-28 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-40"
-                            style={{ ...girdiStil, ...(hatali ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
-                        </td>
-                        <td className="py-1.5 pl-3 text-right tabular-nums font-bold text-white whitespace-nowrap" data-testid="indirimli-toplam">{o.hesaplanan ? tlYaz(o.net) : "—"}</td>
-                      </tr>
+                      <React.Fragment key={tedarikci}>
+                        <tr className="border-t" style={{ borderColor: CARD_BORDER }} data-testid="tutar-satiri">
+                          <td className="py-1.5 pr-3 text-white font-semibold">{tedarikci}{o.eksik > 0 && <span className="block text-[11px] font-normal" style={{ color: TEXT_MUTED }}>{o.eksik} satır fiyatsız, toplama dahil değil</span>}</td>
+                          <td className="py-1.5 text-right tabular-nums text-white whitespace-nowrap">
+                            {o.hesaplanan ? tlYaz(o.brut) : "—"}
+                            {o.ek > 0 && <span className="block text-[10.5px] font-normal" style={{ color: TEXT_MUTED }}>liste {tlYaz(Math.round((o.brut - o.ek) * 100) / 100)} + önceden onaylı <span className="text-emerald-400">{tlYaz(o.ek)}</span></span>}
+                          </td>
+                          <td className="py-1.5 pl-3 text-right">
+                            <input value={indirimMetni[tedarikci] ?? ""} onChange={(e) => setIndirimMetni((x) => ({ ...x, [tedarikci]: e.target.value }))}
+                              disabled={!o.hesaplanan || calisiyor} inputMode="decimal" maxLength={14} placeholder="0,00" aria-label={`${tedarikci} indirimi (TL)`} data-testid="indirim-girdi"
+                              className="w-28 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-40"
+                              style={{ ...girdiStil, ...(hatali ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                          </td>
+                          <td className="py-1.5 pl-3 text-right tabular-nums font-bold text-white whitespace-nowrap" data-testid="indirimli-toplam">{o.hesaplanan ? tlYaz(o.net) : "—"}</td>
+                          <td className="py-1.5 pl-3 text-right">
+                            <input value={teklifMetni[tedarikci] ?? ""} onChange={(e) => setTeklifMetni((x) => ({ ...x, [tedarikci]: e.target.value }))}
+                              disabled={!o.hesaplanan || calisiyor} inputMode="decimal" maxLength={14} placeholder="ops." aria-label={`${tedarikci} teklif tutarı (TL)`} data-testid="teklif-girdi"
+                              title="Tedarikçinin verdiği (indirimli) sepet tutarı"
+                              className="w-28 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-40"
+                              style={{ ...girdiStil, ...(sd?.teklif === null ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                            {teklif && <span className="block mt-1"><TeklifRozeti k={teklif} /></span>}
+                          </td>
+                        </tr>
+                        <tr style={{ borderColor: CARD_BORDER }}>
+                          <td colSpan={5} className="pb-2">
+                            <SepetEkDuzenleyici tedarikci={tedarikci} girdiler={sd?.girdiler || []} satirlar={sd?.satirlar || []} adaylar={adaylar} kodlar={kodlar} urunler={urunler}
+                              kullanilan={kullanilanKalemler} kilitli={calisiyor} onDegis={(y) => ekGuncelle(tedarikci, y)} />
+                          </td>
+                        </tr>
+                      </React.Fragment>
                     );
                   })}
                   {ozetler.length > 1 && genelOzet.hesaplanan > 0 && (
@@ -451,6 +522,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
                       <td className="py-1.5 text-right tabular-nums text-white whitespace-nowrap">{tlYaz(genelOzet.brut)}</td>
                       <td className="py-1.5 pl-3 text-right tabular-nums text-emerald-400 whitespace-nowrap">{genelOzet.indirim > 0 ? `−${tlYaz(genelOzet.indirim)}` : "—"}</td>
                       <td className="py-1.5 pl-3 text-right tabular-nums font-bold text-white whitespace-nowrap">{tlYaz(genelOzet.net)}</td>
+                      <td />
                     </tr>
                   )}
                 </tbody>
@@ -458,6 +530,15 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
             </div>
             {indirimDurumu.hatali.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">İndirimi TL olarak yazın (ör. 500 ya da 1.250,50): {indirimDurumu.hatali.join(", ")}.</p>}
             {indirimFazla.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">İndirim genel toplamdan büyük olamaz: {indirimFazla.join(", ")}.</p>}
+            {teklifHatali.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">Teklif tutarını TL olarak yazın (ör. 4.133,70): {teklifHatali.join(", ")}.</p>}
+            {sepetEksik.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">Önceden onaylı sepet kaleminde kalem, ürün kodu ya da miktar eksik: {sepetEksik.join(", ")}. Tamamlayın ya da satırı kaldırın.</p>}
+            {teklifFarklari.length > 0 && <p className="mt-1 text-[11px] text-amber-400">Teklifle fark var: {teklifFarklari.map((x) => x.tedarikci).join(", ")}. Sepette olup burada olmayan bir kalem ya da fiyat farkı olabilir; Burak Bey farkı da görür.</p>}
+            <div className="mt-3">
+              <label htmlFor="sunum-notu" className="block text-xs font-medium mb-1" style={{ color: TEXT_MUTED }}>Burak Bey&apos;e not (isteğe bağlı · e-postada ve onay ekranında görünür)</label>
+              <textarea id="sunum-notu" value={sunumNotu} onChange={(e) => setSunumNotu(e.target.value)} rows={2} maxLength={1000} disabled={calisiyor} data-testid="sunum-notu-girdi"
+                placeholder="Ör. Piller Avansas sepetinde indirime girmediği için ayrı sipariş edilecek."
+                className={girdiSinifi} style={{ ...girdiStil, ...(notUzun ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+            </div>
           </div>
         )}
         {onizleme && secilenler.length > 0 && (
@@ -467,14 +548,15 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
             </p>
             {gruplar.map((g) => {
               const birlesik = birlesikSatirlar(g.kalemler.map((k) => ({ k, departman: k.departman })));
+              const sd = g.tedarikci ? sepetBilgi(g.tedarikci) : undefined;
               return (
                 <div key={g.tedarikci ?? "-"}>
                   <div className="px-4 sm:px-5 py-2 border-b flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: CARD_BORDER, backgroundColor: "rgba(255,255,255,0.03)" }}>
                     <p className="text-sm font-bold text-white">
                       {g.tedarikci ?? "Tedarikçi belirtilmemiş"} <span className="text-xs font-normal" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{birlesik.length < g.kalemler.length ? ` → ${birlesik.length} satır` : ""}</span>
                     </p>
-                    <TahminiToplamEtiketi satirlar={birlesik.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }))} kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} />
-                    {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} />}
+                    <TahminiToplamEtiketi satirlar={birlesik.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }))} kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} ekler={sd?.satirlar} teklif={sd?.teklif || null} />
+                    {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} ekler={sd?.satirlar} />}
                   </div>
                   <ul className="divide-y border-b" style={{ borderColor: CARD_BORDER }}>
                     {birlesik.map((b) => {
@@ -492,9 +574,11 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
                       );
                     })}
                   </ul>
+                  <SepetEkSatirlari ekler={sd?.satirlar || []} />
                 </div>
               );
             })}
+            {sunumNotu.trim() && <p className="px-4 sm:px-5 py-2 text-xs whitespace-pre-line break-words" style={{ color: "#E2E8F0" }}><b style={{ color: TEXT_MUTED }}>Not:</b> {sunumNotu.trim()}</p>}
           </div>
         )}
       </section>
@@ -544,7 +628,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
         title={onay?.tur === "acil" ? `${onay.liste.liste_no} acil olarak onaya sunulsun mu?` : "Toplu liste Burak Bey'in onayına sunulsun mu?"}
         description={onay?.tur === "acil"
           ? `${onay.liste.departman} formu (${onay.liste.kalemler.length} kalem) haftalık listeyi beklemeden Burak Bey'in onayına sunulur ve ${onay.liste.test ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} e-posta gider.`
-          : `${secilenler.length} form (${departmanSayisi} departman, ${kalemler.length} kalem) tek toplu liste olarak Burak Bey'in onayına sunulur ve ${testSecili ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} tek e-posta gider.${genelOzet.hesaplanan ? ` Tahmini tutar ${tlYaz(genelOzet.brut)}${genelOzet.indirim ? `, indirim ${tlYaz(genelOzet.indirim)}, indirimli toplam ${tlYaz(genelOzet.net)}` : ""} (site fiyatı, KDV dahil).` : ""}${listeler.length > secilenler.length ? ` Seçilmeyen ${listeler.length - secilenler.length} form ön onayda kalır.` : ""}`}
+          : `${secilenler.length} form (${departmanSayisi} departman, ${kalemler.length} kalem) tek toplu liste olarak Burak Bey'in onayına sunulur ve ${testSecili ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} tek e-posta gider.${genelOzet.hesaplanan ? ` ${genelOzet.ek ? "Sepet toplamı" : "Tahmini tutar"} ${tlYaz(genelOzet.brut)}${genelOzet.ek ? ` (önceden onaylı ${tlYaz(genelOzet.ek)} dahil)` : ""}${genelOzet.indirim ? `, indirim ${tlYaz(genelOzet.indirim)}, indirimli toplam ${tlYaz(genelOzet.net)}` : ""} (KDV dahil).` : ""}${ozetler.filter((x) => x.teklif).map((x) => ` ${x.tedarikci}: ${teklifYazi(x.teklif as TeklifKarsilastirma)}.`).join("")}${sunumNotu.trim() ? " Notunuz e-postada yer alır." : ""}${listeler.length > secilenler.length ? ` Seçilmeyen ${listeler.length - secilenler.length} form ön onayda kalır.` : ""}`}
         confirmLabel="Evet, onaya sun" cancelLabel="Vazgeç"
         onConfirm={gonder} loading={calisiyor} loadingLabel="Gönderiliyor..."
       />
@@ -560,6 +644,8 @@ type TopluKarar = {
   listeler: Liste[]; kalemFormu: Map<string, Liste>; kalemOnceki: Map<string, Liste[]>; onMailTekrar: () => Promise<void>;
   /** 01.12.2026: tedarikci indirimi + karar oncesi duzeltme */
   indirimler: Indirimler; onIndirimKaydet: (indirimler: Indirimler) => Promise<boolean>;
+  /** 01.12.2026 sepet mutabakati: onceden onayli sepet kalemleri + tedarikci teklifi; Burak Bey'e not */
+  sepet: Sepet; sunumNotu: string | null;
 };
 
 function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki, toplu, sonSiparisler, kodlar }: {
@@ -881,6 +967,9 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
       </li>
     );
   };
+  // 01.12.2026 sepet mutabakati: tedarikci grubundaki onceden onayli sepet kalemleri (bilgi; karar gerekmez)
+  const grupEkleri = (tedarikci: string | null): SepetEkSatiri[] => (toplu && tedarikci ? sepetEkSatirlari(sepetBul(toplu.sepet, tedarikci)?.ekler, kodlar.values(), tedarikci) : []);
+  const grupTeklifi = (tedarikci: string | null) => (toplu && tedarikci ? sepetBul(toplu.sepet, tedarikci)?.teklif ?? null : null);
   const birlesikGecersiz = Object.values(birlesikToplam as Record<string, string>).filter((v: string) => v.trim() !== "0" && miktarOku(v) === null).length;
   // 01.12.2026: onaylanan kalemlerin (degistirilen miktarla) tahmini tutari; indirim tedarikci grubunda onay varsa duser
   const secimOzeti: TutarOzeti | null = (() => {
@@ -893,7 +982,10 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
       onayli.push({ ...k, miktar: m });
     }
     if (!onayli.length) return null;
-    return tutarlariTopla(tedarikciGruplari(onayli).map((g) => tutarOzeti(tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar), toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0)));
+    return tutarlariTopla(tedarikciGruplari(onayli).map((g) => {
+      const ekler = grupEkleri(g.tedarikci);
+      return tutarOzeti(tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar), toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0, ekler.length ? sepetEkToplami(ekler) : null);
+    }));
   })();
 
   return (
@@ -910,6 +1002,11 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
           {toplu && (
             <p className="text-xs mt-0.5 break-words" style={{ color: TEXT_MUTED }} data-testid="toplu-formlar">
               Formlar: {toplu.listeler.map((l, i) => <React.Fragment key={l.id}>{i > 0 && ", "}<span className="text-white" title={l.departman}>{departmanKisaAd(l.departman)}</span> ({l.liste_no} · {l.kalemler.length} kalem)</React.Fragment>)}
+            </p>
+          )}
+          {toplu?.sunumNotu && (
+            <p className="mt-2 px-3 py-2 rounded-lg border-l-2 text-xs whitespace-pre-line break-words" style={{ borderColor: "#F4A07C", backgroundColor: "rgba(255,255,255,0.04)", color: "#E2E8F0" }} data-testid="sunum-notu">
+              <b style={{ color: TEXT_MUTED }}>Not:</b> {toplu.sunumNotu}
             </p>
           )}
           {karsilastirmaVar && (
@@ -972,6 +1069,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
         const gOnay = g.kalemler.filter((k) => secim[k.id]?.karar === "onaylandi").length;
         const gRed = g.kalemler.filter((k) => secim[k.id]?.karar === "reddedildi").length;
         const gKalan = g.kalemler.length - gOnay - gRed;
+        const ekler = grupEkleri(g.tedarikci);
         return (
           <div key={anahtar} data-testid="karar-grup">
             {gruplu && (
@@ -980,10 +1078,10 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
                   <ChevronDown size={14} className={`shrink-0 transition-transform ${acik ? "" : "-rotate-90"}`} style={{ color: TEXT_MUTED }} />
                   <span className="text-sm font-bold text-white truncate">{g.tedarikci ?? "Tedarikçi belirtilmemiş"}</span>
                   <span className="text-xs whitespace-nowrap" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{bs && bs.length < g.kalemler.length ? ` → ${bs.length} satır` : ""}</span>
-                <TahminiToplamEtiketi satirlar={(bs ? bs.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })) : g.kalemler.map((k) => ({ urun: k.urun, miktar: Number(k.miktar), birim: k.birim, tedarikci: k.tedarikci })))} kodlar={kodlar} indirim={toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0} />
+                <TahminiToplamEtiketi satirlar={(bs ? bs.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })) : g.kalemler.map((k) => ({ urun: k.urun, miktar: Number(k.miktar), birim: k.birim, tedarikci: k.tedarikci })))} kodlar={kodlar} indirim={toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0} ekler={ekler} teklif={grupTeklifi(g.tedarikci)} />
                 </button>
                 {toplu && g.tedarikci && tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar).hesaplanan > 0 && (
-                  <IndirimDuzenle tedarikci={g.tedarikci} indirimler={toplu.indirimler} brut={tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar).toplam} onKaydet={toplu.onIndirimKaydet} />
+                  <IndirimDuzenle tedarikci={g.tedarikci} indirimler={toplu.indirimler} brut={tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar).toplam + sepetEkToplami(ekler).toplam} onKaydet={toplu.onIndirimKaydet} />
                 )}
                 <span className="text-[11px] whitespace-nowrap" style={{ color: TEXT_MUTED }}>
                   {gOnay > 0 && <span className="text-emerald-400 font-semibold">{gOnay} onay</span>}
@@ -1010,6 +1108,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
                 )}
               </ul>
             )}
+            {acik && <SepetEkSatirlari ekler={ekler} />}
           </div>
         );
       })}
@@ -1080,19 +1179,56 @@ function TedarikciKodEtiketi({ kodlar, urun, tedarikci, miktar, birim }: { kodla
 
 /** 29.11.2026: tedarikci grubunun tahmini toplami (site fiyati, KDV dahil). Kodlu urun yoksa gosterilmez.
  * 01.12.2026: indirim varsa "Genel toplam · Indirim · Indirimli toplam". */
-function TahminiToplamEtiketi({ satirlar, kodlar, indirim = 0 }: { satirlar: { urun: string; miktar: number; birim: string; tedarikci?: string | null }[]; kodlar: Map<string, TedarikciUrunu>; indirim?: number }) {
-  const o = tutarOzeti(tahminiToplam(satirlar, kodlar), indirim);
-  return <TutarOzetiEtiketi o={o} />;
+function TahminiToplamEtiketi({ satirlar, kodlar, indirim = 0, ekler, teklif }: { satirlar: { urun: string; miktar: number; birim: string; tedarikci?: string | null }[]; kodlar: Map<string, TedarikciUrunu>; indirim?: number; ekler?: SepetEkSatiri[]; teklif?: number | string | null }) {
+  const o = tutarOzeti(tahminiToplam(satirlar, kodlar), indirim, ekler?.length ? sepetEkToplami(ekler) : null);
+  return <TutarOzetiEtiketi o={o} teklif={teklifKarsilastir(o.net, teklif)} />;
 }
 
-function TutarOzetiEtiketi({ o, onEk = "·" }: { o: TutarOzeti; onEk?: string }) {
+/** 01.12.2026: o.ek > 0 ise "Sepet toplamı" (onceden onayli sepet kalemleri dahil); teklif girildiyse tutuyor / fark. */
+function TutarOzetiEtiketi({ o, onEk = "·", teklif }: { o: TutarOzeti; onEk?: string; teklif?: TeklifKarsilastirma | null }) {
   if (!o.hesaplanan) return null;
   return (
-    <span className="text-xs" style={{ color: TEXT_MUTED }} data-testid="tahmini-toplam" title="Tedarikçi sitesindeki liste fiyatlarıyla, KDV dahil. Teklif değildir.">
-      {onEk} {o.indirim > 0 ? "Genel toplam" : "Tahmini"} <b className="text-white tabular-nums whitespace-nowrap">{tlYaz(o.brut)}</b>
+    <span className="text-xs" style={{ color: TEXT_MUTED }} data-testid="tahmini-toplam" title="Tedarikçi sitesindeki liste fiyatlarıyla, KDV dahil.">
+      {onEk} {o.ek > 0 ? "Sepet toplamı" : o.indirim > 0 ? "Genel toplam" : "Tahmini"} <b className="text-white tabular-nums whitespace-nowrap">{tlYaz(o.brut)}</b>
+      {o.ek > 0 && <span className="whitespace-nowrap"> (önceden onaylı <span className="text-emerald-400 tabular-nums">+{tlYaz(o.ek)}</span> dahil)</span>}
       {o.indirim > 0 && <> · İndirim <b className="text-emerald-400 tabular-nums whitespace-nowrap">−{tlYaz(o.indirim)}</b> · İndirimli <b className="text-white tabular-nums whitespace-nowrap" data-testid="indirimli-toplam">{tlYaz(o.net)}</b></>}
-      {" "}<span className="text-[10.5px] whitespace-nowrap">(site fiyatı, KDV dahil{o.eksik ? ` · ${o.eksik} satır fiyatsız` : ""})</span>
+      {teklif ? <> · <TeklifRozeti k={teklif} /></> : <>{" "}<span className="text-[10.5px] whitespace-nowrap">(site fiyatı, KDV dahil{o.eksik ? ` · ${o.eksik} satır fiyatsız` : ""})</span></>}
     </span>
+  );
+}
+
+/** 01.12.2026: tedarikci teklifi ile hesap tutuyor mu */
+function TeklifRozeti({ k }: { k: TeklifKarsilastirma }) {
+  return (
+    <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded text-[11px] font-semibold whitespace-nowrap ${k.tutuyor ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"}`} data-testid="teklif-durumu">
+      {k.tutuyor ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />} {teklifYazi(k)}
+    </span>
+  );
+}
+
+/** 01.12.2026 sepet mutabakati: sepette olan, ONCEDEN ONAYLANMIS kalemler (bilgi satiri; karar gerekmez). */
+function SepetEkSatirlari({ ekler, sinif = "" }: { ekler: SepetEkSatiri[]; sinif?: string }) {
+  if (!ekler.length) return null;
+  return (
+    <ul className={`divide-y border-b ${sinif}`} style={{ borderColor: CARD_BORDER, backgroundColor: "rgba(16,185,129,0.04)" }} data-testid="sepet-ekleri">
+      <li className="px-4 sm:px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-400" style={{ borderColor: CARD_BORDER }}>
+        Sepette · önceden onaylı ({ekler.length}) <span className="normal-case tracking-normal font-normal" style={{ color: TEXT_MUTED }}>· karar gerekmez, sipariş tutarına dahil</span>
+      </li>
+      {ekler.map((s) => (
+        <li key={s.ek.kalem_id} className="px-4 sm:px-5 py-1.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_120px_120px] gap-x-3 items-center text-sm" style={{ borderColor: CARD_BORDER }} data-testid="sepet-eki">
+          <span className="min-w-0 break-words text-white">
+            {s.ek.urun || s.u?.tedarikci_urun_adi || s.ek.tedarikci_kodu}
+            <span className="ml-1.5 align-middle text-[9px] font-bold px-1 py-px rounded bg-emerald-500/15 text-emerald-400 whitespace-nowrap">ÖNCEDEN ONAYLI</span>
+            <span className="block text-[11px] leading-snug" style={{ color: TEXT_MUTED }}>
+              <Tag size={10} className="inline -mt-px mr-1" aria-hidden="true" /><b className="text-sky-300">{s.u?.tedarikci ? `${s.u.tedarikci} ` : ""}{s.ek.tedarikci_kodu}</b>{s.u?.tedarikci_urun_adi ? ` · ${s.u.tedarikci_urun_adi}` : ""}{s.u && birimFiyatYazi(s.u) ? ` · ${birimFiyatYazi(s.u)}` : ""}
+            </span>
+            <span className="block text-[11px] leading-snug" style={{ color: TEXT_MUTED }}><CheckCheck size={10} className="inline -mt-px mr-1 text-emerald-400" aria-hidden="true" />Onay: {sepetEkKaynagi(s.ek)}</span>
+          </span>
+          <span className="text-right font-semibold text-white whitespace-nowrap tabular-nums">{miktarBirim({ miktar: s.miktar, birim: s.birim as SaKalem["birim"] })}</span>
+          <span className="hidden sm:block text-right tabular-nums text-white whitespace-nowrap">{s.tutar !== null ? tlYaz(s.tutar) : "—"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1189,6 +1325,98 @@ function OnOnayKalemSatiri({ k, kodlar, kilitli, sonKalem, listeNo, onKaydedildi
   );
 }
 
+/**
+ * 01.12.2026 SEPET MUTABAKATI: tedarikci sepetinde olan, ONCEDEN ONAYLANMIS ve henuz alinmamis kalemler.
+ * Kalem (onayli fis) + tedarikcinin urun kodu + sepetteki miktar (tedarikci biriminde). Urun adi katalogda
+ * varsa kod ve miktar kendiliginden gelir ("A5 KANTAR ETIKETI" gibi farkli adlarda kodu siz secersiniz).
+ */
+function SepetEkDuzenleyici({ tedarikci, girdiler, satirlar, adaylar, kodlar, urunler, kullanilan, kilitli, onDegis }: {
+  tedarikci: string; girdiler: SepetEkGirdisi[]; satirlar: SepetEkSatiri[]; adaylar: OnayliKalem[];
+  kodlar: Map<string, TedarikciUrunu>; urunler: TedarikciUrunu[]; kullanilan: Set<string>; kilitli: boolean;
+  onDegis: (yeni: SepetEkGirdisi[]) => void;
+}) {
+  const katalog = useMemo(() => tedarikciKatalogu(urunler, tedarikci), [urunler, tedarikci]);
+  const fisler = useMemo(() => {
+    const m = new Map<string, OnayliKalem[]>();
+    for (const a of adaylar) { const n = a.l.liste_no || a.l.id; if (!m.has(n)) m.set(n, []); m.get(n)!.push(a); }
+    return Array.from(m.entries());
+  }, [adaylar]);
+  if (!katalog.length) return null;
+  const guncelle = (i: number, yama: Partial<SepetEkGirdisi>) => onDegis(girdiler.map((g, j) => (j === i ? { ...g, ...yama } : g)));
+  const kalemSec = (i: number, kalemId: string) => {
+    const a = adaylar.find((x) => x.k.id === kalemId);
+    const yama: Partial<SepetEkGirdisi> = { kalem_id: kalemId };
+    if (a && !girdiler[i].kod) {
+      // Ayni adli urun katalogda varsa kod + tedarikci birimine cevrilmis miktar
+      const u = tedarikciUrunuBul(kodlar, a.k.urun, tedarikci);
+      if (u) {
+        yama.kod = u.tedarikci_kodu;
+        const h = tedarikciSiparisHesabi(Number(onayliMiktar(a.k)), a.k.birim, u);
+        if (h.tutar !== null) yama.miktar = String(h.miktar).replace(".", ",");
+      }
+    }
+    guncelle(i, yama);
+  };
+  const toplam = sepetEkToplami(satirlar);
+  return (
+    <div className="mt-1 rounded-lg border px-3 py-2" style={{ borderColor: CARD_BORDER, backgroundColor: "rgba(16,185,129,0.03)" }} data-testid="sepet-duzenleyici">
+      {girdiler.length > 0 && (
+        <ul className="space-y-1.5 mb-2">
+          {girdiler.map((g, i) => {
+            const u = katalog.find((x) => x.tedarikci_kodu === g.kod) || null;
+            const sat = satirlar.find((x) => x.ek.kalem_id === g.kalem_id && x.ek.tedarikci_kodu === g.kod);
+            const mHatali = g.miktar.trim() !== "" && miktarOku(g.miktar) === null;
+            return (
+              <li key={g.anahtar} className="flex flex-wrap items-center gap-1.5" data-testid="sepet-eki-girdi">
+                <span className="text-[9px] font-bold px-1 py-px rounded bg-emerald-500/15 text-emerald-400 whitespace-nowrap">ÖNCEDEN ONAYLI</span>
+                <select value={g.kalem_id} onChange={(e) => kalemSec(i, e.target.value)} disabled={kilitli} aria-label="Önceden onaylı kalem"
+                  className="flex-1 min-w-[220px] max-w-[340px] px-2 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  style={{ ...girdiStil, ...(!g.kalem_id ? { borderColor: "rgba(245,158,11,0.5)" } : {}) }}>
+                  <option value="">Onaylı fişten kalem seçin…</option>
+                  {fisler.map(([no, ks]) => (
+                    <optgroup key={no} label={`${no} · ${departmanKisaAd(ks[0].l.departman)} · onay ${saTarih(ks[0].l.karar_zamani).split(" ")[0]}`}>
+                      {ks.map(({ k }) => <option key={k.id} value={k.id} disabled={k.id !== g.kalem_id && kullanilan.has(k.id)}>{k.urun} — {onayliMiktarBirim(k)}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+                <span className="text-[11px]" style={{ color: TEXT_MUTED }}>→</span>
+                <select value={g.kod} onChange={(e) => guncelle(i, { kod: e.target.value })} disabled={kilitli} aria-label={`${tedarikci} ürünü`}
+                  className="flex-1 min-w-[220px] max-w-[360px] px-2 py-1 border rounded-md text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  style={{ ...girdiStil, ...(!g.kod ? { borderColor: "rgba(245,158,11,0.5)" } : {}) }}>
+                  <option value="">{tedarikci} ürünü seçin…</option>
+                  {katalog.map((x) => <option key={x.tedarikci_kodu} value={x.tedarikci_kodu}>{x.tedarikci_kodu} · {x.tedarikci_urun_adi || x.ad_norm}{birimFiyatYazi(x) ? ` (${birimFiyatYazi(x)})` : ""}</option>)}
+                </select>
+                <input value={g.miktar} onChange={(e) => guncelle(i, { miktar: e.target.value })} disabled={kilitli} inputMode="decimal" maxLength={10} aria-label="Sepetteki miktar"
+                  className="w-16 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  style={{ ...girdiStil, ...(mHatali || !g.miktar.trim() ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                <span className="text-xs" style={{ color: TEXT_MUTED }}>{u ? (BIRIMLER as Record<string, string>)[u.tedarikci_birim || "adet"] ?? u.tedarikci_birim : ""}</span>
+                <span className="text-xs tabular-nums text-white whitespace-nowrap min-w-[78px] text-right">{sat?.tutar !== null && sat?.tutar !== undefined ? tlYaz(sat.tutar) : "—"}</span>
+                <button onClick={() => onDegis(girdiler.filter((_, j) => j !== i))} disabled={kilitli} aria-label="Sepet kalemini kaldır" title="Kaldır"
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-md border hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+                  <X size={12} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button onClick={() => onDegis([...girdiler, { anahtar: `${Date.now()}-${girdiler.length}`, kalem_id: "", kod: "", miktar: "1" }])}
+          disabled={kilitli || adaylar.length === 0 || girdiler.length >= 50} data-testid="sepet-eki-ekle"
+          title={adaylar.length === 0 ? "Onaylanmış ve henüz alınmamış kalem yok" : undefined}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-40">
+          <Plus size={11} /> Önceden onaylı kalem ekle
+        </button>
+        <span className="text-[11px]" style={{ color: TEXT_MUTED }}>
+          {satirlar.length > 0
+            ? <>Sepette önceden onaylı {satirlar.length} kalem · <span className="text-emerald-400 tabular-nums">{tlYaz(toplam.toplam)}</span> genel toplama dahil</>
+            : `${tedarikci} sepetinde bu listede olmayan, daha önce onaylanmış kalem varsa ekleyin.`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** 01.12.2026: toplu liste karar ekraninda tedarikci indirimini gir / duzelt (karar verilmeden once). */
 function IndirimDuzenle({ tedarikci, indirimler, brut, onKaydet }: { tedarikci: string; indirimler: Indirimler; brut: number; onKaydet: (i: Indirimler) => Promise<boolean> }) {
   const mevcut = indirimBul(indirimler, tedarikci);
@@ -1252,10 +1480,14 @@ function PayCipleri({ b }: { b: BirlesikSatir<{ k: SaKalem; departman: string }>
 }
 
 /** 28.11.2026: Unex logolu tedarikci siparis listesi PDF (Avansas temsilcisine eklenecek liste). */
-function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme, kodlar, indirim = 0 }: { kalemler: SaKalem[]; tedarikci: string; belgeNo: string; onizleme: boolean; kodlar?: Map<string, TedarikciUrunu>; indirim?: number }) {
+function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme, kodlar, indirim = 0, ekler }: { kalemler: SaKalem[]; tedarikci: string; belgeNo: string; onizleme: boolean; kodlar?: Map<string, TedarikciUrunu>; indirim?: number; ekler?: SepetEkSatiri[] }) {
   const [calisiyor, setCalisiyor] = useState(false);
   const { showToast } = useToast();
-  const liste = useMemo(() => tedarikciListeleri(kalemler, onizleme ? "onizleme" : "onayli", kodlar).find((t) => t.tedarikci === tedarikci), [kalemler, tedarikci, onizleme, kodlar]);
+  // 01.12.2026: sepetteki onceden onayli kalemler de listeye girer (tedarikci sepetiyle birebir)
+  const liste = useMemo(() => {
+    const l = tedarikciListeleri(kalemler, onizleme ? "onizleme" : "onayli", kodlar).find((t) => t.tedarikci === tedarikci);
+    return l && ekler?.length ? { ...l, satirlar: [...l.satirlar, ...sepetEkTedarikciSatirlari(ekler)] } : l;
+  }, [kalemler, tedarikci, onizleme, kodlar, ekler]);
   if (!liste || !liste.satirlar.length) return null;
   const indir = async () => {
     setCalisiyor(true);
@@ -1300,7 +1532,8 @@ function TedarikciListeleriPaneli({ listeler, toplular, kodlar }: { listeler: Li
               {tedarikciler.map((x) => (
                 <span key={x.tedarikci} className="inline-flex items-center gap-1.5 text-xs" style={{ color: TEXT_MUTED }}>
                   <span className="text-white">{x.tedarikci}</span> · {x.satirlar.length} satır
-                  <TedarikciPdfDugmesi kalemler={kalemler} tedarikci={x.tedarikci} belgeNo={t.toplu_no} onizleme={false} kodlar={kodlar} indirim={indirimBul(t.indirimler, x.tedarikci)} />
+                  <TedarikciPdfDugmesi kalemler={kalemler} tedarikci={x.tedarikci} belgeNo={t.toplu_no} onizleme={false} kodlar={kodlar} indirim={indirimBul(t.indirimler, x.tedarikci)}
+                    ekler={sepetEkSatirlari(sepetBul(t.sepet, x.tedarikci)?.ekler, kodlar.values(), x.tedarikci)} />
                 </span>
               ))}
             </span>

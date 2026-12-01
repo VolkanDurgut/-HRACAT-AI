@@ -400,3 +400,30 @@
 - Ekran: ön onay kalem satırında düzenle düğmesinin yanında çöp kutusu → onay penceresi ("formdan kaldırılsın mı?");
   formun tek kalemiyse düğme pasif ve açıklamalı.
 - Veri (01.12.2026, kullanıcı isteği): 07 uç SA-2026-0021 ve SA-2026-0022'den bu fonksiyonla kaldırıldı.
+
+## 01.12.2026 Sepet mutabakatı (önceden onaylı sepet kalemleri + tedarikçi teklifi + Burak Bey'e not)
+
+- Kullanıcı: "Mailde tedarikçinin sunduğu fiyat ile tutmuyor. Mail atacaksak satın alma ajanını ne için
+  geliştiriyoruz?" / "Biz bunun onayını önceden zaten almıştık. Burak Bey onay ekranında onların zaten önceden
+  onaylandığını görebilmeli." Tedarikçi sepeti, toplu listede olmayan ama DAHA ÖNCE onaylanmış ve henüz
+  alınmamış kalemleri de içerebilir (ör. Kantar fişinde "A5 kantar etiketi" = tedarikçinin A5 fotokopi kağıdı).
+- Migration `20261201190000_satin_alma_sepet_mutabakati.sql` (canlıya ÖNCE):
+  `satin_alma_toplu.sepet` jsonb `{ "<TEDARIKCI>": { teklif, ekler: [{ kalem_id, tedarikci_kodu, miktar, + kopya:
+  urun, kalem_miktar, kalem_birim, liste_no, departman }] } }` ve `sunum_notu` (≤ 1.000).
+  `sa_sepet_duzelt`: ek kalem aynı şirket, fiş `sonuclandi`, kalem `onaylandi` ve ALINMAMIŞ, test bayrağı toplu ile
+  aynı; ürün kodu o tedarikçinin kataloğunda; aynı kalem iki kez eklenemez; teklif 0–1.000.000.
+  `sa_toplu_olustur(liste_ids, indirimler, sepet DEFAULT '{}', not DEFAULT null)` (eski çağrı aynen çalışır);
+  `sa_toplu_json` + sepet, sunum_notu. Doğrulama: gerçek kalemlerle olumlu + 5 olumsuz senaryo (salt okunur).
+- Hesap (`_shared/satin-alma.ts`, ekran / mail / PDF aynı): `TutarOzeti.ek` (önceden onaylı tutar genel toplama
+  dahil), `sepetEkSatirlari`, `sepetEkToplami`, `teklifKarsilastir` (kuruş hassasiyeti), `sepetEkKaynagi`,
+  `tedarikciKatalogu`, `koddanUrun`.
+- Ön onay → Tutar özeti: tedarikçi satırının altında **Önceden onaylı kalem ekle** (onaylı fiş kalemi + tedarikçi
+  ürünü + sepetteki miktar; ad katalogda varsa kod/miktar kendiliğinden), **Tedarikçi teklifi (TL)** (tutuyor /
+  fark rozeti), **Burak Bey'e not**. Eksik satır / hatalı teklif sunmayı engeller; teklif farkı engellemez (uyarı).
+- Burak Bey: mailde tedarikçi grubunun altında "Sepette · önceden onaylı (karar gerekmez)" tablosu, tutar kutusunda
+  Bu liste + Önceden onaylı = Sepet toplamı − İndirim = İndirimli toplam + Tedarikçi teklifi ✓; not kutusu.
+  Karar ekranında aynı satırlar "ÖNCEDEN ONAYLI" rozetiyle (karar düğmesi yok) ve not.
+- Tedarikçi PDF'i (ön onay önizleme ve onaylı liste): önceden onaylı satırlar "Önceden onaylı · fiş" açıklamasıyla
+  listeye ve toplama girer (tedarikçi sepetiyle birebir).
+- Edge v62 (`toplu_sun` + sepet, not). Testler `tests/satin-alma-sepet.test.ts` (kurgusal veri).
+- Gerçek ön onay verisiyle mail önizlemesi yapıldı: liste + önceden onaylı − indirim, tedarikçi teklifiyle kuruşu kuruşuna tuttu.

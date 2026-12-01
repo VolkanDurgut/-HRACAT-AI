@@ -474,7 +474,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
                       {g.tedarikci ?? "Tedarikçi belirtilmemiş"} <span className="text-xs font-normal" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{birlesik.length < g.kalemler.length ? ` → ${birlesik.length} satır` : ""}</span>
                     </p>
                     <TahminiToplamEtiketi satirlar={birlesik.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }))} kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} />
-                    {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme kodlar={kodlar} />}
+                    {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} />}
                   </div>
                   <ul className="divide-y border-b" style={{ borderColor: CARD_BORDER }}>
                     {birlesik.map((b) => {
@@ -1228,7 +1228,7 @@ function PayCipleri({ b }: { b: BirlesikSatir<{ k: SaKalem; departman: string }>
 }
 
 /** 28.11.2026: Unex logolu tedarikci siparis listesi PDF (Avansas temsilcisine eklenecek liste). */
-function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme, kodlar }: { kalemler: SaKalem[]; tedarikci: string; belgeNo: string; onizleme: boolean; kodlar?: Map<string, TedarikciUrunu> }) {
+function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme, kodlar, indirim = 0 }: { kalemler: SaKalem[]; tedarikci: string; belgeNo: string; onizleme: boolean; kodlar?: Map<string, TedarikciUrunu>; indirim?: number }) {
   const [calisiyor, setCalisiyor] = useState(false);
   const { showToast } = useToast();
   const liste = useMemo(() => tedarikciListeleri(kalemler, onizleme ? "onizleme" : "onayli", kodlar).find((t) => t.tedarikci === tedarikci), [kalemler, tedarikci, onizleme, kodlar]);
@@ -1237,7 +1237,7 @@ function TedarikciPdfDugmesi({ kalemler, tedarikci, belgeNo, onizleme, kodlar }:
     setCalisiyor(true);
     try {
       const { indirTedarikciPdf } = await import("@/lib/satin-alma/tedarikci-pdf");
-      indirTedarikciPdf(liste, { belgeNo, onizleme });
+      indirTedarikciPdf(liste, { belgeNo, onizleme, indirim });
     } catch {
       showToast("PDF oluşturulamadı. Sayfayı yenileyip tekrar deneyin.", "error");
     }
@@ -1276,7 +1276,7 @@ function TedarikciListeleriPaneli({ listeler, toplular, kodlar }: { listeler: Li
               {tedarikciler.map((x) => (
                 <span key={x.tedarikci} className="inline-flex items-center gap-1.5 text-xs" style={{ color: TEXT_MUTED }}>
                   <span className="text-white">{x.tedarikci}</span> · {x.satirlar.length} satır
-                  <TedarikciPdfDugmesi kalemler={kalemler} tedarikci={x.tedarikci} belgeNo={t.toplu_no} onizleme={false} kodlar={kodlar} />
+                  <TedarikciPdfDugmesi kalemler={kalemler} tedarikci={x.tedarikci} belgeNo={t.toplu_no} onizleme={false} kodlar={kodlar} indirim={indirimBul(t.indirimler, x.tedarikci)} />
                 </span>
               ))}
             </span>

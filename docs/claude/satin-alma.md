@@ -378,3 +378,14 @@
   Kaydet / Vazgeç (Enter / Esc); satırda Avansas kodu, birim fiyat ve tutar da görünür; kayıttan sonra tutar
   özeti yenilenir.
 - Veri (01.12.2026, kullanıcı onayıyla): 07 uç Muhasebe 1 + Unex Lidaş 1 (toplam 2).
+
+## 01.12.2026 Tedarikçi sipariş listesi PDF'inde fiyatlar
+
+- Kullanıcı: "PDF ön izle kısmında fiyatlar gözükmüyor." (28.11'de PDF fiyatsız tasarlanmıştı; 29.11 / 01.12 fiyat
+  eklemelerinde PDF'e taşınmamıştı.)
+- `tedarikci-liste.ts`: kodlu satıra `birimFiyat` + `tutar` (tedarikçi satış biriminde; ekran/mail ile aynı hesap).
+- `tedarikci-pdf.ts`: BİRİM FİYAT + TUTAR sütunları, altta Genel toplam (KDV dahil) / İndirim / İndirimli toplam
+  kutusu + "liste fiyatı" ve "N satırın fiyatı yok" notu (fiyatlı satır yoksa kutu basılmaz). `indirim` seçeneği:
+  ön onay önizlemesinde Tutar özeti'ne girilen indirim, onaylı listede toplu listenin kayıtlı indirimi.
+- Görsel kontrol: jsPDF çağrılarını tarayıcıda Inter fontuyla SVG'ye çizen test aracıyla (yerelde jsPDF yok),
+  gerçek ön onay verisiyle 4.617,60 / −500 / 4.117,60 doğrulandı.

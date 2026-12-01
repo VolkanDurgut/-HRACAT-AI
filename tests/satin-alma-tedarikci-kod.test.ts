@@ -55,7 +55,7 @@ test("tedarikçi listesi: kod, tedarikçi ürün adı ve tedarikçi birimine çe
     karar: "bekliyor", red_nedeni: null, olusturma: "", tedarikci: "DENEME KIRTASIYE",
   });
   const l = tedarikciListeleri([k("a", "kapaklı dosya (PEMBE)", 50, "adet"), k("b", "Tükenmez kalem", 4, "adet")], "onizleme", harita)[0];
-  assert.deepEqual(l.satirlar[0], { urun: "kapaklı dosya (PEMBE)", aciklama: "Talep: 50 adet", miktar: 1, birim: "paket", kod: "1001", tedarikciUrunAdi: "Ürün 1001" });
+  assert.deepEqual(l.satirlar[0], { urun: "kapaklı dosya (PEMBE)", aciklama: "Talep: 50 adet", miktar: 1, birim: "paket", kod: "1001", tedarikciUrunAdi: "Ürün 1001", birimFiyat: 600, tutar: 600 });
   assert.equal(l.satirlar[1].kod, undefined);
   assert.equal(l.satirlar[1].miktar, 4);
 });

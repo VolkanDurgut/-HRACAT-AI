@@ -15,6 +15,8 @@ export type TedarikciSatiri = {
   urun: string; aciklama: string; miktar: number; birim: Birim;
   /** 29.11.2026: tedarikci urun kodu ve tedarikcinin urun adi (katalogda varsa) */
   kod?: string | null; tedarikciUrunAdi?: string | null;
+  /** 01.12.2026: tedarikci satis biriminde birim fiyat ve tutar (site fiyati, KDV dahil); hesaplanamazsa null */
+  birimFiyat?: number | null; tutar?: number | null;
 };
 export type TedarikciListesi = { tedarikci: string; satirlar: TedarikciSatiri[] };
 
@@ -37,7 +39,11 @@ export function tedarikciListeleri(kalemler: SaKalem[], tur: "onizleme" | "onayl
       // Tedarikcinin satis birimine cevrilir (50 adet -> 1 paket 50'li); talep notta kalir
       const h = tedarikciSiparisHesabi(b.toplam, b.k.birim, u);
       if (h.donusum) aciklama.unshift(`Talep: ${miktarYaz(b.toplam)} ${(BIRIMLER[b.k.birim] ?? b.k.birim).toLocaleLowerCase("tr-TR")}`);
-      return { urun: b.k.urun, aciklama: aciklama.join(" · "), miktar: h.miktar, birim: h.birim as Birim, kod: u.tedarikci_kodu, tedarikciUrunAdi: u.tedarikci_urun_adi };
+      const fiyat = u.tedarikci_fiyat === null || u.tedarikci_fiyat === "" ? null : Number(u.tedarikci_fiyat);
+      return {
+        urun: b.k.urun, aciklama: aciklama.join(" · "), miktar: h.miktar, birim: h.birim as Birim, kod: u.tedarikci_kodu, tedarikciUrunAdi: u.tedarikci_urun_adi,
+        birimFiyat: h.tutar !== null && fiyat !== null && Number.isFinite(fiyat) ? fiyat : null, tutar: h.tutar,
+      };
     }),
   }));
 }

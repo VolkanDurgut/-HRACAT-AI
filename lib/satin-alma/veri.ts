@@ -13,13 +13,15 @@ export type TopluSatiri = {
   olusturan_email: string | null;
   onay_maili: "gonderildi" | "hata" | null;
   onay_maili_hata: string | null;
+  /** 01.12.2026: tedarikci indirimi {"AVANSAS": 500} (bos = yok) */
+  indirimler: Record<string, number> | null;
 };
 
 /** Haftalik toplu listeler (son 100). */
 export async function topluListeleriOku(companyId: string): Promise<{ veri: TopluSatiri[]; hata: string | null }> {
   const { data, error } = await supabase
     .from("satin_alma_toplu")
-    .select("id, toplu_no, test, olusturma, olusturan_email, onay_maili, onay_maili_hata")
+    .select("id, toplu_no, test, olusturma, olusturan_email, onay_maili, onay_maili_hata, indirimler")
     .eq("company_id", companyId)
     .order("olusturma", { ascending: false })
     .limit(100);

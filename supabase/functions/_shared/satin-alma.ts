@@ -105,6 +105,10 @@ export type SaToplu = {
   olusturma: string;
   olusturan_email: string | null;
   onay_maili?: "gonderildi" | "hata" | null;
+  /** 01.12.2026: tedarikci indirimi {"AVANSAS": 500} (bos = indirim yok) */
+  indirimler?: Indirimler | null;
+  /** 01.12.2026: sirketin tedarikci kodlu urunleri (onay mailinde tahmini tutar icin; sa_toplu_json) */
+  fiyatlar?: TedarikciUrunu[] | null;
   listeler: SaListe[];
 };
 
@@ -349,6 +353,151 @@ export function sonSiparisYazi(s: SonSiparis): string {
 }
 
 // ---------------------------------------------------------------------------
+// Tedarikci urun kodu ve tahmini tutar (29.11.2026; 01.12.2026'da lib/satin-alma/tedarikci-kod.ts'ten
+// buraya tasindi: uygulama ekrani VE Burak Bey'e giden onay maili AYNI hesabi kullanir).
+// satin_alma_urunleri (ad_norm) -> tedarikcinin urunu (kod, ad, baglanti, satis birimi, paket ici,
+// site fiyati KDV DAHIL). Siparis hesabi: birimler ayniysa miktar aynen; bizim birim "adet" ve
+// tedarikci paketi "N'li" ise yukari yuvarlanmis paket sayisi; aksi halde tutar YOK + uyari.
+// Fiyat sitedeki liste fiyatidir, TEKLIF DEGILDIR (ekranda ve mailde boyle yazilir).
+// ---------------------------------------------------------------------------
+export type TedarikciUrunu = {
+  ad_norm: string;
+  tedarikci: string | null;
+  tedarikci_kodu: string;
+  tedarikci_urun_adi: string | null;
+  tedarikci_url: string | null;
+  tedarikci_birim: string | null;
+  tedarikci_paket_ici: number | string | null;
+  tedarikci_fiyat: number | string | null;
+  tedarikci_fiyat_tarihi: string | null;
+};
+
+export type SiparisHesabi = {
+  miktar: number;
+  birim: Birim | string;
+  /** KDV dahil tahmini tutar (site fiyati); hesaplanamazsa null */
+  tutar: number | null;
+  /** "50 adet = 1 paket (50'li)" gibi donusum notu */
+  donusum: string | null;
+  uyari: string | null;
+};
+
+const sayiOku = (x: number | string | null | undefined): number | null => {
+  if (x === null || x === undefined || x === "") return null;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : null;
+};
+const birimAdi = (b: string) => (BIRIMLER as Record<string, string>)[b] ?? b;
+
+export function tedarikciUrunHaritasi(satirlar: TedarikciUrunu[]): Map<string, TedarikciUrunu> {
+  return new Map(satirlar.filter((s) => s.ad_norm && s.tedarikci_kodu).map((s) => [s.ad_norm, s]));
+}
+
+/** Kalemin tedarikci urunu: ad eslesmeli ve (kalemde tedarikci yazmissa) ayni tedarikci olmali. */
+export function tedarikciUrunuBul(harita: Map<string, TedarikciUrunu>, urun: string, tedarikci?: string | null): TedarikciUrunu | null {
+  const u = harita.get(urunNorm(urun));
+  if (!u) return null;
+  const k = urunNorm(tedarikciDuzelt(tedarikci ?? null));
+  if (k && u.tedarikci && urunNorm(u.tedarikci) !== k) return null;
+  return u;
+}
+
+export function tedarikciSiparisHesabi(miktar: number, birim: string, u: TedarikciUrunu): SiparisHesabi {
+  const fiyat = sayiOku(u.tedarikci_fiyat);
+  const tb = u.tedarikci_birim || birim;
+  const ici = sayiOku(u.tedarikci_paket_ici);
+  if (tb === birim) {
+    return { miktar, birim, tutar: fiyat === null ? null : yuvarla2(miktar * fiyat), donusum: null, uyari: null };
+  }
+  if (birim === "adet" && ici && ici > 1) {
+    const paket = Math.ceil(miktar / ici - 1e-9);
+    return {
+      miktar: paket, birim: tb, tutar: fiyat === null ? null : yuvarla2(paket * fiyat),
+      donusum: `${miktarYaz(miktar)} adet → ${paket} ${birimAdi(tb).toLocaleLowerCase("tr-TR")} (${miktarYaz(ici)}'li)`, uyari: null,
+    };
+  }
+  return {
+    miktar, birim, tutar: null, donusum: null,
+    uyari: `Birim farklı: talep ${birimAdi(birim).toLocaleLowerCase("tr-TR")}, ${u.tedarikci ?? "tedarikçi"} ${birimAdi(tb).toLocaleLowerCase("tr-TR")} satıyor`,
+  };
+}
+
+/** Bir tedarikci grubunun tahmini toplami (hesaplanamayan satir sayisiyla). */
+export function tahminiToplam(satirlar: { urun: string; miktar: number; birim: string; tedarikci?: string | null }[], harita: Map<string, TedarikciUrunu>): { toplam: number; hesaplanan: number; eksik: number } {
+  let toplam = 0, hesaplanan = 0, eksik = 0;
+  for (const s of satirlar) {
+    const u = tedarikciUrunuBul(harita, s.urun, s.tedarikci);
+    const h = u ? tedarikciSiparisHesabi(s.miktar, s.birim, u) : null;
+    if (h && h.tutar !== null) { toplam += h.tutar; hesaplanan += 1; } else eksik += 1;
+  }
+  return { toplam: yuvarla2(toplam), hesaplanan, eksik };
+}
+
+export const tlYaz = (n: number) => `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+
+// ---------------------------------------------------------------------------
+// Toplu listede TEDARIKCI INDIRIMI (01.12.2026). Kullanici: "500 TL indirim aldigimizi da belirtmeliyiz.
+// Indirim girilecek alani her seferinde indirim olacaksa girebilmeliyiz ve genel toplam ve genel
+// toplamdan dusulmus hali belirtilmeli." Veritabani: satin_alma_toplu.indirimler {"AVANSAS": 500}
+// (sa_indirim_duzelt ile AYNI kurallar: 0 - 1.000.000 TL, 2 basamak, 0 = yok).
+// ---------------------------------------------------------------------------
+export type Indirimler = Record<string, number>;
+export const INDIRIM_UST_SINIR = 1_000_000;
+
+/** Tedarikcinin indirimi (ad buyuk/kucuk harf, Turkce harf ve bosluk farki onemsiz). Yoksa 0. */
+export function indirimBul(indirimler: Indirimler | null | undefined, tedarikci: string | null | undefined): number {
+  const a = urunNorm(tedarikci);
+  if (!indirimler || !a) return 0;
+  for (const [k, v] of Object.entries(indirimler)) {
+    if (urunNorm(k) !== a) continue;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? yuvarla2(n) : 0;
+  }
+  return 0;
+}
+
+/** Kullanicinin yazdigi tutar: "500", "500,50", "1.250", "1.250,75", "1250.5". Bos = 0; gecersiz = null. */
+export function indirimMetniOku(metin: string | null | undefined): number | null {
+  const s = (metin ?? "").replace(/\s|TL|₺/gi, "");
+  if (!s) return 0;
+  let duz: string;
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) duz = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d+(,\d{1,2})?$/.test(s)) duz = s.replace(",", ".");
+  else if (/^\d+(\.\d{1,2})?$/.test(s)) duz = s;
+  else return null;
+  const n = yuvarla2(Number(duz));
+  return Number.isFinite(n) && n >= 0 && n <= INDIRIM_UST_SINIR ? n : null;
+}
+
+/** Istemcideki metin kutularindan (tedarikci -> metin) gecerli indirim nesnesi; gecersiz varsa hatali adlar. */
+export function indirimleriTopla(metinler: Record<string, string>): { indirimler: Indirimler; hatali: string[] } {
+  const indirimler: Indirimler = {};
+  const hatali: string[] = [];
+  for (const [ad, m] of Object.entries(metinler)) {
+    const n = indirimMetniOku(m);
+    if (n === null) hatali.push(ad);
+    else if (n > 0) indirimler[ad] = n;
+  }
+  return { indirimler, hatali };
+}
+
+export type TutarOzeti = { brut: number; hesaplanan: number; eksik: number; indirim: number; net: number };
+
+/** Genel toplam (site fiyati, KDV dahil) - indirim = net. Indirim genel toplami asarsa net 0. */
+export function tutarOzeti(t: { toplam: number; hesaplanan: number; eksik: number }, indirim: number): TutarOzeti {
+  const i = yuvarla2(Math.max(0, indirim || 0));
+  return { brut: t.toplam, hesaplanan: t.hesaplanan, eksik: t.eksik, indirim: i, net: yuvarla2(Math.max(0, t.toplam - i)) };
+}
+
+/** Birden cok tedarikci grubunun toplami (tum liste). */
+export function tutarlariTopla(ozetler: TutarOzeti[]): TutarOzeti {
+  return ozetler.reduce((a, o) => ({
+    brut: yuvarla2(a.brut + o.brut), hesaplanan: a.hesaplanan + o.hesaplanan, eksik: a.eksik + o.eksik,
+    indirim: yuvarla2(a.indirim + o.indirim), net: yuvarla2(a.net + o.net),
+  }), { brut: 0, hesaplanan: 0, eksik: 0, indirim: 0, net: 0 });
+}
+
+// ---------------------------------------------------------------------------
 // Mail (27.10.2026 kurumsal belge tasarimi)
 // ---------------------------------------------------------------------------
 // Kullanici: "bu tasarimi begenmedim; liste buyuk olursa her turlu sigiyor degil mi?"
@@ -470,15 +619,34 @@ ${dugme(asama === "on_onay" ? "Ön onay ekranını aç" : "Talebi incele ve kara
 
 /** Toplu liste kalem tablosu (28.11.2026 birlesik): ayni urun TEK satir, toplam miktar +
  * departman paylari ("Muhasebe: 3 koli · Nuray Helvacı"). Aciklamalar departmanin payinda. */
-function topluKalemTablosu(satirlar: { k: SaKalem; departman: string }[]): string {
+function topluKalemTablosu(satirlar: { k: SaKalem; departman: string }[], harita?: Map<string, TedarikciUrunu>): string {
+  const fiyatli = !!harita && harita.size > 0;
   const govde = birlesikSatirlar(satirlar).map((b, i) => {
     const tek = b.paylar.length === 1;
     const paylar = b.paylar.map(({ k, departman }) =>
       `<span style="display:block;white-space:nowrap;"><b>${kacis(departmanKisaAd(departman))}</b>${tek ? "" : `: ${kacis(miktarBirim(k))}`}<span style="color:#5B6275;"> · ${kacis(k.talep_eden)}</span></span>${!tek && k.aciklama ? `<span class="a">${kacis(k.aciklama)}</span>` : ""}`).join("");
-    const urun = `<td>${kacis(b.k.urun)}${tek && b.k.aciklama ? `<span class="a">${kacis(b.k.aciklama)}</span>` : ""}${tek ? "" : `<span class="a">${b.paylar.length} departman birleşik</span>`}</td>`;
-    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: b.toplam, birim: b.k.birim }))}</b></td><td class="s">${paylar}</td><td class="n">${b.acil ? `<span class="acil">ACİL</span>` : `<span class="s">Normal</span>`}</td></tr>`;
+    // 01.12.2026: tedarikci kodu + tahmini tutar (site fiyati, KDV dahil)
+    const u = fiyatli ? tedarikciUrunuBul(harita!, b.k.urun, b.k.tedarikci) : null;
+    const h = u ? tedarikciSiparisHesabi(b.toplam, b.k.birim, u) : null;
+    const kod = u ? `<span class="a">${kacis(u.tedarikci ? `${u.tedarikci} ` : "")}${kacis(u.tedarikci_kodu)}${h?.donusum ? ` · ${kacis(h.donusum)}` : ""}</span>` : "";
+    const urun = `<td>${kacis(b.k.urun)}${tek && b.k.aciklama ? `<span class="a">${kacis(b.k.aciklama)}</span>` : ""}${tek ? "" : `<span class="a">${b.paylar.length} departman birleşik</span>`}${kod}</td>`;
+    const tutar = !fiyatli ? "" : h && h.tutar !== null
+      ? `<td class="r n">${kacis(tlYaz(h.tutar))}</td>`
+      : `<td class="r s">—${h?.uyari ? `<span class="a" style="color:#B54708;">${kacis(h.uyari)}</span>` : ""}</td>`;
+    return `<tr><td class="s n">${i + 1}</td>${urun}<td class="r"><b>${kacis(miktarBirim({ miktar: b.toplam, birim: b.k.birim }))}</b></td>${tutar}<td class="s">${paylar}</td><td class="n">${b.acil ? `<span class="acil">ACİL</span>` : `<span class="s">Normal</span>`}</td></tr>`;
   }).join("\n");
-  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th><th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
+  return `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;table-layout:auto;"><tr><th>#</th><th>Ürün / hizmet</th><th class="r">Toplam</th>${fiyatli ? `<th class="r">Tahmini tutar</th>` : ""}<th>Departman payı</th><th>Öncelik</th></tr>\n${govde}</table>`;
+}
+
+/** Tedarikci grubunun tutar ozeti (genel toplam / indirim / net). Fiyatli satir yoksa bos. */
+function tutarOzetiTablosu(o: TutarOzeti, etiket: string): string {
+  if (!o.hesaplanan) return "";
+  const satir = (ad: string, deger: string, stil = "") => `<tr><td style="padding:4px 10px;color:#5B6275;${stil}">${ad}</td><td style="padding:4px 10px;text-align:right;white-space:nowrap;${stil}">${deger}</td></tr>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0 auto;border-collapse:collapse;border:1px solid #D5D9E0;font-size:12px;min-width:300px;">
+${satir(`Genel toplam${etiket}`, `<b>${kacis(tlYaz(o.brut))}</b>`)}
+${o.indirim > 0 ? satir("İndirim", `<b style="color:#17704A;">− ${kacis(tlYaz(o.indirim))}</b>`) : ""}
+${o.indirim > 0 ? satir("<b style=\"color:#161B2E;\">İndirimli toplam</b>", `<b style="font-size:13px;color:#161B2E;">${kacis(tlYaz(o.net))}</b>`, "border-top:1px solid #D5D9E0;background:#F5F6F8;") : ""}
+</table>${o.eksik ? `<p style="margin:3px 0 0;text-align:right;color:#8B91A8;font-size:11px;">${o.eksik} satırın fiyatı yok; toplama dahil değil.</p>` : ""}`;
 }
 
 /** 21.11.2026: Volkan Bey haftalik toplu listeyi olusturdu -> bbt@ (TEK mail, tum departmanlar). */
@@ -487,12 +655,22 @@ export function topluOnayMaili(t: SaToplu): { konu: string; html: string } {
   const konu = `Haftalık toplu satın alma listesi onayınızda: ${t.toplu_no} (${o.departman} departman, ${o.kalem} kalem${o.acil ? `, ${o.acil} acil` : ""})`;
   const satirlar = t.listeler.flatMap((l) => (l.kalemler || []).map((k) => ({ k, departman: l.departman, tedarikci: k.tedarikci })));
   const gruplar = tedarikciGruplari(satirlar);
+  // 01.12.2026: tahmini tutar + tedarikci indirimi (genel toplam / indirim / net)
+  const harita = tedarikciUrunHaritasi(t.fiyatlar || []);
+  const grupOzetleri = gruplar.map((g) => tutarOzeti(
+    tahminiToplam(birlesikSatirlar(g.kalemler).map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })), harita),
+    indirimBul(t.indirimler, g.tedarikci)));
+  const genel = tutarlariTopla(grupOzetleri);
+  const tutarAlani: [string, string][] = genel.hesaplanan
+    ? [["Tahmini tutar", `${tlYaz(genel.brut)}${genel.indirim ? ` − ${tlYaz(genel.indirim)} indirim = ${tlYaz(genel.net)}` : ""}`], ["Fiyat", "Site liste fiyatı, KDV dahil (teklif değildir)"]]
+    : [];
   const formlar = `<table role="presentation" class="t" width="100%" cellpadding="7" style="border-collapse:collapse;border:1px solid #D5D9E0;"><tr><th>Departman</th><th>Talep no</th><th>Gönderen</th><th>Gönderim</th><th class="r">Kalem</th></tr>
 ${t.listeler.map((l) => { const lo = listeOzeti(l); return `<tr><td>${kacis(departmanKisaAd(l.departman))}</td><td class="n">${kacis(l.liste_no || "-")}</td><td>${kacis(l.gonderen_ad || "-")}</td><td class="n s">${kacis(saTarih(l.gonderim_zamani))}</td><td class="r">${lo.toplam}${lo.acil ? ` <span class="acil">· ${lo.acil} ACİL</span>` : ""}</td></tr>`; }).join("\n")}</table>`;
   const govde = `${giris(`Bu haftanın satın alma talepleri <b>tek listede</b> onayınıza sunuldu. Aynı ürünler tek satırda birleştirildi; yanında hangi departmanın ne kadar istediği yazıyor. Kalemleri tek ekranda onaylayabilir, miktarını değiştirebilir ya da reddedebilirsiniz; birleşik satırda miktarı değiştirirseniz yeni toplam departmanlara eşit dağıtılır (hiçbir departman istediğinden fazla almaz).`)}
-${bilgiTablosu([["Toplu liste no", t.toplu_no], ["Sunulma", saTarih(t.olusturma)], ["Departman", String(o.departman)], ["Talep formu", String(o.form)], ["Kalem", String(o.kalem)], ["Acil kalem", o.acil ? String(o.acil) : "Yok"]])}
+${bilgiTablosu([["Toplu liste no", t.toplu_no], ["Sunulma", saTarih(t.olusturma)], ["Departman", String(o.departman)], ["Talep formu", String(o.form)], ["Kalem", String(o.kalem)], ["Acil kalem", o.acil ? String(o.acil) : "Yok"], ...tutarAlani])}
 ${baslik(`Talep formları (${o.form})`)}${formlar}
-${baslik(`Kalemler (${o.kalem} kalem · ${birlesikSatirlar(satirlar).length} satır) · tedarikçiye göre`)}${gruplar.map((g) => { const sat = birlesikSatirlar(g.kalemler).length; return `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem${sat < g.kalemler.length ? ` · ${sat} satır (aynı ürünler birleştirildi)` : ""}</span></p>${topluKalemTablosu(g.kalemler)}`; }).join("\n")}
+${baslik(`Kalemler (${o.kalem} kalem · ${birlesikSatirlar(satirlar).length} satır) · tedarikçiye göre`)}${gruplar.map((g, gi) => { const sat = birlesikSatirlar(g.kalemler).length; return `<p style="margin:14px 0 6px;font-size:12px;font-weight:bold;color:#161B2E;">${kacis(g.tedarikci ?? "Tedarikçi belirtilmemiş")} <span style="color:#5B6275;font-weight:normal;">· ${g.kalemler.length} kalem${sat < g.kalemler.length ? ` · ${sat} satır (aynı ürünler birleştirildi)` : ""}</span></p>${topluKalemTablosu(g.kalemler, harita)}${tutarOzetiTablosu(grupOzetleri[gi], " (KDV dahil)")}`; }).join("\n")}
+${gruplar.length > 1 && genel.hesaplanan ? tutarOzetiTablosu(genel, " · tüm liste (KDV dahil)") : ""}
 ${dugme("Toplu listeyi incele ve karar ver", topluAdresi(t.id))}`;
   return { konu: t.test ? `[TEST] ${konu}` : konu, html: cerceve("TOPLU SATIN ALMA LİSTESİ", t.toplu_no, govde, t.test === true) };
 }

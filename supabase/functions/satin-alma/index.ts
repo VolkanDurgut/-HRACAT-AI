@@ -31,6 +31,10 @@ import { etiketliKonu, type MailEtiketi, UNEX_AI_GONDEREN } from "../_shared/une
 //  - "toplu_sun"   : { liste_ids[] } on onaydaki formlar TSA-YYYY-NNNN toplu listesiyle Burak Bey'e (TEK mail)
 //  - "toplu_karar" : { toplu_id, kararlar[], not } tek ekranda karar; her form icin sonuc maili (execution@, eskisi gibi)
 //  - "toplu_mail_tekrar": { toplu_id }
+// 01.12.2026 tedarikci indirimi (oturum, "satin_alma" yetkisi):
+//  - "toplu_sun"    + { indirimler?: {"AVANSAS": 500} } toplu liste olusurken
+//  - "toplu_indirim": { toplu_id, indirimler } karar verilmeden once indirimi gir / duzelt (mail GONDERMEZ)
+//  Onay maili kalem bazinda tahmini tutar (site fiyati, KDV dahil) + tedarikci bazinda genel toplam / indirim / net yazar.
 //
 // Veritabanina token islemlerinde SADECE service_role + sa_token_* / sa_mail_sonuc
 // fonksiyonlariyla erisir; JWT islemlerinde kullanicinin KENDI oturumuyla
@@ -165,6 +169,17 @@ const kararlariAl = (ham: unknown) => (ham as Record<string, unknown>[]).map((r)
 const tokenGecerli = (t: unknown): t is string => typeof t === "string" && /^[0-9a-f]{32}$/.test(t);
 const uuidGecerli = (t: unknown): t is string => typeof t === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t);
 const metin = (v: unknown, uzunluk: number) => (typeof v === "string" ? v.trim().slice(0, uzunluk) : "");
+/** 01.12.2026: { tedarikci: tutar } (yok = {}); bicim bozuksa null. Kurallari veritabani (sa_indirim_duzelt) uygular. */
+const indirimAl = (ham: unknown): Record<string, number> | null => {
+  if (ham === undefined || ham === null) return {};
+  if (typeof ham !== "object" || Array.isArray(ham)) return null;
+  const sonuc: Record<string, number> = {};
+  for (const [ad, tutar] of Object.entries(ham as Record<string, unknown>)) {
+    if (typeof tutar !== "number" || !Number.isFinite(tutar)) return null;
+    sonuc[ad.slice(0, 80)] = tutar;
+  }
+  return Object.keys(sonuc).length > 20 ? null : sonuc;
+};
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: cors });
@@ -266,7 +281,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------- Uygulama ici (oturum) ----------------
-    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar") {
+    if (islem === "karar" || islem === "mail_tekrar" || islem === "onaya_sun" || islem === "toplu_sun" || islem === "toplu_karar" || islem === "toplu_mail_tekrar" || islem === "toplu_indirim") {
       const yetki = req.headers.get("Authorization") || "";
       if (!yetki.startsWith("Bearer ") || yetki === `Bearer ${ANON_KEY}`) return json({ hata: "Oturum gerekli." }, 401);
 
@@ -274,9 +289,18 @@ Deno.serve(async (req: Request) => {
       if (islem === "toplu_sun") {
         const idler = Array.isArray(govde.liste_ids) ? [...new Set(govde.liste_ids as unknown[])] : [];
         if (!idler.length || idler.length > 100 || !idler.every(uuidGecerli)) return json({ hata: "Toplu listeye eklenecek formları seçin." }, 400);
-        const toplu = await rpc<SaToplu>("sa_toplu_olustur", { p_liste_ids: idler }, yetki);
+        const indirimler = indirimAl(govde.indirimler);
+        if (indirimler === null) return json({ hata: "İndirim bilgisi geçersiz." }, 400);
+        const toplu = await rpc<SaToplu>("sa_toplu_olustur", { p_liste_ids: idler, p_indirimler: indirimler }, yetki);
         const sonuc = await topluMailGonder(toplu);
         return json({ basarili: true, toplu_id: toplu.id, toplu_no: toplu.toplu_no, form: toplu.listeler.length, mail: sonuc.mail, alicilar: sonuc.alicilar, test: toplu.test === true });
+      }
+      if (islem === "toplu_indirim") {
+        if (!uuidGecerli(govde.toplu_id)) return json({ hata: "Geçersiz toplu liste." }, 400);
+        const indirimler = indirimAl(govde.indirimler);
+        if (indirimler === null) return json({ hata: "İndirim bilgisi geçersiz." }, 400);
+        const toplu = await rpc<SaToplu>("sa_toplu_indirim_kaydet", { p_toplu_id: govde.toplu_id, p_indirimler: indirimler }, yetki);
+        return json({ basarili: true, toplu_no: toplu.toplu_no, indirimler: toplu.indirimler || {} });
       }
       if (islem === "toplu_karar" || islem === "toplu_mail_tekrar") {
         if (!uuidGecerli(govde.toplu_id)) return json({ hata: "Geçersiz toplu liste." }, 400);

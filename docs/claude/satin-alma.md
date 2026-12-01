@@ -342,3 +342,23 @@
   `veri.ts tedarikciKodlariOku` (okunamazsa boş, sayfa bozulmaz).
 - Tedarikçi PDF: "KOD" sütunu, tedarikçinin ürün adı ürünün altında, miktar tedarikçi biriminde
   (talep açıklamada: "Talep: 50 adet").
+
+## 01.12.2026 Tedarikçi indirimi + genel toplam / indirimli toplam + fiyatlı onay maili
+
+- Kullanıcı: "500 TL indirim aldığımızı da belirtmeliyiz. İndirim girilecek alanı her seferinde indirim
+  olacaksa girebilmeliyiz ve genel toplam ve genel toplamdan düşülmüş hali belirtilmeli."
+- Migration `20261201160000_satin_alma_indirim.sql` (canlıya ÖNCE uygulandı, geriye uyumlu):
+  `satin_alma_toplu.indirimler jsonb` ({"AVANSAS": 500}); `sa_indirim_duzelt` (0–1.000.000 TL, 2 basamak,
+  0 = yok, en çok 20 tedarikçi); `sa_toplu_olustur(p_liste_ids, p_indirimler DEFAULT '{}')` (eski imza
+  düşürüldü, varsayılan sayesinde eski edge çağrısı aynen çalışır); `sa_toplu_indirim_kaydet` (yalnız karar
+  verilmeden önce); `sa_toplu_json` + `indirimler` + `fiyatlar` (tedarikçi kodlu ürünler, mail için).
+- Hesap TEK yerde: `_shared/satin-alma.ts` (tedarikçi kod hesabı buraya taşındı; `lib/satin-alma/tedarikci-kod.ts`
+  yeniden dışa aktarır): `indirimBul`, `indirimMetniOku` ("500", "1.250,50"), `indirimleriTopla`, `tutarOzeti`
+  (genel − indirim = indirimli, en az 0), `tutarlariTopla`.
+- Edge `satin-alma`: `toplu_sun` + `indirimler`; yeni `toplu_indirim` { toplu_id, indirimler } (mail göndermez).
+  Onay maili: kalemde "Tahmini tutar" sütunu (+ kod, adet→paket notu), tedarikçi altında genel toplam /
+  indirim / indirimli toplam, bilgi tablosunda "Tahmini tutar … − … indirim = …".
+- Ekran: ön onayda "Tutar özeti" (tedarikçi başına genel toplam, İndirim (TL) kutusu, indirimli toplam;
+  geçersiz / genel toplamdan büyük indirim sunmayı engeller); karar ekranında grup başlığında indirim ve
+  "İndirim gir / düzelt" (karar öncesi), altta "Onayladıklarınız: …" (değiştirilen miktarlarla).
+- Test: `tests/satin-alma-indirim.test.ts` (kurgusal veri).

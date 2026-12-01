@@ -19,14 +19,14 @@ import { YaziAnimasyonu } from "@/components/yazi-animasyonu";
 import { ACCENT, CARD_BG, CARD_BORDER, PAGE_BG, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
 import {
   BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, birlesikSatirlar, cekAdresi, departmanKisaAd, esitDagit, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktarBirim, saTarih,
-  sonSiparisAnahtari, sonSiparisHaritasi, sonSiparisYazi, tedarikciGruplari, talepAdresi, urunEslesme,
+  sonSiparisAnahtari, sonSiparisHaritasi, sonSiparisYazi, tedarikciGruplari, talepAdresi, urunEslesme, urunNorm,
   type BirlesikSatir, type SaKalem, type SaListe, type SonSiparis,
 } from "@/supabase/functions/_shared/satin-alma";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
 import { bekleyenleriAyir, satinAlmaGunuMu, topluSanalListe, varsayilanDahil } from "@/lib/satin-alma/toplu";
 import { tedarikciKodlariOku, topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
-import { tahminiToplam, tedarikciSiparisHesabi, tedarikciUrunHaritasi, tedarikciUrunuBul, tlYaz, type TedarikciUrunu } from "@/lib/satin-alma/tedarikci-kod";
+import { indirimBul, indirimleriTopla, indirimMetniOku, tahminiToplam, tedarikciSiparisHesabi, tedarikciUrunHaritasi, tedarikciUrunuBul, tlYaz, tutarlariTopla, tutarOzeti, type Indirimler, type TedarikciUrunu, type TutarOzeti } from "@/lib/satin-alma/tedarikci-kod";
 import { tedarikciListeleri } from "@/lib/satin-alma/tedarikci-liste";
 
 /**
@@ -220,6 +220,14 @@ function SatinAlmaIcerik() {
   const fisSayisi = useMemo(() => sonuclananlar.filter((l) => listeOzeti(l).onay > 0).length, [sonuclananlar]);
   const teslimBekleyen = useMemo(() => sonuclananlar.filter((l) => teslimDurumu(l) === "bekliyor").length, [sonuclananlar]);
 
+  // 01.12.2026: karar verilmeden once tedarikci indirimini gir / duzelt (mail gondermez)
+  const topluIndirimKaydet = async (topluId: string, indirimler: Indirimler): Promise<boolean> => {
+    const r = await satinAlmaCagir<{ toplu_no: string }>({ islem: "toplu_indirim", toplu_id: topluId, indirimler }, true);
+    if (!r.ok) { showToast(r.hata, "error"); return false; }
+    showToast(`${r.veri.toplu_no} indirimi kaydedildi.`, "success");
+    getir(true);
+    return true;
+  };
   const topluMailTekrar = async (topluId: string) => {
     const r = await satinAlmaCagir<{ mail: string; alicilar: string[] }>({ islem: "toplu_mail_tekrar", toplu_id: topluId }, true);
     if (!r.ok) showToast(r.hata, "error");
@@ -287,7 +295,7 @@ function SatinAlmaIcerik() {
                 return (
                   <KararKarti key={t.id} liste={{ ...liste, gonderim_maili: bilgi?.onay_maili ?? null, gonderim_maili_hata: bilgi?.onay_maili_hata ?? null, gonderen_ad: bilgi?.olusturan_email || liste.gonderen_ad, gonderim_zamani: bilgi?.olusturma || liste.gonderim_zamani }}
                     vurgulu={t.id === hedefToplu || t.listeler.some((l) => l.id === hedefListe)} onMailTekrar={mailTekrar} notlar={kalemNotlari} onceki={[]}
-                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id) }} sonSiparisler={sonSiparisler} kodlar={kodlar}
+                    toplu={{ listeler: t.listeler, kalemFormu, kalemOnceki, onMailTekrar: () => topluMailTekrar(t.id), indirimler: bilgi?.indirimler || {}, onIndirimKaydet: (ind) => topluIndirimKaydet(t.id, ind) }} sonSiparisler={sonSiparisler} kodlar={kodlar}
                     onKaydedildi={(mesaj, tur) => { showToast(mesaj, tur); getir(true); }} />
                 );
               })}
@@ -336,6 +344,15 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
   const satirSayisi = useMemo(() => gruplar.reduce((a, g) => a + birlesikSatirlar(g.kalemler.map((k) => ({ k, departman: k.departman }))).length, 0), [gruplar]);
   const cumartesi = satinAlmaGunuMu();
   const testSecili = secilenler.some((l) => l.test);
+  // 01.12.2026 tutar ozeti + tedarikci indirimi (genel toplam / indirim / indirimli toplam)
+  const [indirimMetni, setIndirimMetni] = useState<Record<string, string>>({});
+  const tutarSatirlari = useMemo(() => gruplar.filter((g) => g.tedarikci)
+    .map((g) => ({ tedarikci: g.tedarikci as string, t: tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar) })), [gruplar, kodlar]);
+  const indirimDurumu = useMemo(() => indirimleriTopla(Object.fromEntries(tutarSatirlari.map((x) => [x.tedarikci, indirimMetni[x.tedarikci] ?? ""]))), [tutarSatirlari, indirimMetni]);
+  const ozetler = tutarSatirlari.map((x) => ({ tedarikci: x.tedarikci, o: tutarOzeti(x.t, indirimBul(indirimDurumu.indirimler, x.tedarikci)) }));
+  const genelOzet = tutarlariTopla(ozetler.map((x) => x.o));
+  const indirimFazla = ozetler.filter((x) => x.o.indirim > x.o.brut).map((x) => x.tedarikci);
+  const indirimEngeli = indirimDurumu.hatali.length > 0 || indirimFazla.length > 0;
 
   const degistir = (id: string) => setDegisen((s) => { const y = new Set(s); if (y.has(id)) y.delete(id); else y.add(id); return y; });
   const ac = (id: string) => setAcik((s) => { const y = new Set(s); if (y.has(id)) y.delete(id); else y.add(id); return y; });
@@ -344,11 +361,12 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
     if (!onay) return;
     setCalisiyor(true);
     if (onay.tur === "toplu") {
-      const r = await satinAlmaCagir<{ toplu_no: string; form: number; mail: string; alicilar: string[] }>({ islem: "toplu_sun", liste_ids: secilenler.map((l) => l.id) }, true);
+      const r = await satinAlmaCagir<{ toplu_no: string; form: number; mail: string; alicilar: string[] }>({ islem: "toplu_sun", liste_ids: secilenler.map((l) => l.id), indirimler: indirimDurumu.indirimler }, true);
       setCalisiyor(false);
       setOnay(null);
       if (!r.ok) { onDegisti(r.hata, "error"); return; }
       setDegisen(new Set());
+      setIndirimMetni({});
       onDegisti(r.veri.mail === "gonderildi"
         ? `${r.veri.toplu_no} toplu listesi (${r.veri.form} form) Burak Bey'in onayına sunuldu; e-posta ${r.veri.alicilar.join(", ")} adresine gitti.`
         : `${r.veri.toplu_no} onaya sunuldu ancak e-posta gönderilemedi. "Onay bekleyen"den tekrar gönderebilirsiniz.`,
@@ -387,8 +405,8 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 disabled:opacity-40" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
               <ChevronDown size={12} className={`transition-transform ${onizleme ? "" : "-rotate-90"}`} /> Toplu listeyi önizle
             </button>
-            <button onClick={() => setOnay({ tur: "toplu" })} disabled={!secilenler.length || karisik || calisiyor} data-testid="toplu-sun"
-              title={karisik ? "Test departmanının formları gerçek formlarla aynı listeye eklenemez" : undefined}
+            <button onClick={() => setOnay({ tur: "toplu" })} disabled={!secilenler.length || karisik || calisiyor || indirimEngeli} data-testid="toplu-sun"
+              title={karisik ? "Test departmanının formları gerçek formlarla aynı listeye eklenemez" : indirimEngeli ? "İndirim tutarını düzeltin" : undefined}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110" style={{ backgroundColor: ACCENT }}>
               {calisiyor && onay?.tur === "toplu" ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Toplu listeyi oluştur ve Burak Bey&apos;e sun
             </button>
@@ -398,6 +416,50 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
           Hafta boyunca gelen formlar burada birikir. Toplu liste, seçili formların hepsini tek listede Burak Bey&apos;in onayına sunar; Burak Bey tüm kalemlere tek ekranda karar verir. Acil bir form için kartındaki <b className="text-white font-semibold">Acil: hemen onaya sun</b> düğmesini kullanın.
           {karisik && <span className="block mt-1 text-amber-400">Test departmanı formu seçili: test ve gerçek formlar aynı toplu listeye eklenemez.</span>}
         </p>
+        {secilenler.length > 0 && ozetler.length > 0 && (
+          <div className="px-4 sm:px-5 py-3 border-b" style={{ borderColor: CARD_BORDER }} data-testid="tutar-ozeti">
+            <p className="text-[11px] mb-1.5" style={{ color: TEXT_MUTED }}>
+              <b className="text-white font-semibold uppercase tracking-wide text-[10.5px]">Tutar özeti</b> · site liste fiyatı, KDV dahil (teklif değildir). Tedarikçiden indirim aldıysanız tutarını o tedarikçinin satırına yazın; Burak Bey genel toplamı, indirimi ve indirimli toplamı görür.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead>
+                  <tr className="text-[10px] uppercase tracking-wide" style={{ color: TEXT_MUTED }}>
+                    <th className="text-left font-semibold py-1">Tedarikçi</th><th className="text-right font-semibold">Genel toplam</th><th className="text-right font-semibold">İndirim (TL)</th><th className="text-right font-semibold">İndirimli toplam</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ozetler.map(({ tedarikci, o }) => {
+                    const hatali = indirimDurumu.hatali.includes(tedarikci) || indirimFazla.includes(tedarikci);
+                    return (
+                      <tr key={tedarikci} className="border-t" style={{ borderColor: CARD_BORDER }} data-testid="tutar-satiri">
+                        <td className="py-1.5 pr-3 text-white font-semibold">{tedarikci}{o.eksik > 0 && <span className="block text-[11px] font-normal" style={{ color: TEXT_MUTED }}>{o.eksik} satır fiyatsız, toplama dahil değil</span>}</td>
+                        <td className="py-1.5 text-right tabular-nums text-white whitespace-nowrap">{o.hesaplanan ? tlYaz(o.brut) : "—"}</td>
+                        <td className="py-1.5 pl-3 text-right">
+                          <input value={indirimMetni[tedarikci] ?? ""} onChange={(e) => setIndirimMetni((x) => ({ ...x, [tedarikci]: e.target.value }))}
+                            disabled={!o.hesaplanan || calisiyor} inputMode="decimal" maxLength={14} placeholder="0,00" aria-label={`${tedarikci} indirimi (TL)`} data-testid="indirim-girdi"
+                            className="w-28 px-2 py-1 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-40"
+                            style={{ ...girdiStil, ...(hatali ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} />
+                        </td>
+                        <td className="py-1.5 pl-3 text-right tabular-nums font-bold text-white whitespace-nowrap" data-testid="indirimli-toplam">{o.hesaplanan ? tlYaz(o.net) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                  {ozetler.length > 1 && genelOzet.hesaplanan > 0 && (
+                    <tr className="border-t" style={{ borderColor: CARD_BORDER }}>
+                      <td className="py-1.5 pr-3 font-semibold" style={{ color: TEXT_MUTED }}>Tüm liste</td>
+                      <td className="py-1.5 text-right tabular-nums text-white whitespace-nowrap">{tlYaz(genelOzet.brut)}</td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums text-emerald-400 whitespace-nowrap">{genelOzet.indirim > 0 ? `−${tlYaz(genelOzet.indirim)}` : "—"}</td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums font-bold text-white whitespace-nowrap">{tlYaz(genelOzet.net)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {indirimDurumu.hatali.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">İndirimi TL olarak yazın (ör. 500 ya da 1.250,50): {indirimDurumu.hatali.join(", ")}.</p>}
+            {indirimFazla.length > 0 && <p className="mt-1 text-[11px] text-red-400" role="alert">İndirim genel toplamdan büyük olamaz: {indirimFazla.join(", ")}.</p>}
+          </div>
+        )}
         {onizleme && secilenler.length > 0 && (
           <div data-testid="toplu-onizleme">
             <p className="px-4 sm:px-5 py-2 border-b text-[11px]" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
@@ -411,7 +473,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
                     <p className="text-sm font-bold text-white">
                       {g.tedarikci ?? "Tedarikçi belirtilmemiş"} <span className="text-xs font-normal" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{birlesik.length < g.kalemler.length ? ` → ${birlesik.length} satır` : ""}</span>
                     </p>
-                    <TahminiToplamEtiketi satirlar={birlesik.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }))} kodlar={kodlar} />
+                    <TahminiToplamEtiketi satirlar={birlesik.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }))} kodlar={kodlar} indirim={indirimBul(indirimDurumu.indirimler, g.tedarikci)} />
                     {g.tedarikci && <TedarikciPdfDugmesi kalemler={g.kalemler} tedarikci={g.tedarikci} belgeNo="Ön onay" onizleme kodlar={kodlar} />}
                   </div>
                   <ul className="divide-y border-b" style={{ borderColor: CARD_BORDER }}>
@@ -487,7 +549,7 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
         title={onay?.tur === "acil" ? `${onay.liste.liste_no} acil olarak onaya sunulsun mu?` : "Toplu liste Burak Bey'in onayına sunulsun mu?"}
         description={onay?.tur === "acil"
           ? `${onay.liste.departman} formu (${onay.liste.kalemler.length} kalem) haftalık listeyi beklemeden Burak Bey'in onayına sunulur ve ${onay.liste.test ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} e-posta gider.`
-          : `${secilenler.length} form (${departmanSayisi} departman, ${kalemler.length} kalem) tek toplu liste olarak Burak Bey'in onayına sunulur ve ${testSecili ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} tek e-posta gider.${listeler.length > secilenler.length ? ` Seçilmeyen ${listeler.length - secilenler.length} form ön onayda kalır.` : ""}`}
+          : `${secilenler.length} form (${departmanSayisi} departman, ${kalemler.length} kalem) tek toplu liste olarak Burak Bey'in onayına sunulur ve ${testSecili ? `yalnızca ${TEST_ALICISI} adresine (TEST)` : "bbt@unex.com.tr adresine"} tek e-posta gider.${genelOzet.hesaplanan ? ` Tahmini tutar ${tlYaz(genelOzet.brut)}${genelOzet.indirim ? `, indirim ${tlYaz(genelOzet.indirim)}, indirimli toplam ${tlYaz(genelOzet.net)}` : ""} (site fiyatı, KDV dahil).` : ""}${listeler.length > secilenler.length ? ` Seçilmeyen ${listeler.length - secilenler.length} form ön onayda kalır.` : ""}`}
         confirmLabel="Evet, onaya sun" cancelLabel="Vazgeç"
         onConfirm={gonder} loading={calisiyor} loadingLabel="Gönderiliyor..."
       />
@@ -499,7 +561,11 @@ function OnOnayPaneli({ listeler, sonSiparisler, kodlar, onDegisti }: {
 // Onay bekleyen liste: kalem bazinda karar
 // ---------------------------------------------------------------------------
 /** 21.11.2026: haftalik toplu liste karari - tum formlarin kalemleri TEK kartta (liste = sanal liste). */
-type TopluKarar = { listeler: Liste[]; kalemFormu: Map<string, Liste>; kalemOnceki: Map<string, Liste[]>; onMailTekrar: () => Promise<void> };
+type TopluKarar = {
+  listeler: Liste[]; kalemFormu: Map<string, Liste>; kalemOnceki: Map<string, Liste[]>; onMailTekrar: () => Promise<void>;
+  /** 01.12.2026: tedarikci indirimi + karar oncesi duzeltme */
+  indirimler: Indirimler; onIndirimKaydet: (indirimler: Indirimler) => Promise<boolean>;
+};
 
 function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki, toplu, sonSiparisler, kodlar }: {
   liste: Liste; vurgulu: boolean; notlar: Map<string, KalemNotlari>; onceki: Liste[]; sonSiparisler: Map<string, SonSiparis>; kodlar: Map<string, TedarikciUrunu>;
@@ -821,6 +887,19 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
     );
   };
   const birlesikGecersiz = Object.values(birlesikToplam as Record<string, string>).filter((v: string) => v.trim() !== "0" && miktarOku(v) === null).length;
+  // 01.12.2026: onaylanan kalemlerin (degistirilen miktarla) tahmini tutari; indirim tedarikci grubunda onay varsa duser
+  const secimOzeti: TutarOzeti | null = (() => {
+    const onayli: SaKalem[] = [];
+    for (const k of liste.kalemler) {
+      const x = secim[k.id];
+      if (x?.karar !== "onaylandi") continue;
+      const m = x.degistir ? miktarOku(x.onay_miktar) : Number(k.miktar);
+      if (m === null) return null;
+      onayli.push({ ...k, miktar: m });
+    }
+    if (!onayli.length) return null;
+    return tutarlariTopla(tedarikciGruplari(onayli).map((g) => tutarOzeti(tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar), toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0)));
+  })();
 
   return (
     <section id={`liste-${liste.id}`} className="rounded-xl border overflow-hidden scroll-mt-4"
@@ -906,8 +985,11 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
                   <ChevronDown size={14} className={`shrink-0 transition-transform ${acik ? "" : "-rotate-90"}`} style={{ color: TEXT_MUTED }} />
                   <span className="text-sm font-bold text-white truncate">{g.tedarikci ?? "Tedarikçi belirtilmemiş"}</span>
                   <span className="text-xs whitespace-nowrap" style={{ color: TEXT_MUTED }}>· {g.kalemler.length} kalem{bs && bs.length < g.kalemler.length ? ` → ${bs.length} satır` : ""}</span>
-                <TahminiToplamEtiketi satirlar={(bs ? bs.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })) : g.kalemler.map((k) => ({ urun: k.urun, miktar: Number(k.miktar), birim: k.birim, tedarikci: k.tedarikci })))} kodlar={kodlar} />
+                <TahminiToplamEtiketi satirlar={(bs ? bs.map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci })) : g.kalemler.map((k) => ({ urun: k.urun, miktar: Number(k.miktar), birim: k.birim, tedarikci: k.tedarikci })))} kodlar={kodlar} indirim={toplu ? indirimBul(toplu.indirimler, g.tedarikci) : 0} />
                 </button>
+                {toplu && g.tedarikci && tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar).hesaplanan > 0 && (
+                  <IndirimDuzenle tedarikci={g.tedarikci} indirimler={toplu.indirimler} brut={tahminiToplam(grupTutarGirdisi(g.kalemler), kodlar).toplam} onKaydet={toplu.onIndirimKaydet} />
+                )}
                 <span className="text-[11px] whitespace-nowrap" style={{ color: TEXT_MUTED }}>
                   {gOnay > 0 && <span className="text-emerald-400 font-semibold">{gOnay} onay</span>}
                   {gOnay > 0 && gRed > 0 && " · "}
@@ -948,6 +1030,7 @@ function KararKarti({ liste, vurgulu, onKaydedildi, onMailTekrar, notlar, onceki
             <span className="text-emerald-400 font-semibold">{onaySayisi} onay</span>{degisenOnay.length > 0 && <span className="text-amber-400"> ({degisenOnay.length} değiştirilerek)</span>} · <span className="text-red-400 font-semibold">{redSayisi} red</span>
             {kalan > 0 && <> · <span className="text-amber-400 font-semibold">{kalan} karar bekliyor</span></>}
             {gecersizDegisiklik > 0 && <> · <span className="text-red-400 font-semibold">{gecersizDegisiklik} kalemde onaylanan miktar eksik</span></>}
+            {secimOzeti && secimOzeti.hesaplanan > 0 && <span className="block mt-0.5" data-testid="secim-tutari">Onayladıklarınız: <TutarOzetiEtiketi o={secimOzeti} onEk="" /></span>}
           </p>
           <button onClick={() => setOnay(true)} disabled={kalan > 0 || gecersizDegisiklik > 0 || birlesikGecersiz > 0 || kaydediliyor}
             title={kalan > 0 ? "Her kalem için Onayla, Değiştir ya da Reddet seçin" : gecersizDegisiklik > 0 ? "Değiştirilen kalemlerde onaylanan miktarı yazın" : undefined}
@@ -999,16 +1082,70 @@ function TedarikciKodEtiketi({ kodlar, urun, tedarikci, miktar, birim }: { kodla
   );
 }
 
-/** 29.11.2026: tedarikci grubunun tahmini toplami (site fiyati, KDV dahil). Kodlu urun yoksa gosterilmez. */
-function TahminiToplamEtiketi({ satirlar, kodlar }: { satirlar: { urun: string; miktar: number; birim: string; tedarikci?: string | null }[]; kodlar: Map<string, TedarikciUrunu> }) {
-  const t = tahminiToplam(satirlar, kodlar);
-  if (!t.hesaplanan) return null;
+/** 29.11.2026: tedarikci grubunun tahmini toplami (site fiyati, KDV dahil). Kodlu urun yoksa gosterilmez.
+ * 01.12.2026: indirim varsa "Genel toplam · Indirim · Indirimli toplam". */
+function TahminiToplamEtiketi({ satirlar, kodlar, indirim = 0 }: { satirlar: { urun: string; miktar: number; birim: string; tedarikci?: string | null }[]; kodlar: Map<string, TedarikciUrunu>; indirim?: number }) {
+  const o = tutarOzeti(tahminiToplam(satirlar, kodlar), indirim);
+  return <TutarOzetiEtiketi o={o} />;
+}
+
+function TutarOzetiEtiketi({ o, onEk = "·" }: { o: TutarOzeti; onEk?: string }) {
+  if (!o.hesaplanan) return null;
   return (
-    <span className="text-xs whitespace-nowrap" style={{ color: TEXT_MUTED }} data-testid="tahmini-toplam" title="Tedarikçi sitesindeki liste fiyatlarıyla, KDV dahil. Teklif değildir.">
-      · Tahmini <b className="text-white tabular-nums">{tlYaz(t.toplam)}</b> <span className="text-[10.5px]">(site fiyatı, KDV dahil{t.eksik ? ` · ${t.eksik} satır fiyatsız` : ""})</span>
+    <span className="text-xs" style={{ color: TEXT_MUTED }} data-testid="tahmini-toplam" title="Tedarikçi sitesindeki liste fiyatlarıyla, KDV dahil. Teklif değildir.">
+      {onEk} {o.indirim > 0 ? "Genel toplam" : "Tahmini"} <b className="text-white tabular-nums whitespace-nowrap">{tlYaz(o.brut)}</b>
+      {o.indirim > 0 && <> · İndirim <b className="text-emerald-400 tabular-nums whitespace-nowrap">−{tlYaz(o.indirim)}</b> · İndirimli <b className="text-white tabular-nums whitespace-nowrap" data-testid="indirimli-toplam">{tlYaz(o.net)}</b></>}
+      {" "}<span className="text-[10.5px] whitespace-nowrap">(site fiyatı, KDV dahil{o.eksik ? ` · ${o.eksik} satır fiyatsız` : ""})</span>
     </span>
   );
 }
+
+/** 01.12.2026: toplu liste karar ekraninda tedarikci indirimini gir / duzelt (karar verilmeden once). */
+function IndirimDuzenle({ tedarikci, indirimler, brut, onKaydet }: { tedarikci: string; indirimler: Indirimler; brut: number; onKaydet: (i: Indirimler) => Promise<boolean> }) {
+  const mevcut = indirimBul(indirimler, tedarikci);
+  const [acik, setAcik] = useState(false);
+  const [metin, setMetin] = useState("");
+  const [calisiyor, setCalisiyor] = useState(false);
+  const n = indirimMetniOku(metin);
+  const hata = n === null ? "TL olarak yazın (ör. 500 ya da 1.250,50)" : n > brut ? "İndirim genel toplamdan büyük olamaz" : null;
+  const kaydet = async () => {
+    if (hata || n === null) return;
+    const yeni: Indirimler = Object.fromEntries(Object.entries(indirimler).filter(([ad]) => urunNorm(ad) !== urunNorm(tedarikci)));
+    if (n > 0) yeni[tedarikci] = n;
+    setCalisiyor(true);
+    const ok = await onKaydet(yeni);
+    setCalisiyor(false);
+    if (ok) setAcik(false);
+  };
+  if (!acik) {
+    return (
+      <button onClick={() => { setMetin(mevcut ? mevcut.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) : ""); setAcik(true); }} data-testid="indirim-duzenle"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+        <Tag size={11} /> {mevcut ? "İndirimi düzelt" : "İndirim gir"}
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="indirim-alani">
+      <label className="inline-flex items-center gap-1 text-[11px]" style={{ color: TEXT_MUTED }}>
+        İndirim
+        <input value={metin} onChange={(e) => setMetin(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") kaydet(); if (e.key === "Escape") setAcik(false); }}
+          autoFocus inputMode="decimal" maxLength={14} placeholder="0,00" aria-label={`${tedarikci} indirimi (TL)`}
+          className="w-24 px-2 py-0.5 border rounded-md text-xs text-right tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+          style={{ ...girdiStil, ...(hata ? { borderColor: "rgba(239,68,68,0.6)" } : {}) }} /> TL
+      </label>
+      <button onClick={kaydet} disabled={!!hata || calisiyor} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-white disabled:opacity-40" style={{ backgroundColor: ACCENT }}>
+        {calisiyor ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />} Kaydet
+      </button>
+      <button onClick={() => setAcik(false)} disabled={calisiyor} className="px-2 py-0.5 rounded-md text-[11px] border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Vazgeç</button>
+      {hata && metin.trim() !== "" && <span className="text-[11px] text-red-400">{hata}</span>}
+    </span>
+  );
+}
+
+/** 01.12.2026: tedarikci grubunun satirlari (birlesik toplam miktarla) -> tahmini toplam girdisi */
+const grupTutarGirdisi = (kalemler: SaKalem[]) => birlesikSatirlar(kalemler.map((k) => ({ k, departman: "" })))
+  .map((b) => ({ urun: b.k.urun, miktar: b.toplam, birim: b.k.birim, tedarikci: b.k.tedarikci }));
 
 /** 28.11.2026: birlesik satirda departman paylari ("Muhasebe 3 · Unex Lidaş 1") */
 function PayCipleri({ b }: { b: BirlesikSatir<{ k: SaKalem; departman: string }> }) {

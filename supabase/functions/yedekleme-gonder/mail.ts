@@ -85,6 +85,7 @@ export const TABLO_BILGISI: Record<string, TabloBilgisi> = {
   ic_piyasa_ayarlari: { ad: "İç piyasa ayarları", grup: "İç piyasa" },
   kantar_cihazlari: { ad: "Kantar cihazları", grup: "Kantar ve DBA otomasyonu" },
   dba_otomatik_kayitlari: { ad: "Otomatik DBA kayıtları", grup: "Kantar ve DBA otomasyonu" },
+  kantar_tartimlari: { ad: "Kantar tartımları", grup: "Kantar ve DBA otomasyonu" },
   satin_alma_departmanlari: { ad: "Departmanlar ve talep bağlantıları", grup: "Satın alma" },
   satin_alma_listeleri: { ad: "İhtiyaç listeleri", grup: "Satın alma" },
   satin_alma_kalemleri: { ad: "Liste kalemleri", grup: "Satın alma" },

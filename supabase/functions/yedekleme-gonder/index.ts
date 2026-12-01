@@ -131,6 +131,9 @@ const YEDEKLENECEK_TABLOLAR = [
   // DBA otomatik yukleme - kantar cihazlari (anahtarin SADECE SHA-256 ozeti) ve belge kayitlari (20.10.2026)
   "kantar_cihazlari",
   "dba_otomatik_kayitlari",
+  // Kantar tartimlari (Solas'tan aynalanan tamamlanmis tartimlar; gemi / alis / satis tonaj takibinin kaynagi) - 01.12.2026.
+  // kantar_bekleyenler (ilk tartimda bekleyen anlik liste, id'siz) yedege ALINMAZ: tartim bitince kantar_tartimlari'na gecer.
+  "kantar_tartimlari",
   // Satin alma talepleri (26.10.2026; departman token'lari dahil)
   "satin_alma_departmanlari",
   "satin_alma_listeleri",
@@ -154,7 +157,8 @@ const YEDEKLENECEK_TABLOLAR = [
   "ic_gemi_araclari",
   // Gemi tahliye: liman fis havuzu + gemiye ait olmadigi isaretlenen tartimlar (25.11.2026 gece)
   "ic_gemi_liman_fisleri",
-  "ic_gemi_haric_tartimlar",
+  // ic_gemi_haric_tartimlar: "id" kolonu YOK (PK tartim_id) -> AYAR_TABLOLARI'nda (01.12.2026; 29-30.11 gece yedeginde
+  // "column ic_gemi_haric_tartimlar.id does not exist" ile okunamadi).
   // PAZAR (UNEX Satis) CRM: firmalar, yetkililer, fuar katilimlari, ice aktarma kaydi (10.11.2026)
   "pazar_firmalar",
   "pazar_kisiler",
@@ -203,6 +207,8 @@ const AYAR_TABLOLARI: Record<string, string> = {
   // Ayarlar > Rapor Alicilari (13.11.2026)
   rapor_alicilari: "company_id.asc,rapor.asc",
   rapor_adres_defteri: "company_id.asc,eposta.asc",
+  // Gemiye ait olmadigi isaretlenen tartimlar (PK tartim_id, id kolonu yok) - 01.12.2026
+  ic_gemi_haric_tartimlar: "tartim_id.asc",
 };
 
 // Denetim kayitlari: sadece son N gun (kayan pencere).
@@ -443,7 +449,12 @@ type GeriYuklemeSonucu = {
 const BAG_TABLOLARI = ["ihracat_dosyalari", "rezervasyonlar", "konteynerler", "dosya_evraklari", "acente_teklifleri", "acenteler", "ana_siparisler", "kullanici_rolleri", "companies"];
 /** Geri yukleme testine GIRMEYEN tablolar (yedege girer). 17.11.2026: denetim kaydi buyuk + yalniz 7 gunluk; test
  * zaman asimina dusup veritabanini kilitledi. */
-const GERI_YUKLEME_DISI = new Set<string>([DENETIM_TABLOSU]);
+const GERI_YUKLEME_DISI = new Set<string>([
+  DENETIM_TABLOSU,
+  // 01.12.2026: kantar ajani tartimlari surekli gunceller (son_gorulme); test yedek alindiktan saniyeler sonra canliyla
+  // karsilastirdigi icin her gece sahte "fark_var" uretirdi. Yedege girer, teste girmez.
+  "kantar_tartimlari",
+]);
 /** Testin toplam sure siniri (edge 150 sn; oncesinde okuma + zip + yukleme + mail var). */
 const GERI_YUKLEME_SURE_MS = 100_000;
 async function geriYuklemeTestiParcali(yedek: Record<string, unknown>): Promise<GeriYuklemeSonucu> {

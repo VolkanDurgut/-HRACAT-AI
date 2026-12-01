@@ -26,6 +26,7 @@ const SAYFA_YETKI_MAP: Record<string, keyof import("@/lib/auth-context").SayfaYe
   "/hat-takip": "etd_eta", // 27.11.2026: Hat Takip (Hapag-Lloyd, deneme modu) - ETD/ETA yetkisiyle
   "/analiz": "analiz",
   "/kantar": "kantar",
+  "/arac-atama": "kantar", // 02.12.2026 Arac Atama (onay ayrica "ihracatlar", veritabaninda)
   "/draft-onay": "draft_onay",
   // 30.10.2026: Alis sayfasi ayri yetki; "/ic-piyasa"dan ONCE gelmeli (ilk eslesen kazanir)
   "/ic-piyasa/alis": "ic_alis",

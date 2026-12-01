@@ -68,6 +68,7 @@ const SAYFA_ADLARI: [string, string][] = [
   ["/diib", "DİİB Takibi"],
   ["/etd-eta", "ETD / ETA"],
   ["/kantar", "Kantar Paneli"],
+  ["/arac-atama", "Araç Atama"],
   ["/satin-alma", "Satın Alma"],
   ["/kilavuz", "Kullanım Kılavuzu"],
   ["/dosya/", "Dosya Detayı"],

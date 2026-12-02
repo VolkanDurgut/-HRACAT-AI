@@ -71,6 +71,28 @@ araç atanabilmeli." Migration `20261202120000_arac_atama_filo.sql` + `202612021
   atama reddi, alış / satış / gemi ataması, iç piyasada 2x reddi, tamamla (ihracata token, iç piyasaya yok), depo,
   şoför ekranında plaka. Fonksiyon gövdeleri repo ile md5 birebir.
 
+## v3 (02.12.2026): tek ekran + 2 fotoğraf + testler
+Kullanıcı: "Tek ekrana sığdırabilmeliyiz. Şoför bağlantısında 3 görsele gerek yok; sadece konteyner ve mühür görselleri
+eklenmeli. Gerekli testleri yapınız; karşılaşacağımız hataları tespit edebilmeliyiz."
+- **Panel tek ekran:** üstte kompakt filo şeridi (8 araç tek sıra), altta üç sütun — konteyner işleri | iç piyasa |
+  sekmeli "Gönderim / Konteyner onayı". Geniş ekranda (≥1280 px) sütun yüksekliği pencereye göre hesaplanır, sütunlar
+  kendi içinde kayar; Tamamla araç çubuğunda. Onay bekleyen varsa sağ sütun kendiliğinden "Konteyner onayı"na geçer.
+- **Şoför ekranı 2 adım:** `FOTO_ADIMLARI` (Konteyner numarası → Mühür), telefonda kaydırmasız. Fotoğraflar yüklenip
+  "bitir" yarıda kalırsa sayfa açılınca BİR KEZ kendisi bitirir, olmazsa "Gönder" düğmesi (sonsuz deneme yok).
+- **Kural tek kaynaktan:** `_shared/ekipman-okuma.ts` `EKIPMAN_FOTO_SAYISI = 2` → edge `yukle_url` en fazla 2 izin;
+  migration `20261202140000_ekipman_iki_foto.sql` → `ekipman_token_bitir` en az 2. `ekipman_token_foto` üst sınırı 3
+  kaldı (yayın sırasında eski ekran kırılmasın; asıl kapı edge). Okuma talimatı "kapı tarafı + mühür".
+- **Edge yayını gerekir:** `npx supabase functions deploy ekipman --project-ref <ref>` (verify_jwt açık).
+- **Testler:**
+  - `tests/ekipman-edge.test.ts` (npm test): edge kodu Deno'suz, sahte ağla — token / yol / iki fotoğraf kapısı, depoda
+    olmayan dosya, bitir → okuma (2 görsel tek istek), okuma servisi hatası ve anahtarsız durum, panel "yeniden oku"
+    yetkisi, veritabanı hata metninin şoföre ulaşması, ekran / edge / veritabanı fotoğraf sayısı eşitliği (sınır
+    değiştirilince test kırılır — denendi).
+  - `supabase/tests/arac_atama_senaryo.sql`: SQL Editor'de çalıştırılır; tek işlem, sonda kendini geri alır, sonuç
+    hata mesajında ("SENARYO SONUCU: n geçti / m kaldı"). Kimlikler canlı veriden seçilir. 02.12.2026: 39 geçti / 0 kaldı
+    (+ kalan sınırı ayrıca: 5 boş yere 6. araç reddedildi).
+- Not (02.12.2026): kullanıcı 7 aracın 2x işaretini kaldırdı (operasyon kararı); 2x yalnız işaretli araca atanır.
+
 ## Açık / sonraki faz
 - Gece yedeği (`yedekleme-gonder`) tablo listesine `arac_atamalari`, `arac_atama_depolari`, `ekipman_bildirimleri`
   eklenmeli (edge yeniden yüklenir).

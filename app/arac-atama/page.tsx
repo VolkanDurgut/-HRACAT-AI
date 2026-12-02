@@ -12,7 +12,7 @@
  * Konteyner numarasi YALNIZ ofis onayiyla (fotograf yaninda, kontrol hanesi) konteyner listesine yazilir.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Anchor, Camera, Check, CheckCircle2, ClipboardCopy, Container, Loader2, MessageCircle, Pencil, Plus, RefreshCw, Scale, ShoppingCart, Truck, Wheat, X } from "lucide-react";
+import { AlertTriangle, Anchor, Camera, Check, CheckCircle2, ClipboardCopy, Container, Loader2, MessageCircle, Pencil, Plus, RefreshCw, ShoppingCart, Truck, Wheat, X } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { useAuth } from "@/lib/auth-context";
@@ -56,55 +56,53 @@ function Plaka({ plaka, kucuk }: { plaka: string; kucuk?: boolean }) {
   );
 }
 
-function Bolum({ ikon, baslik, sag, children }: { ikon: React.ReactNode; baslik: string; sag?: React.ReactNode; children: React.ReactNode }) {
+function Bolum({ ikon, baslik, sag, children, govdeStil, govdeSinif = "" }: { ikon: React.ReactNode; baslik: React.ReactNode; sag?: React.ReactNode; children: React.ReactNode; govdeStil?: React.CSSProperties; govdeSinif?: string }) {
   return (
-    <section className="rounded-2xl border p-4" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="flex items-center justify-center w-7 h-7 rounded-lg" style={{ backgroundColor: "rgba(16,185,129,0.12)", color: ACCENT }}>{ikon}</span>
-        <h2 className="text-[15px] font-semibold text-white">{baslik}</h2>
+    <section className="rounded-2xl border p-3 flex flex-col min-h-0" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+      <div className="flex flex-wrap items-center gap-2 mb-2.5 shrink-0">
+        <span className="flex items-center justify-center w-6 h-6 rounded-lg" style={{ backgroundColor: "rgba(16,185,129,0.12)", color: ACCENT }}>{ikon}</span>
+        <h2 className="text-[14px] font-semibold text-white">{baslik}</h2>
         <span className="flex-1" />
         {sag}
       </div>
-      {children}
+      <div className={`min-h-0 ${govdeSinif}`} style={govdeStil}>{children}</div>
     </section>
   );
 }
 
-/** Filodaki arac karti: suruklenir / dokununca secilir. */
+/** Filodaki arac karti (kompakt): suruklenir / dokununca secilir. */
 function AracKarti({ f, atamalar, secili, onSec, onDuzenle }: { f: FiloAraci; atamalar: Atama[]; secili: boolean; onSec: () => void; onDuzenle: () => void }) {
   const d = aracDurumu(f);
   const dolu = atamalar.length > 0;
   const renk = !d.atanabilir ? "#64748B" : dolu ? ACCENT : MAVI;
+  const alt = [f.dorse_plaka ? `Dorse ${plakaBicimle(f.dorse_plaka)}` : null, f.kantar_adet > 0 ? `Kantar ${f.kantar_adet} · ${tonMetni(f.kantar_kg)}` : null].filter(Boolean).join(" · ");
   return (
     <div draggable={d.atanabilir}
       onDragStart={(e) => { e.dataTransfer.setData(SURUKLE_TIPI, f.id); e.dataTransfer.setData("text/plain", f.id); e.dataTransfer.effectAllowed = "copy"; }}
       onClick={() => d.atanabilir && onSec()} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && d.atanabilir) onSec(); }}
-      aria-pressed={secili} data-plaka={f.plaka}
-      className={`relative rounded-xl border p-3 pt-3.5 select-none transition-all ${d.atanabilir ? "cursor-grab active:cursor-grabbing hover:-translate-y-0.5" : "opacity-70"}`}
+      aria-pressed={secili} data-plaka={f.plaka} title={alt || undefined}
+      className={`relative rounded-xl border px-2.5 pt-2.5 pb-2 select-none transition-all ${d.atanabilir ? "cursor-grab active:cursor-grabbing hover:-translate-y-0.5" : "opacity-75"}`}
       style={{ backgroundColor: secili ? "rgba(16,185,129,0.10)" : ROW_HEADER_BG, borderColor: secili ? ACCENT : CARD_BORDER, boxShadow: secili ? `0 0 0 1px ${ACCENT}` : undefined }}>
-      <span className="absolute inset-x-0 top-0 h-1 rounded-t-xl" style={{ backgroundColor: renk }} />
-      <div className="flex items-start justify-between gap-2">
+      <span className="absolute inset-x-0 top-0 h-[3px] rounded-t-xl" style={{ backgroundColor: renk }} />
+      <div className="flex items-center justify-between gap-1">
         <Plaka plaka={f.plaka} />
-        <button type="button" onClick={(e) => { e.stopPropagation(); onDuzenle(); }} aria-label={`${plakaBicimle(f.plaka)} kaydını düzenle`} className="p-1 rounded hover:bg-white/5" style={{ color: TEXT_MUTED }}><Pencil size={13} /></button>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onDuzenle(); }} aria-label={`${plakaBicimle(f.plaka)} kaydını düzenle`} className="p-1 rounded hover:bg-white/5" style={{ color: TEXT_MUTED }}><Pencil size={12} /></button>
       </div>
-      <p className="mt-2 text-[12px] truncate" style={{ color: TEXT_MUTED }}>Dorse {f.dorse_plaka ? plakaBicimle(f.dorse_plaka) : "—"}{f.iki_ekipman ? " · 2x" : ""}</p>
       {f.sofor_ad ? (
-        <p className="text-[13px] text-white font-medium truncate">{f.sofor_ad}</p>
+        <p className="mt-1.5 text-[12px] text-white font-medium truncate">{f.sofor_ad}</p>
       ) : (
-        <button type="button" onClick={(e) => { e.stopPropagation(); onDuzenle(); }} className="mt-0.5 text-[12px] font-semibold inline-flex items-center gap-1" style={{ color: SARI }}>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onDuzenle(); }} className="mt-1.5 text-[12px] font-semibold inline-flex items-center gap-1" style={{ color: SARI }}>
           <AlertTriangle size={12} /> Kaydı tamamla
         </button>
       )}
-      <div className="mt-2 flex flex-wrap gap-1 min-h-[20px]">
+      <p className="text-[10.5px] truncate" style={{ color: TEXT_MUTED }}>{alt || "\u00a0"}</p>
+      <div className="mt-1 flex flex-wrap gap-1 min-h-[20px]">
         {!d.atanabilir && d.neden && <Rozet metin={d.neden} renk={f.aktif ? "sari" : "gri"} />}
         {d.atanabilir && !dolu && <Rozet metin="Boşta" renk="mavi" />}
         {atamalar.map((a) => (
           <Rozet key={a.id} metin={`${a.booking_no}${a.kapasite === 2 ? " · 2x" : ""}`} renk={a.durum === "gonderildi" ? "yesil" : "gri"} />
         ))}
       </div>
-      {f.kantar_adet > 0 && (
-        <p className="mt-1.5 text-[11px] inline-flex items-center gap-1" style={{ color: TEXT_MUTED }}><Scale size={11} /> Kantar {f.kantar_adet} tartım · {tonMetni(f.kantar_kg)}</p>
-      )}
     </div>
   );
 }
@@ -117,7 +115,7 @@ function BirakmaAlani({ kimlik, aktif, onBirak, children }: { kimlik: string; ak
       onDragOver={(ev) => { if (!aktif) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; if (!uzerinde) setUzerinde(true); }}
       onDragLeave={() => setUzerinde(false)}
       onDrop={(ev) => { ev.preventDefault(); setUzerinde(false); const id = ev.dataTransfer.getData(SURUKLE_TIPI) || ev.dataTransfer.getData("text/plain"); if (id && aktif) onBirak(id); }}
-      className="rounded-xl border p-3 transition-colors"
+      className="rounded-xl border px-3 py-2.5 transition-colors"
       style={{ backgroundColor: uzerinde ? "rgba(16,185,129,0.08)" : ROW_HEADER_BG, borderColor: uzerinde ? ACCENT : CARD_BORDER, borderStyle: uzerinde ? "dashed" : "solid" }}>
       {children}
     </div>
@@ -262,10 +260,10 @@ function OnayKarti({ b, yetkili, onBitti }: { b: Bildirim; yetkili: boolean; onB
         {b.okuma_durumu === "bekliyor" && b.durum === "onay_bekliyor" && <Rozet metin="Okunuyor…" renk="gri" />}
         {b.okuma?.kesin && b.durum === "onay_bekliyor" && <Rozet metin="Okuma tutarlı" renk="yesil" />}
       </div>
-      <div className="grid grid-cols-3 gap-2 mb-3">
+      <div className={`grid gap-2 mb-3 ${b.fotolar.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
         {urller.map((u) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={u} src={u} alt="Ekipman fotoğrafı" className="w-full h-28 object-cover rounded-lg cursor-zoom-in" onClick={() => setBuyuk(u)} />
+          <img key={u} src={u} alt="Ekipman fotoğrafı" className="w-full h-32 object-cover rounded-lg cursor-zoom-in" onClick={() => setBuyuk(u)} />
         ))}
       </div>
       {buyuk && (
@@ -331,6 +329,26 @@ function OnayKarti({ b, yetkili, onBitti }: { b: Bildirim; yetkili: boolean; onB
 
 const IC_IKON: Record<IcKaynak, React.ReactNode> = { alis: <Wheat size={14} />, satis: <ShoppingCart size={14} />, gemi: <Anchor size={14} /> };
 
+/** Kisa tarih: "07.12" (ayni yil) */
+const kisaTarih = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : "—");
+
+/** Elemanin ust kenarindan pencerenin altina kalan yukseklik (tek ekran duzeni; genis ekranda sutunlar icten kayar). */
+function useKalanYukseklik(ref: React.RefObject<HTMLElement>, bosluk = 28): number | null {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const hesapla = () => {
+      if (!ref.current || window.innerWidth < 1280) { setH(null); return; }
+      const ust = ref.current.getBoundingClientRect().top + window.scrollY;
+      setH(Math.max(420, window.innerHeight - ust - bosluk));
+    };
+    hesapla();
+    window.addEventListener("resize", hesapla);
+    const t = window.setTimeout(hesapla, 400);
+    return () => { window.removeEventListener("resize", hesapla); window.clearTimeout(t); };
+  }, [ref, bosluk]);
+  return h;
+}
+
 function AracAtamaIcerik() {
   const { yetkiler } = useAuth();
   const yetkili = !!(yetkiler.sayfa_yetkileri.kantar || yetkiler.sayfa_yetkileri.ihracatlar);
@@ -343,6 +361,9 @@ function AracAtamaIcerik() {
   const [form, setForm] = useState<FormDurumu | null>(null);
   const [depoDuzen, setDepoDuzen] = useState<{ anahtar: string; deger: string } | null>(null);
   const [mesgul, setMesgul] = useState(false);
+  const [sekme, setSekme] = useState<"gonderim" | "onay">("gonderim");
+  const anaRef = React.useRef<HTMLDivElement>(null);
+  const yukseklik = useKalanYukseklik(anaRef);
   const koken = typeof window !== "undefined" ? window.location.origin : "";
 
   const yukle = useCallback(async () => {
@@ -362,6 +383,7 @@ function AracAtamaIcerik() {
   const acikAtamalar = useMemo(() => atamalar.filter((a) => a.durum === "taslak" || a.durum === "gonderildi"), [atamalar]);
   const bekleyen = useMemo(() => veri?.bildirimler.filter((b) => b.durum === "onay_bekliyor" || (b.durum === "onaylandi" && !b.aktarildi)) ?? [], [veri]);
   const sonOnaylar = useMemo(() => veri?.bildirimler.filter((b) => !(b.durum === "onay_bekliyor" || (b.durum === "onaylandi" && !b.aktarildi))) ?? [], [veri]);
+  useEffect(() => { if (bekleyen.length) setSekme("onay"); }, [bekleyen.length]);
   const gecmisGun = tarih < bugunTr();
   const aracinAtamalari = (id: string) => atamalar.filter((a) => a.filo_id === id);
   const filoBul = (id: string | null) => filo.find((f) => f.id === id);
@@ -369,6 +391,7 @@ function AracAtamaIcerik() {
   const atanabilirSayi = filo.filter((f) => aracDurumu(f).atanabilir).length;
   const gorevli = new Set(atamalar.map((a) => a.filo_id).filter(Boolean)).size;
   const icGrup = (k: IcKaynak) => (veri?.ic_isler ?? []).filter((i) => i.kaynak === k);
+  const sutun: React.CSSProperties | undefined = yukseklik ? { height: yukseklik - 52, overflowY: "auto" } : undefined;
 
   const calistir = async (is: Promise<RpcSonucu>, basari?: string) => {
     setMesgul(true); setHata(null); setBilgi(null);
@@ -393,7 +416,7 @@ function AracAtamaIcerik() {
   };
   const tamamla = async () => {
     if (!taslaklar.length) return;
-    await calistir(atamaTamamla(tarih), `${taslaklar.length} atama gönderime hazır. Grup mesajını ve şoför mesajlarını aşağıdan WhatsApp'a gönderin.`);
+    if (await calistir(atamaTamamla(tarih), `${taslaklar.length} atama gönderime hazır. Mesajlar “Gönderim” sekmesinde.`)) setSekme("gonderim");
   };
   const kopyala = async (metin: string, ne: string) => {
     try { await navigator.clipboard.writeText(metin); setBilgi(`${ne} kopyalandı.`); } catch { setHata("Kopyalanamadı; metni elle seçin."); }
@@ -404,16 +427,23 @@ function AracAtamaIcerik() {
     : { id: null, plaka: "", dorse: "", soforAd: "", soforTel: "", ikiEkipman: true, aktif: true });
 
   const buradaAta = (onAta: () => void, uygun: boolean) => (seciliArac && uygun && !gecmisGun ? (
-    <button type="button" onClick={onAta} disabled={mesgul} className="inline-flex items-center gap-1 rounded-lg border border-dashed px-2 py-1 text-[12px] font-medium" style={{ borderColor: ACCENT, color: ACCENT }}>
+    <button type="button" onClick={onAta} disabled={mesgul} className="inline-flex items-center gap-1 rounded-lg border border-dashed px-2 py-0.5 text-[12px] font-medium" style={{ borderColor: ACCENT, color: ACCENT }}>
       <Plus size={13} /> {plakaBicimle(seciliArac.plaka)} ata
     </button>
   ) : null);
 
   if (!yetkili) return <p className="p-6" style={{ color: TEXT_MUTED }}>Bu sayfa için yetkiniz yok.</p>;
 
+  const sekmeDugmesi = (k: "gonderim" | "onay", etiket: string, sayi: number, vurgu: boolean) => (
+    <button type="button" onClick={() => setSekme(k)} className="rounded-lg px-2.5 py-1 text-[12px] font-medium border"
+      style={{ borderColor: sekme === k ? ACCENT : CARD_BORDER, color: sekme === k ? "#fff" : TEXT_MUTED, backgroundColor: sekme === k ? "rgba(16,185,129,0.12)" : "transparent" }}>
+      {etiket}{sayi > 0 && <span className="ml-1.5 rounded-full px-1.5 text-[10.5px]" style={{ backgroundColor: vurgu ? "rgba(251,191,36,0.18)" : "rgba(148,163,184,0.15)", color: vurgu ? SARI : "#cbd5e1" }}>{sayi}</span>}
+    </button>
+  );
+
   return (
-    <div className="space-y-5">
-      <SayfaBasligi ikon={<Truck size={20} />} baslik="Araç Atama"
+    <div className="space-y-3">
+      <SayfaBasligi className="mb-1" ikon={<Truck size={20} />} baslik="Araç Atama"
         aciklama="Aracı tutup işe bırakın (telefonda: araca dokunun, sonra işteki “ata”). Tamamla ile grup ve şoför mesajları hazırlanır." />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -430,84 +460,86 @@ function AracAtamaIcerik() {
         <button type="button" onClick={yukle} className="rounded-lg p-2 border" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }} aria-label="Yenile">
           {yukleniyor ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
         </button>
-        <span className="flex-1" />
         {veri && (
           <div className="flex flex-wrap gap-2 text-[12px]">
             <span className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Görevde <b className="text-white">{gorevli}</b> / {atanabilirSayi} araç</span>
-            <span className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Taslak <b className="text-white">{taslaklar.length}</b></span>
-            <span className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Gönderildi <b className="text-white">{gonderilenler.length}</b></span>
+            <span className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Taslak <b className="text-white">{taslaklar.length}</b> · Gönderildi <b className="text-white">{gonderilenler.length}</b></span>
           </div>
         )}
+        <span className="flex-1" />
+        <button type="button" onClick={tamamla} disabled={mesgul || !taslaklar.length}
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 shadow-lg shadow-emerald-900/30" style={{ backgroundColor: ACCENT }}>
+          {mesgul ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Tamamla{taslaklar.length ? ` · ${taslaklar.length} atama` : ""}
+        </button>
       </div>
 
-      {gecmisGun && <p className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Geçmiş gün: yalnız görüntüleme. Atama bugün ve sonrası için yapılır.</p>}
-      {hata && <p className="rounded-lg border px-3 py-2 text-sm flex gap-2" style={{ borderColor: "#7F1D1D", color: "#FCA5A5" }}><AlertTriangle size={16} className="shrink-0 mt-0.5" />{hata}</p>}
-      {bilgi && <p className="rounded-lg border px-3 py-2 text-sm flex gap-2" style={{ borderColor: "#065F46", color: "#6EE7B7" }}><CheckCircle2 size={16} className="shrink-0 mt-0.5" />{bilgi}</p>}
+      {gecmisGun && <p className="rounded-lg border px-3 py-1.5 text-sm" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Geçmiş gün: yalnız görüntüleme. Atama bugün ve sonrası için yapılır.</p>}
+      {hata && <p className="rounded-lg border px-3 py-1.5 text-sm flex gap-2" style={{ borderColor: "#7F1D1D", color: "#FCA5A5" }}><AlertTriangle size={16} className="shrink-0 mt-0.5" />{hata}<button type="button" className="ml-auto" aria-label="Kapat" onClick={() => setHata(null)}><X size={14} /></button></p>}
+      {bilgi && <p className="rounded-lg border px-3 py-1.5 text-sm flex gap-2" style={{ borderColor: "#065F46", color: "#6EE7B7" }}><CheckCircle2 size={16} className="shrink-0 mt-0.5" />{bilgi}<button type="button" className="ml-auto" aria-label="Kapat" onClick={() => setBilgi(null)}><X size={14} /></button></p>}
 
       {/* Filo */}
-      <Bolum ikon={<Truck size={15} />} baslik="Araçlarımız"
-        sag={<button type="button" onClick={() => formAc()} className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[13px]" style={{ borderColor: CARD_BORDER, color: "#fff" }}><Plus size={14} /> Araç kaydet</button>}>
+      <Bolum ikon={<Truck size={14} />} baslik="Araçlarımız"
+        sag={<>
+          {seciliArac && <span className="text-[12px]" style={{ color: ACCENT }}>{plakaBicimle(seciliArac.plaka)} seçildi · işteki “ata”ya dokunun</span>}
+          <button type="button" onClick={() => formAc()} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px]" style={{ borderColor: CARD_BORDER, color: "#fff" }}><Plus size={13} /> Araç kaydet</button>
+        </>}>
         {veri && !filo.length && <p className="text-sm" style={{ color: TEXT_MUTED }}>Kayıtlı araç yok. “Araç kaydet” ile plaka ve şoför adı soyadını girin.</p>}
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 2xl:grid-cols-8">
+        <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-8">
           {filo.map((f) => (
             <AracKarti key={f.id} f={f} atamalar={aracinAtamalari(f.id)} secili={secili === f.id}
               onSec={() => setSecili((s) => (s === f.id ? null : f.id))} onDuzenle={() => formAc(f)} />
           ))}
         </div>
-        {seciliArac && <p className="mt-3 text-[12px]" style={{ color: ACCENT }}>{plakaBicimle(seciliArac.plaka)} seçildi; aşağıdaki işlerden birinde “ata”ya dokunun.</p>}
       </Bolum>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div ref={anaRef} className="grid gap-3 xl:grid-cols-[1fr_1fr_minmax(360px,0.95fr)]">
         {/* Konteyner isleri */}
-        <Bolum ikon={<Container size={15} />} baslik="Konteyner işleri" sag={<span className="text-[12px]" style={{ color: TEXT_MUTED }}>Yükleme planı · {veri?.is_emirleri.length ?? 0} booking</span>}>
+        <Bolum ikon={<Container size={14} />} baslik="Konteyner işleri" govdeStil={sutun} govdeSinif="pr-1"
+          sag={<span className="text-[11px]" style={{ color: TEXT_MUTED }}>Yükleme planı · {veri?.is_emirleri.length ?? 0} booking</span>}>
           {veri && !veri.is_emirleri.length && <p className="text-sm" style={{ color: TEXT_MUTED }}>Bu tarih için ekipman alınacak booking yok.</p>}
-          <div className="space-y-3">
+          <div className="space-y-2">
             {veri?.is_emirleri.map((e) => {
               const atananlar = atamalar.filter((a) => a.tur === "ihracat" && a.anahtar === e.anahtar);
               const bos = atanabilir(e, acikAtamalar.filter((a) => a.tur === "ihracat"));
               const fark = urunFarkli(e);
               return (
                 <BirakmaAlani key={e.anahtar} kimlik={e.anahtar} aktif={!gecmisGun && bos > 0} onBirak={(id) => konteynereAta(e, id)}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-white font-semibold tracking-wide">{e.booking_no}</p>
-                      <p className="text-[12px] truncate" style={{ color: TEXT_MUTED }}>{[e.musteri, e.varis].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-white font-semibold">{e.adet} × 20&apos;</p>
-                      <p className="text-[11px]" style={{ color: bos ? SARI : "#6EE7B7" }}>{bos ? `${bos} atanacak` : "Hepsi atandı"}</p>
-                    </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="min-w-0 truncate"><span className="text-white font-semibold tracking-wide">{e.booking_no}</span>
+                      <span className="text-[12px]" style={{ color: TEXT_MUTED }}> · {[e.musteri, e.varis].filter(Boolean).join(" · ")}</span></p>
+                    <p className="shrink-0 text-[13px] text-white font-semibold">{e.adet}×20&apos; <span className="text-[11px] font-medium" style={{ color: bos ? SARI : "#6EE7B7" }}>{bos ? `${bos} boş` : "tamam"}</span></p>
                   </div>
-                  <p className="mt-2 text-[12px] text-white flex flex-wrap items-center gap-1.5">
-                    {e.urun || "—"} {e.urun_kaynak === "proforma" ? <Rozet metin={`Proforma${e.proforma_no ? ` · ${e.proforma_no}` : ""}`} renk="yesil" /> : e.urun_kaynak === "dosya" ? <Rozet metin="Dosya" renk="mavi" /> : <Rozet metin="Yükleme planı" renk="gri" />}
+                  <p className="mt-1 text-[12px] text-white flex flex-wrap items-center gap-1.5">
+                    <span className="truncate max-w-[60%]">{e.urun || "—"}</span>
+                    {e.urun_kaynak === "proforma" ? <Rozet metin={e.proforma_no || "Proforma"} renk="yesil" /> : e.urun_kaynak === "dosya" ? <Rozet metin="Dosya" renk="mavi" /> : <Rozet metin="Plan" renk="gri" />}
+                    {fark && <span title={`Yükleme planında: ${e.plan_cinsi}`} className="inline-flex items-center gap-0.5 text-[11px]" style={{ color: SARI }}><AlertTriangle size={11} />plan: {e.plan_cinsi}</span>}
                   </p>
-                  {fark && <p className="text-[11px] flex gap-1 mt-0.5" style={{ color: SARI }}><AlertTriangle size={12} className="shrink-0 mt-0.5" />Yükleme planında: {e.plan_cinsi}</p>}
-                  <div className="mt-2 text-[12px] flex flex-wrap gap-x-3 gap-y-0.5" style={{ color: TEXT_MUTED }}>
-                    <span>Boş ekipman {trTarih(e.bos_ekipman)}</span><span>Ardiyesiz {trTarih(e.ardiyesiz)}</span><span>ETD {trTarih(e.etd)}</span>
-                    {e.gemi && <span>{e.gemi}</span>}{e.mevcut > 0 && <span>Dosyada {e.mevcut} konteyner</span>}
-                  </div>
-                  <div className="mt-2 text-[12px]">
+                  <div className="mt-1 text-[11.5px] flex flex-wrap items-center gap-x-2.5 gap-y-0.5" style={{ color: TEXT_MUTED }}>
+                    <span>Boş ekp. <b className="text-slate-200 font-medium">{kisaTarih(e.bos_ekipman)}</b></span>
+                    <span>Ardiyesiz <b className="text-slate-200 font-medium">{kisaTarih(e.ardiyesiz)}</b></span>
+                    <span>ETD <b className="text-slate-200 font-medium">{kisaTarih(e.etd)}</b></span>
                     {depoDuzen?.anahtar === e.anahtar ? (
-                      <div className="flex gap-1">
+                      <span className="flex gap-1 w-full mt-0.5">
                         <input autoFocus value={depoDuzen.deger} onChange={(ev) => setDepoDuzen({ anahtar: e.anahtar, deger: ev.target.value })}
-                          className="flex-1 rounded border px-2 py-1 text-white bg-transparent" style={{ borderColor: CARD_BORDER }} placeholder="Depo (boş = plandaki)" />
-                        <button type="button" className="px-2 rounded" aria-label="Depoyu kaydet" style={{ color: ACCENT }} onClick={async () => { if (await calistir(depoKaydet(e.booking_no, depoDuzen.deger), "Depo kaydedildi.")) setDepoDuzen(null); }}><Check size={15} /></button>
-                        <button type="button" className="px-2 rounded" aria-label="Vazgeç" style={{ color: TEXT_MUTED }} onClick={() => setDepoDuzen(null)}><X size={15} /></button>
-                      </div>
+                          className="flex-1 rounded border px-2 py-0.5 text-white bg-transparent" style={{ borderColor: CARD_BORDER }} placeholder="Depo (boş = plandaki)" />
+                        <button type="button" className="px-1.5 rounded" aria-label="Depoyu kaydet" style={{ color: ACCENT }} onClick={async () => { if (await calistir(depoKaydet(e.booking_no, depoDuzen.deger), "Depo kaydedildi.")) setDepoDuzen(null); }}><Check size={14} /></button>
+                        <button type="button" className="px-1.5 rounded" aria-label="Vazgeç" style={{ color: TEXT_MUTED }} onClick={() => setDepoDuzen(null)}><X size={14} /></button>
+                      </span>
                     ) : (
-                      <button type="button" onClick={() => setDepoDuzen({ anahtar: e.anahtar, deger: e.depo_elle || e.depo_plan || "" })} className="inline-flex items-center gap-1 text-white">
-                        Depo: <b>{depoAdi(e)}</b>{e.depo_elle && <Rozet metin="elle" renk="sari" />}<Pencil size={12} style={{ color: TEXT_MUTED }} />
+                      <button type="button" onClick={() => setDepoDuzen({ anahtar: e.anahtar, deger: e.depo_elle || e.depo_plan || "" })} className="inline-flex items-center gap-1 text-white" title="Depoyu düzenle">
+                        <b className="font-semibold">{depoAdi(e)}</b>{e.depo_elle && <Rozet metin="elle" renk="sari" />}<Pencil size={11} style={{ color: TEXT_MUTED }} />
                       </button>
                     )}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    {atananlar.map((a) => (
-                      <AtamaCipi key={a.id} a={a} f={filoBul(a.filo_id)} onKaldir={() => calistir(aracKaldir(a.id))}
-                        onIkili={() => calistir(aracKapasite(a.id, a.kapasite === 2 ? 1 : 2))} />
-                    ))}
-                    {buradaAta(() => secili && konteynereAta(e, secili), bos > 0)}
-                    {!atananlar.length && !seciliArac && bos > 0 && !gecmisGun && <span className="text-[11px]" style={{ color: TEXT_MUTED }}>Aracı buraya bırakın</span>}
-                  </div>
+                  {(atananlar.length > 0 || (seciliArac && bos > 0 && !gecmisGun)) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {atananlar.map((a) => (
+                        <AtamaCipi key={a.id} a={a} f={filoBul(a.filo_id)} onKaldir={() => calistir(aracKaldir(a.id))}
+                          onIkili={() => calistir(aracKapasite(a.id, a.kapasite === 2 ? 1 : 2))} />
+                      ))}
+                      {buradaAta(() => secili && konteynereAta(e, secili), bos > 0)}
+                    </div>
+                  )}
                 </BirakmaAlani>
               );
             })}
@@ -515,43 +547,45 @@ function AracAtamaIcerik() {
         </Bolum>
 
         {/* Ic piyasa + gemi */}
-        <Bolum ikon={<Wheat size={15} />} baslik="İç piyasa işleri" sag={<span className="text-[12px]" style={{ color: TEXT_MUTED }}>Açık alış · satış · gemi</span>}>
+        <Bolum ikon={<Wheat size={14} />} baslik="İç piyasa işleri" govdeStil={sutun} govdeSinif="pr-1"
+          sag={<span className="text-[11px]" style={{ color: TEXT_MUTED }}>Alış · satış · gemi</span>}>
           {veri && !veri.ic_isler.length && <p className="text-sm" style={{ color: TEXT_MUTED }}>Açık iç piyasa işi yok.</p>}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {(["alis", "satis", "gemi"] as IcKaynak[]).map((k) => {
               const isler = icGrup(k);
               if (!isler.length) return null;
               return (
                 <div key={k}>
-                  <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide inline-flex items-center gap-1.5" style={{ color: TEXT_MUTED }}>{IC_KAYNAK_ADI[k]} <span className="font-normal">({isler.length})</span></p>
-                  <div className="space-y-3">
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: TEXT_MUTED }}>{IC_KAYNAK_ADI[k]} <span className="font-normal">({isler.length})</span></p>
+                  <div className="space-y-2">
                     {isler.map((i) => {
                       const atananlar = atamalar.filter((a) => a.tur === "ic_piyasa" && a.ic_kaynak === i.kaynak && a.ic_kaynak_id === i.id);
                       const yuzde = ilerleme(i);
                       return (
                         <BirakmaAlani key={`${i.kaynak}:${i.id}`} kimlik={`${i.kaynak}:${i.id}`} aktif={!gecmisGun} onBirak={(id) => iceAta(i, id)}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-white font-semibold inline-flex items-center gap-1.5"><span style={{ color: ACCENT }}>{IC_IKON[i.kaynak]}</span>{i.no}</p>
-                              <p className="text-[12px] truncate" style={{ color: TEXT_MUTED }}>{[i.karsi, i.urun].filter(Boolean).join(" · ")}</p>
-                              {i.yer && <p className="text-[11px] truncate" style={{ color: TEXT_MUTED }}>{i.yer}</p>}
-                            </div>
-                            <div className="text-right shrink-0">
-                              <p className="text-white font-semibold text-[13px]">{tonMetni(i.gerceklesen_kg)}{i.hedef_kg ? <span style={{ color: TEXT_MUTED }}> / {tonMetni(i.hedef_kg)}</span> : null}</p>
-                              <p className="text-[11px]" style={{ color: TEXT_MUTED }}>{i.adet} araç{i.termin ? ` · termin ${trTarih(i.termin)}` : ""}</p>
-                            </div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="min-w-0 truncate">
+                              <span className="text-white font-semibold inline-flex items-center gap-1"><span style={{ color: ACCENT }}>{IC_IKON[i.kaynak]}</span>{i.no}</span>
+                              <span className="text-[12px]" style={{ color: TEXT_MUTED }}> · {[i.karsi, i.urun].filter(Boolean).join(" · ")}</span>
+                            </p>
+                            <p className="shrink-0 text-[12px] text-white font-semibold">{tonMetni(i.gerceklesen_kg)}{i.hedef_kg ? <span className="font-normal" style={{ color: TEXT_MUTED }}> / {tonMetni(i.hedef_kg)}</span> : null}</p>
                           </div>
-                          {yuzde !== null && (
-                            <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: CARD_BORDER }} aria-label={`İlerleme %${yuzde}`}>
-                              <div className="h-full rounded-full" style={{ width: `${yuzde}%`, backgroundColor: ACCENT }} />
+                          <div className="mt-1 flex items-center gap-2">
+                            {yuzde !== null && (
+                              <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: CARD_BORDER }} aria-label={`İlerleme %${yuzde}`}>
+                                <div className="h-full rounded-full" style={{ width: `${yuzde}%`, backgroundColor: ACCENT }} />
+                              </div>
+                            )}
+                            <span className="shrink-0 text-[11px]" style={{ color: TEXT_MUTED }}>{i.adet} araç{yuzde !== null ? ` · %${yuzde}` : ""}</span>
+                            {!i.bizim_arac && <span title="Nakliye alıcıda; kendi aracımızı atıyorsanız teslim şeklini kontrol edin." className="shrink-0"><Rozet metin="Nakliye alıcıda" renk="sari" /></span>}
+                          </div>
+                          {i.yer && <p className="mt-0.5 text-[11px] truncate" style={{ color: TEXT_MUTED }}>{i.yer}</p>}
+                          {(atananlar.length > 0 || (seciliArac && !gecmisGun)) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {atananlar.map((a) => <AtamaCipi key={a.id} a={a} onKaldir={() => calistir(aracKaldir(a.id))} />)}
+                              {buradaAta(() => secili && iceAta(i, secili), true)}
                             </div>
                           )}
-                          {!i.bizim_arac && <p className="mt-1.5 text-[11px]" style={{ color: SARI }}>Nakliye alıcıda; kendi aracımızı atıyorsanız teslim şeklini kontrol edin.</p>}
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                            {atananlar.map((a) => <AtamaCipi key={a.id} a={a} onKaldir={() => calistir(aracKaldir(a.id))} />)}
-                            {buradaAta(() => secili && iceAta(i, secili), true)}
-                            {!atananlar.length && !seciliArac && !gecmisGun && <span className="text-[11px]" style={{ color: TEXT_MUTED }}>Aracı buraya bırakın</span>}
-                          </div>
                         </BirakmaAlani>
                       );
                     })}
@@ -561,72 +595,72 @@ function AracAtamaIcerik() {
             })}
           </div>
         </Bolum>
-      </div>
 
-      {taslaklar.length > 0 && (
-        <div className="sticky bottom-3 z-10 flex justify-end">
-          <button type="button" onClick={tamamla} disabled={mesgul} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-900/40" style={{ backgroundColor: ACCENT }}>
-            {mesgul ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Tamamla · {taslaklar.length} atama
-          </button>
-        </div>
-      )}
-
-      {/* Gonderim */}
-      {gonderilenler.length > 0 && (
-        <Bolum ikon={<MessageCircle size={15} />} baslik={`WhatsApp · ${trTarih(tarih)}`}>
-          <div>
-            <p className="text-[12px] mb-1" style={{ color: TEXT_MUTED }}>Gruba gidecek metin (bağlantısız)</p>
-            <pre className="whitespace-pre-wrap text-[13px] rounded-lg border p-3 text-white" style={{ borderColor: CARD_BORDER, backgroundColor: ROW_HEADER_BG }}>{grupMetni}</pre>
-            <div className="mt-2 flex gap-2">
-              <a href={whatsappAdresi(grupMetni)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ backgroundColor: "#16A34A" }}>
-                <MessageCircle size={15} /> WhatsApp&apos;ta aç (grubu seçin)
-              </a>
-              <button type="button" onClick={() => kopyala(grupMetni, "Grup metni")} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm border" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-                <ClipboardCopy size={15} /> Kopyala
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 divide-y" style={{ borderColor: CARD_BORDER }}>
-            {gonderilenler.map((a) => {
-              const f = filoBul(a.filo_id);
-              const icIs = a.tur === "ic_piyasa" ? veri?.ic_isler.find((i) => i.id === a.ic_kaynak_id && i.kaynak === a.ic_kaynak) : null;
-              const link = a.tur === "ihracat" && a.token ? ekipmanLinki(koken, a.token) : "";
-              const metin = a.tur === "ihracat" ? soforMesaji(a, link) : icSoforMesaji(a, icIs);
-              return (
-                <div key={a.id} className="py-2 flex flex-wrap items-center gap-2 text-sm">
-                  {a.plaka ? <Plaka plaka={a.plaka} kucuk /> : <span className="text-white font-medium">{aracEtiketi(a)}</span>}
-                  <span className="text-white">{f?.sofor_ad || ""}</span>
-                  <span style={{ color: TEXT_MUTED }}>{a.booking_no}{a.tur === "ihracat" ? ` · ${ekipmanMetni(a.kapasite)} · ${a.depo || "—"}` : a.ic_kaynak ? ` · ${IC_KAYNAK_ADI[a.ic_kaynak]}` : ""}</span>
-                  {a.tur === "ihracat" && <Rozet metin={`${a.tamam}/${a.kapasite} fotoğraf seti`} renk={a.tamam >= a.kapasite ? "yesil" : "gri"} />}
-                  <span className="flex-1" />
-                  <a href={whatsappAdresi(metin, f?.sofor_tel)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[13px] font-semibold text-white" style={{ backgroundColor: "#16A34A" }}>
-                    <MessageCircle size={14} /> Şoföre gönder
-                  </a>
-                  {link && <button type="button" onClick={() => kopyala(link, `${aracEtiketi(a)} bağlantısı`)} className="rounded-lg px-2 py-1 text-[13px] border" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Bağlantıyı kopyala</button>}
+        {/* Gonderim + Onay */}
+        <Bolum ikon={<MessageCircle size={14} />} baslik={<span className="inline-flex gap-1.5">{sekmeDugmesi("gonderim", "Gönderim", gonderilenler.length, false)}{sekmeDugmesi("onay", "Konteyner onayı", bekleyen.length, true)}</span>}
+          govdeStil={sutun} govdeSinif="pr-1">
+          {sekme === "gonderim" ? (
+            gonderilenler.length === 0 ? (
+              <p className="text-sm" style={{ color: TEXT_MUTED }}>Atamaları yapıp <b className="text-white">Tamamla</b>’ya basın; grup mesajı ve şoför mesajları burada hazırlanır.</p>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-[11px] mb-1" style={{ color: TEXT_MUTED }}>Gruba gidecek metin (bağlantısız)</p>
+                  <pre className="whitespace-pre-wrap text-[12px] rounded-lg border p-2.5 text-white max-h-56 overflow-y-auto" style={{ borderColor: CARD_BORDER, backgroundColor: ROW_HEADER_BG }}>{grupMetni}</pre>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <a href={whatsappAdresi(grupMetni)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white" style={{ backgroundColor: "#16A34A" }}>
+                      <MessageCircle size={14} /> WhatsApp&apos;ta aç
+                    </a>
+                    <button type="button" onClick={() => kopyala(grupMetni, "Grup metni")} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] border" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+                      <ClipboardCopy size={14} /> Kopyala
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </Bolum>
-      )}
-
-      {/* Onay */}
-      <section className="space-y-3">
-        <p className="text-white font-semibold">Konteyner onayı {bekleyen.length > 0 && <Rozet metin={`${bekleyen.length} bekliyor`} renk="sari" />}</p>
-        {!veri?.onay_yetkisi && <p className="text-[12px]" style={{ color: TEXT_MUTED }}>Onay ihracat yetkisiyle yapılır; siz yalnız durumu görürsünüz.</p>}
-        {veri && !bekleyen.length && !sonOnaylar.length && <p className="text-sm" style={{ color: TEXT_MUTED }}>Henüz şoförden gelen fotoğraf yok.</p>}
-        <div className="grid gap-3 lg:grid-cols-2">
-          {bekleyen.map((b) => <OnayKarti key={b.id} b={b} yetkili={!!veri?.onay_yetkisi} onBitti={(m) => { setBilgi(m); yukle(); }} />)}
-        </div>
-        {sonOnaylar.length > 0 && (
-          <details>
-            <summary className="text-sm cursor-pointer" style={{ color: TEXT_MUTED }}>Son 3 gün ({sonOnaylar.length})</summary>
-            <div className="mt-2 grid gap-3 lg:grid-cols-2">
-              {sonOnaylar.map((b) => <OnayKarti key={b.id} b={b} yetkili={!!veri?.onay_yetkisi} onBitti={(m) => { setBilgi(m); yukle(); }} />)}
+                <div className="divide-y" style={{ borderColor: CARD_BORDER }}>
+                  {gonderilenler.map((a) => {
+                    const f = filoBul(a.filo_id);
+                    const icIs = a.tur === "ic_piyasa" ? veri?.ic_isler.find((i) => i.id === a.ic_kaynak_id && i.kaynak === a.ic_kaynak) : null;
+                    const link = a.tur === "ihracat" && a.token ? ekipmanLinki(koken, a.token) : "";
+                    const metin = a.tur === "ihracat" ? soforMesaji(a, link) : icSoforMesaji(a, icIs);
+                    return (
+                      <div key={a.id} className="py-2 text-[12.5px]">
+                        <div className="flex items-center gap-2">
+                          {a.plaka ? <Plaka plaka={a.plaka} kucuk /> : <span className="text-white font-medium">{aracEtiketi(a)}</span>}
+                          <span className="text-white truncate">{f?.sofor_ad || ""}</span>
+                          <span className="flex-1" />
+                          {a.tur === "ihracat" && <Rozet metin={`${a.tamam}/${a.kapasite} foto seti`} renk={a.tamam >= a.kapasite ? "yesil" : "gri"} />}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="truncate" style={{ color: TEXT_MUTED }}>{a.booking_no}{a.tur === "ihracat" ? ` · ${ekipmanMetni(a.kapasite)} · ${a.depo || "—"}` : a.ic_kaynak ? ` · ${IC_KAYNAK_ADI[a.ic_kaynak]}` : ""}</span>
+                          <span className="flex-1" />
+                          <a href={whatsappAdresi(metin, f?.sofor_tel)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[12px] font-semibold text-white" style={{ backgroundColor: "#16A34A" }}>
+                            <MessageCircle size={13} /> Şoföre gönder
+                          </a>
+                          {link && <button type="button" onClick={() => kopyala(link, `${aracEtiketi(a)} bağlantısı`)} className="rounded-lg px-2 py-0.5 text-[12px] border" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Bağlantı</button>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="space-y-3">
+              {!veri?.onay_yetkisi && <p className="text-[12px]" style={{ color: TEXT_MUTED }}>Onay ihracat yetkisiyle yapılır; siz yalnız durumu görürsünüz.</p>}
+              {veri && !bekleyen.length && !sonOnaylar.length && <p className="text-sm" style={{ color: TEXT_MUTED }}>Henüz şoförden gelen fotoğraf yok.</p>}
+              {bekleyen.map((b) => <OnayKarti key={b.id} b={b} yetkili={!!veri?.onay_yetkisi} onBitti={(m) => { setBilgi(m); yukle(); }} />)}
+              {sonOnaylar.length > 0 && (
+                <details>
+                  <summary className="text-sm cursor-pointer" style={{ color: TEXT_MUTED }}>Son 3 gün ({sonOnaylar.length})</summary>
+                  <div className="mt-2 space-y-3">
+                    {sonOnaylar.map((b) => <OnayKarti key={b.id} b={b} yetkili={!!veri?.onay_yetkisi} onBitti={(m) => { setBilgi(m); yukle(); }} />)}
+                  </div>
+                </details>
+              )}
             </div>
-          </details>
-        )}
-      </section>
+          )}
+        </Bolum>
+      </div>
 
       {form && <AracFormu ilk={form} onKapat={() => setForm(null)} onKaydedildi={(m) => { setForm(null); setBilgi(m); yukle(); }} />}
     </div>

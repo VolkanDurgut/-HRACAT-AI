@@ -149,7 +149,7 @@ export function soforMesaji(a: Pick<Atama, "tarih" | "booking_no" | "arac_no" | 
     `Depo: ${a.depo || "—"}`,
     `Ekipman: ${ekipmanMetni(a.kapasite)}${a.kapasite === 2 ? " (İKİ KONTEYNER)" : ""}`,
     "",
-    "Konteyneri aldığınızda ön, arka ve mühür fotoğraflarını bu bağlantıdan yükleyin:",
+    "Konteyneri aldığınızda konteyner numarası ve mühür fotoğraflarını bu bağlantıdan yükleyin:",
     link,
   ].join("\n");
 }
@@ -175,6 +175,15 @@ export function whatsappAdresi(metin: string, numara?: string | null): string {
 }
 
 export const ekipmanLinki = (koken: string, token: string) => `${koken.replace(/\/+$/, "")}/ekipman/${token}`;
+
+/**
+ * Sofor ekranindaki fotograf adimlari (02.12.2026, kullanici: "3 gorsele gerek yok. Sadece konteyner ve muhur").
+ * Sayi edge'deki EKIPMAN_FOTO_SAYISI ile ayni olmali (test denetler). Okuma siradan bagimsizdir; adimlar yalniz yol gosterir.
+ */
+export const FOTO_ADIMLARI = [
+  { baslik: "Konteyner numarası", ipucu: "Kapı tarafı; numara ve kutudaki son rakam net görünsün." },
+  { baslik: "Mühür", ipucu: "Mühürün numaralı yüzü yakından, net." },
+] as const;
 
 /** Sofor ekranindaki gida uygunlugu hatirlatmasi (kisa). */
 export const GIDA_HATIRLATMA = [

@@ -92,9 +92,16 @@ export function okumaSonucu(ham: OkumaHam | null | undefined): OkumaSonucu {
   return { konteyner, konteynerGecerli: konteynerGecerliMi, adaylar, muhur, tip, daraKg, guven, kesin, uyarilar };
 }
 
-export const OKUMA_TALIMATI = `Bu fotoğraflar bir kamyon şoförünün limandan aldığı BOŞ bir 20'lik konteynere aittir: biri konteynerin kapı tarafı
-(konteyner numarası ve dara yazar), biri diğer ucu, biri de konteynere takılacak plastik mühürdür (barkod ve numara yazar).
-Fotoğrafların sırası bilinmiyor. Görevin:
+/**
+ * Sofor ekranindaki fotograf sayisi (02.12.2026, kullanici: "3 gorsele gerek yok. Sadece konteyner ve muhur gorselleri").
+ * Edge 'yukle_url' bu sinirla izin verir, sofor ekrani (lib/arac-atama/kurallar.ts FOTO_ADIMLARI) ayni sayida adim
+ * gosterir, veritabani 'ekipman_token_bitir' en az bu kadar ister (migration 20261202140000). Test uc yerin esitligini denetler.
+ */
+export const EKIPMAN_FOTO_SAYISI = 2;
+
+export const OKUMA_TALIMATI = `Bu fotoğraflar bir kamyon şoförünün aldığı BOŞ bir 20'lik konteynere aittir: biri konteynerin kapı tarafıdır
+(konteyner numarası, tip kodu ve dara yazar), diğeri konteynere takılacak plastik mühürdür (barkod ve numara yazar).
+Fotoğrafların sırası değişebilir. Görevin:
 1) Konteyner numarası: 4 harf (4. harf genellikle U) + 6 rakam + kutu içindeki 1 kontrol rakamı. Kapıda yazdığı gibi, eksiksiz.
    Okuyamadığın ya da emin olmadığın karakteri TAHMİN ETME; emin değilsen guven "dusuk" ver.
    Başka bir okuma ihtimali varsa "konteyner_adaylari" listesine ekle.

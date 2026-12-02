@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { GEMINI_MODELS } from "../_shared/gemini-helper.ts";
-import { OKUMA_TALIMATI, okumaSonucu, type OkumaHam } from "../_shared/ekipman-okuma.ts";
+import { EKIPMAN_FOTO_SAYISI, OKUMA_TALIMATI, okumaSonucu, type OkumaHam } from "../_shared/ekipman-okuma.ts";
 
 // ============================================================================
 // EKIPMAN (ekipman) - 02.12.2026. Sofor ekrani (/ekipman/[token]) + fotograf okuma.
@@ -11,8 +11,9 @@ import { OKUMA_TALIMATI, okumaSonucu, type OkumaHam } from "../_shared/ekipman-o
 //  - bilgi      {token}               : booking / depo / 1x-2x / bu linkle gonderilenler (musteri adi, fiyat YOK)
 //  - baslat     {token}               : yeni sefer (kapasite kadar konteyner kaydi; yarim kalmis sefer varsa o)
 //  - yukle_url  {token, bildirim}     : depoya imzali yukleme izni (yol sunucuda uretilir)
-//  - foto       {token, bildirim, yol}: yuklenen dosya depoda VARSA kayda eklenir (en fazla 3)
-//  - bitir      {token, bildirim}     : 3 fotograf tamam -> ONAY BEKLIYOR; okuma arka planda baslar
+//  - foto       {token, bildirim, yol}: yuklenen dosya depoda VARSA kayda eklenir
+//  - bitir      {token, bildirim}     : 2 fotograf (konteyner numarasi + muhur) tamam -> ONAY BEKLIYOR; okuma arka planda
+// 02.12.2026: "3 gorsele gerek yok. Sadece konteyner ve muhur" -> EKIPMAN_FOTO_SAYISI = 2 (migration 20261202140000).
 //  - oku        {bildirim} + kullanici oturumu: paneldeki "Yeniden oku"
 // Veritabanina YALNIZ service_role ve migration 20261202100000 fonksiyonlariyla erisir. Okuma sonucu yalniz ONERIDIR:
 // konteyner listesine ofis onayi (ekipman_bildirim_onayla) olmadan hicbir sey yazilmaz.
@@ -73,7 +74,7 @@ function base64(bayt: Uint8Array): string {
   return btoa(s);
 }
 
-/** Uc fotograf tek istekte okunur; sonuc YALNIZ oneri olarak yazilir. */
+/** Fotograflar (konteyner + muhur) tek istekte okunur; sonuc YALNIZ oneri olarak yazilir. */
 async function oku(bildirimId: string): Promise<void> {
   const b = await bildirimAl(bildirimId);
   if (!b || !b.fotolar?.length) return;
@@ -154,7 +155,7 @@ Deno.serve(async (req) => {
       const a = await atamaAl(token);
       const b = await bildirimAl(bildirim);
       if (!b || b.atama_id !== a.id || b.durum !== "yukleniyor") throw new Hata("Bu konteyner için fotoğraf alınmıyor.");
-      if ((b.fotolar?.length ?? 0) >= 3) throw new Hata("Bu konteynerin üç fotoğrafı tamam.");
+      if ((b.fotolar?.length ?? 0) >= EKIPMAN_FOTO_SAYISI) throw new Hata("Bu konteynerin fotoğrafları tamam.");
       const yol = `${a.company_id}/${a.id}/${b.id}/f${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}.jpg`;
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/upload/sign/${KOVA}/${yol}`, { method: "POST", headers: servis, body: "{}" });
       const veri = await res.json().catch(() => ({})) as { url?: string; token?: string };

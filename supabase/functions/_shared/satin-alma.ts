@@ -549,7 +549,7 @@ export function koddanUrun(urunler: Iterable<TedarikciUrunu>, tedarikci: string 
   const k = (kod || "").trim();
   if (!k) return null;
   const t = urunNorm(tedarikci);
-  for (const u of urunler) if (u.tedarikci_kodu === k && (!t || !u.tedarikci || urunNorm(u.tedarikci) === t)) return u;
+  for (const u of Array.from(urunler)) if (u.tedarikci_kodu === k && (!t || !u.tedarikci || urunNorm(u.tedarikci) === t)) return u;
   return null;
 }
 
@@ -557,7 +557,7 @@ export function koddanUrun(urunler: Iterable<TedarikciUrunu>, tedarikci: string 
 export function tedarikciKatalogu(urunler: Iterable<TedarikciUrunu>, tedarikci: string | null | undefined): TedarikciUrunu[] {
   const t = urunNorm(tedarikci);
   const m = new Map<string, TedarikciUrunu>();
-  for (const u of urunler) if (u.tedarikci_kodu && urunNorm(u.tedarikci) === t && !m.has(u.tedarikci_kodu)) m.set(u.tedarikci_kodu, u);
+  for (const u of Array.from(urunler)) if (u.tedarikci_kodu && urunNorm(u.tedarikci) === t && !m.has(u.tedarikci_kodu)) m.set(u.tedarikci_kodu, u);
   return Array.from(m.values()).sort((a, b) => (a.tedarikci_urun_adi || a.ad_norm).localeCompare(b.tedarikci_urun_adi || b.ad_norm, "tr"));
 }
 

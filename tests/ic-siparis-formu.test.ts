@@ -1,0 +1,266 @@
+/**
+ * 02.12.2026: Ic Piyasa > Siparis Formu Olustur - PDF uretici mevcut okuyucuyla gidis-donus, taslak kurallari, gelen
+ * formu uygulama / karsilastirma. Veriler KURGUDUR (gercek musteri adi yok).
+ */
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { siparisFormuPdfOlustur } from "@/lib/ic-piyasa/siparis-formu-pdf";
+import { siparisFormunuOku, type MetinParcasi, type SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
+import {
+  VARSAYILAN_KOSULLAR,
+  VARSAYILAN_OZELLIKLER,
+  bosTaslak,
+  fiyatMetni,
+  formFarklari,
+  formNoBul,
+  formOzeti,
+  kayittanTaslak,
+  miktarYazi,
+  okumayiTaslagaUygula,
+  sayiOku,
+  taslakKontrol,
+  tonMetni,
+  type PdfVerisi,
+  type SiparisFormuKaydi,
+} from "@/lib/ic-piyasa/siparis-formu-olustur";
+
+const ORNEK: PdfVerisi = {
+  form_no: "SF-2026-0007",
+  musteri_id: null,
+  alici_unvan: "ÖRNEK TARIM ÜRÜNLERİ TİC. LTD. ŞTİ.",
+  alici_adres: "Örnek Mah. Deneme Sok. No:1 İç Kapı No:3 Süleymanpaşa / Tekirdağ",
+  alici_vergi_dairesi: "NAMIK KEMAL",
+  alici_vergi_no: "1234567890",
+  alici_yetkili: "Deniz Örnek",
+  alici_telefon: "0 555 000 00 00",
+  alici_eposta: "satinalma@ornek.test",
+  form_tarihi: "2026-12-01",
+  urun: "Razmol",
+  ambalaj: "Dökme",
+  urun_ozellikleri: VARSAYILAN_OZELLIKLER.Razmol,
+  miktar_kg: 25000,
+  birim_fiyat: 13.5,
+  kdv_dahil: false,
+  nakliye: "alici",
+  teslim_yeri: "UNEX TESLİM",
+  sevk_adresi: null,
+  teslim_suresi_gun: 7,
+  odeme: "vadeli",
+  vade_gun: 30,
+  kosullar: VARSAYILAN_KOSULLAR,
+  notlar: null,
+};
+
+async function parcalar(veri: PdfVerisi, taslak = false): Promise<MetinParcasi[]> {
+  const doc = siparisFormuPdfOlustur(veri, { taslak });
+  const bayt = new Uint8Array(doc.output("arraybuffer"));
+  const { getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(bayt);
+  const sayfa = await pdf.getPage(1);
+  const icerik = await sayfa.getTextContent();
+  return (icerik.items as { str?: string; transform?: number[] }[])
+    .filter((i) => typeof i.str === "string" && Array.isArray(i.transform))
+    .map((i) => ({ metin: i.str as string, x: i.transform![4], y: i.transform![5] }));
+}
+
+async function geriOku(veri: PdfVerisi, taslak = false): Promise<SiparisFormuOkuma> {
+  const s = siparisFormunuOku(await parcalar(veri, taslak));
+  if (!s.tamam) throw new Error(s.hata);
+  return s.veri;
+}
+
+const icerir = (liste: string[], beklenen: string[]) => {
+  for (const b of beklenen) assert.ok(liste.includes(b), `"${b}" yok: ${liste.join(" | ")}`);
+};
+
+describe("Sipariş formu PDF -> mevcut okuyucu (gidiş-dönüş)", () => {
+  it("örnek form (Razmol, vadeli, alıcıya) tüm alanlarıyla geri okunur", async () => {
+    const o = await geriOku(ORNEK);
+    assert.deepEqual(o.uyarilar, []);
+    assert.equal(o.formTarihi, "2026-12-01");
+    assert.deepEqual(o.alici, {
+      unvan: "ÖRNEK TARIM ÜRÜNLERİ TİC. LTD. ŞTİ.",
+      adres: "Örnek Mah. Deneme Sok. No:1 İç Kapı No:3 Süleymanpaşa / Tekirdağ",
+      vergiDairesi: "NAMIK KEMAL",
+      vergiNo: "1234567890",
+      yetkili: "Deniz Örnek",
+      eposta: "satinalma@ornek.test",
+      telefon: "05550000000",
+    });
+    assert.equal(o.urun, "Razmol");
+    assert.deepEqual(o.isaretliUrunler, ["RAZMOL"]);
+    assert.equal(o.miktar?.kg, 25000);
+    assert.equal(o.fiyat?.tlKg, 13.5);
+    assert.equal(o.fiyat?.kdvDahil, false);
+    assert.equal(o.nakliye, "alici");
+    assert.equal(o.teslimYeri, "UNEX TESLİM");
+    assert.equal(o.sevkAdresi, null);
+    assert.equal(o.teslimSuresiGun, 7);
+    assert.equal(o.odeme, "vadeli");
+    assert.equal(o.vadeGun, 30);
+    assert.deepEqual(o.ozellikler, VARSAYILAN_OZELLIKLER.Razmol);
+  });
+
+  it("peşin, satıcıya, KDV dahil, ton olmayan miktar, iki satır sevk adresi, Kırık Buğday", async () => {
+    const o = await geriOku({
+      ...ORNEK, urun: "Kırık Buğday", miktar_kg: 25500, birim_fiyat: 12.75, kdv_dahil: true, nakliye: "satici", odeme: "pesin", vade_gun: 0,
+      teslim_yeri: "ADRESE TESLİM", sevk_adresi: "Organize Sanayi Bölgesi 3. Cadde No:14 Deneme Köyü Yolu Üzeri Ergene / Tekirdağ", urun_ozellikleri: [],
+    });
+    assert.equal(o.urun, "Kırık Buğday");
+    assert.equal(o.miktar?.kg, 25500);
+    assert.equal(o.fiyat?.tlKg, 12.75);
+    assert.equal(o.fiyat?.kdvDahil, true);
+    assert.equal(o.nakliye, "satici");
+    assert.equal(o.odeme, "pesin");
+    assert.equal(o.vadeGun, 0);
+    assert.equal(o.teslimYeri, "ADRESE TESLİM");
+    assert.equal(o.sevkAdresi, "Organize Sanayi Bölgesi 3. Cadde No:14 Deneme Köyü Yolu Üzeri Ergene / Tekirdağ");
+    assert.deepEqual(o.ozellikler, []);
+  });
+
+  it("şablonda olmayan ürün (Kavuz) işaretlenir ve okunur; taslak etiketi okumayı bozmaz", async () => {
+    const o = await geriOku({ ...ORNEK, urun: "Kavuz", urun_ozellikleri: [{ ad: "Rutubet", deger: "%12 En Çok" }] }, true);
+    assert.equal(o.urun, "Kavuz");
+    assert.deepEqual(o.ozellikler, [{ ad: "Rutubet", deger: "%12 En Çok" }]);
+  });
+
+  it("çok özellikli form (20 satır) tek sayfada okunur", async () => {
+    const oz = Array.from({ length: 20 }, (_, i) => ({ ad: `Özellik ${i + 1}`, deger: `%${i + 1} En Çok` }));
+    const o = await geriOku({ ...ORNEK, urun_ozellikleri: oz });
+    assert.deepEqual(o.ozellikler, oz);
+    assert.equal(o.vadeGun, 30);
+  });
+
+  it("form numarası PDF metninde yer alır", async () => {
+    const p = await parcalar(ORNEK);
+    assert.equal(formNoBul(p.map((x) => x.metin).join(" ")), "SF-2026-0007");
+  });
+});
+
+describe("Taslak kuralları", () => {
+  it("boş taslak kaydedilmez, eksikler yazılır", () => {
+    const r = taslakKontrol({ ...bosTaslak(), nakliye: null, odeme: null });
+    assert.equal(r.veri, null);
+    icerir(r.hatalar, ["Alıcı firma adı yazın.", "Ürün cinsini seçin.", "Ürün miktarını (ton) yazın.", "Ürün nakliyesini seçin (Alıcıya / Satıcıya).", "Ödeme şeklini seçin (Peşin / Vadeli)."]);
+  });
+
+  it("geçerli taslak kayda çevrilir (ton -> kg, fiyat 2 hane, peşin vade 0, boş özellik atılır)", () => {
+    const r = taslakKontrol({
+      ...bosTaslak(), alici_unvan: "  Örnek  Firma ", urun: "Razmol", miktar_ton: "25,5", fiyat: "13,5", odeme: "pesin", vade_gun: "30",
+      ozellikler: [{ ad: "Rutubet", deger: "%13 En Çok" }, { ad: "", deger: "" }], alici_vergi_no: "1234567890", alici_eposta: "A@B.Test",
+    });
+    assert.deepEqual(r.hatalar, []);
+    assert.equal(r.veri?.alici_unvan, "Örnek Firma");
+    assert.equal(r.veri?.miktar_kg, 25500);
+    assert.equal(r.veri?.birim_fiyat, 13.5);
+    assert.equal(r.veri?.vade_gun, 0);
+    assert.deepEqual(r.veri?.urun_ozellikleri, [{ ad: "Rutubet", deger: "%13 En Çok" }]);
+    assert.equal(r.veri?.alici_eposta, "a@b.test");
+  });
+
+  it("hatalı vergi no, vadeli ama vadesiz, ton fiyatı, yarım özellik reddedilir", () => {
+    const r = taslakKontrol({ ...bosTaslak(), alici_unvan: "Örnek", urun: "Kepek", miktar_ton: "10", fiyat: "13500", odeme: "vadeli", vade_gun: "", alici_vergi_no: "12AB", ozellikler: [{ ad: "Rutubet", deger: "" }] });
+    assert.equal(r.veri, null);
+    icerir(r.hatalar, ["Vergi / T.C. no 10 ya da 11 hane olmalı.", "Vade gününü yazın (1-365).", "Fiyat TL/kg olmalı; ton fiyatını 1000'e bölün.", "Ürün özelliklerinde adı ya da değeri boş satır var."]);
+  });
+
+  it("kayıt -> taslak -> kayıt değişmez", () => {
+    const kayit = { ...ORNEK, id: "x", company_id: "c", form_no: "SF-2026-0007", durum: "taslak", imzali_form_yolu: null, imzali_form_adi: null, is_emri_id: null, gonderim_zamani: null, onay_zamani: null, olusturan_email: null, olusturma: "", guncelleme: "" } as SiparisFormuKaydi;
+    const r = taslakKontrol(kayittanTaslak(kayit));
+    assert.deepEqual(r.hatalar, []);
+    const { form_no: _n, ...beklenen } = ORNEK;
+    void _n;
+    assert.deepEqual(r.veri, { ...beklenen, kosullar: VARSAYILAN_KOSULLAR });
+  });
+
+  it("sayı ve yazım yardımcıları", () => {
+    assert.equal(sayiOku("1.250,75"), 1250.75);
+    assert.equal(sayiOku("13.50"), 13.5);
+    assert.equal(sayiOku("abc"), null);
+    assert.equal(tonMetni(25500), "25,5");
+    assert.equal(fiyatMetni(13.5), "13,50");
+    assert.equal(miktarYazi(25000), "25 TON");
+    assert.equal(miktarYazi(25500), "25.500 KG");
+    assert.equal(formNoBul("imzali form sf 2026 0012 ekte"), "SF-2026-0012");
+    assert.equal(formOzeti({ urun: "Razmol", miktar_kg: 25000, birim_fiyat: 13.5, kdv_dahil: false, odeme: "vadeli", vade_gun: 30 }), "25 TON Razmol · 13,50 TL/kg + KDV · Vadeli 30 gün");
+  });
+});
+
+describe("Gelen formu uygulama ve karşılaştırma", () => {
+  it("okunan form taslağa yazılır; boş okunan alan mevcut değeri silmez", async () => {
+    const o = await geriOku(ORNEK);
+    const t = { ...bosTaslak(), notlar: "iç not", ambalaj: "30 kg Çuval" };
+    const { taslak, dolanlar } = okumayiTaslagaUygula(t, { ...o, sevkAdresi: null });
+    assert.equal(taslak.alici_unvan, ORNEK.alici_unvan);
+    assert.equal(taslak.miktar_ton, "25");
+    assert.equal(taslak.fiyat, "13,50");
+    assert.equal(taslak.vade_gun, "30");
+    assert.equal(taslak.ambalaj, "30 kg Çuval");
+    assert.equal(taslak.notlar, "iç not");
+    icerir(dolanlar, ["Alıcı", "Miktar", "Fiyat", "Ödeme", "Vade", "Ürün özellikleri"]);
+    assert.deepEqual(taslakKontrol(taslak).hatalar, []);
+  });
+
+  it("imzalı kopyada değişen miktar / fiyat / vade fark olarak gösterilir", async () => {
+    const o = await geriOku({ ...ORNEK, miktar_kg: 30000, birim_fiyat: 13.25, vade_gun: 45 });
+    const { form_no: _n, ...kayit } = ORNEK;
+    void _n;
+    assert.deepEqual(formFarklari(kayit, o).map((x) => x.alan), ["Miktar", "Fiyat", "Vade"]);
+    assert.deepEqual(formFarklari(kayit, await geriOku(ORNEK)), []);
+  });
+});
+
+describe("Yapay zekâ okuması doğrulama (siparis-formu-oku)", async () => {
+  const { siparisFormuOkumaSonucu, okunanSayisi } = await import("@/supabase/functions/_shared/siparis-formu-okuma");
+
+  it("tam cevap yerel okuyucu biçimine çevrilir; uygulandığında taslak geçerli olur", () => {
+    const o = siparisFormuOkumaSonucu({
+      form_no: "sf 2026 0012", form_tarihi: "01.12.2026", alici_unvan: "ÖRNEK GIDA LTD. ŞTİ.", alici_adres: "Deneme Mah. No:1",
+      vergi_dairesi: "NAMIK KEMAL", vergi_no: "1234 567 890", yetkili: "Deniz Örnek", eposta: "Satin@Ornek.Test", telefon: "0 555 000 00 00",
+      urun: "RAZMOL", ambalaj: "Dökme", miktar: "25 TON", fiyat: "13,50 TL/KG + KDV", nakliye: "Alıcıya", teslim_yeri: "UNEX TESLİM",
+      sevk_adresi: null, teslim_suresi_gun: "7 gün", odeme: "Vadeli", vade_gun: "30", ozellikler: [{ ad: "Rutubet", deger: "%13 En Çok" }, { ad: "Kül", deger: "-" }], imzali: true,
+    });
+    assert.equal(o.formNo, "SF-2026-0012");
+    assert.equal(o.formTarihi, "2026-12-01");
+    assert.equal(o.alici.vergiNo, "1234567890");
+    assert.equal(o.alici.eposta, "satin@ornek.test");
+    assert.equal(o.alici.telefon, "05550000000");
+    assert.equal(o.urun, "Razmol");
+    assert.equal(o.miktar?.kg, 25000);
+    assert.equal(o.fiyat?.tlKg, 13.5);
+    assert.equal(o.fiyat?.kdvDahil, false);
+    assert.equal(o.nakliye, "alici");
+    assert.equal(o.odeme, "vadeli");
+    assert.equal(o.vadeGun, 30);
+    assert.equal(o.teslimSuresiGun, 7);
+    assert.deepEqual(o.ozellikler, [{ ad: "Rutubet", deger: "%13 En Çok" }]);
+    assert.equal(o.imzali, true);
+    assert.equal(o.ambalaj, "Dökme");
+    assert.deepEqual(o.uyarilar, []);
+    assert.ok(okunanSayisi(o) >= 10);
+    const { taslak } = okumayiTaslagaUygula(bosTaslak(), o);
+    assert.deepEqual(taslakKontrol(taslak).hatalar, []);
+  });
+
+  it("ton fiyatı kg'a çevrilir, döviz ve kg dışı fiyat boş bırakılır, birden çok ürün uyarılır", () => {
+    assert.equal(siparisFormuOkumaSonucu({ fiyat: "13.500 TL/TON KDV DAHİL" }).fiyat?.tlKg, 13.5);
+    assert.equal(siparisFormuOkumaSonucu({ fiyat: "13.500 TL/TON KDV DAHİL" }).fiyat?.kdvDahil, true);
+    assert.equal(siparisFormuOkumaSonucu({ fiyat: "$420 / TON" }).fiyat?.tlKg, null);
+    assert.equal(siparisFormuOkumaSonucu({ fiyat: "13500 TL" }).fiyat?.tlKg, null);
+    const c = siparisFormuOkumaSonucu({ urun: "Kepek, Razmol" });
+    assert.equal(c.urun, null);
+    assert.ok(c.uyarilar.some((u) => u.startsWith("Birden fazla ürün")));
+  });
+
+  it("boş / bozuk cevapta hiçbir alan uydurulmaz", () => {
+    const o = siparisFormuOkumaSonucu({ vergi_no: "12AB", telefon: "12", form_tarihi: "32.13.2026", miktar: "çok", odeme: "kredi kartı", vade_gun: "999", alici_unvan: "UNEX GIDA" });
+    assert.equal(o.alici.vergiNo, null);
+    assert.equal(o.alici.telefon, null);
+    assert.equal(o.formTarihi, null);
+    assert.equal(o.miktar?.kg, null);
+    assert.equal(o.odeme, null);
+    assert.equal(o.vadeGun, null);
+    assert.ok(o.uyarilar.includes("Alıcı olarak UNEX okundu; alıcıyı kontrol edin."));
+    assert.equal(okunanSayisi(siparisFormuOkumaSonucu(null)), 0);
+  });
+});

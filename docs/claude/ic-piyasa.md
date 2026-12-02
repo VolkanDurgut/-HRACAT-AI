@@ -935,3 +935,22 @@ tıklandığında ilgili irsaliyeleri inceleyebileceği bir evren karşılamalı
   < 0 kırmızı, % 99–100 yeşil · > 100 kırmızı, fire ≤ %0,5 yeşil; ilk sayfada renk anahtarı (I sütunu).
 - `_shared/xlsx-yaz.ts` değiştiği için `siparis-rapor`, `navlun-tablosu`, `siparissiz-musteri-rapor` edge'lerinin canlı
   kopyası (yalnız bu dosyada) repodan eski; ek stiller kullanılmadığı için davranış farkı yok, bir sonraki deploy'da eşitlenir.
+
+## Sipariş Formu Oluştur — proforma gibi akış (02.12.2026)
+Kullanıcı: "ihracattaki proforma alanı gibi … onaydan sonra tek seferlik dosya (iş emri) otomatik açılsın, ana panele
+dahil olsun; menüde yalnız İç Piyasa kalsın; gelen form metin de görsel de olsa okunabilsin."
+- Migration `20261202230000_ic_siparis_formu_olustur.sql`: `ic_siparis_formlari` (SF-YYYY-NNNN; taslak → gonderildi →
+  onaylandi | iptal), `ic_is_emirleri.siparis_formu_id` (tekil). `onaylandi` YALNIZ `ic_siparis_formu_is_emri_ac` RPC'si ile
+  (tek işlemde iş emri + form onayı; oturum bayrağı `ic.siparis_formu_onay`). Onaylı form değişmez (not / imzalı yol / müşteri
+  hariç), iş emirli form silinmez. Senaryo testi: `supabase/tests/ic_siparis_formu_senaryo.sql` (canlıda geri alınarak 30/30).
+- Ekran `/ic-piyasa/siparis-formu` (İç Piyasa sekmelerinin ilki). PDF `lib/ic-piyasa/siparis-formu-pdf.ts` — düzen mevcut
+  okuyucu `siparis-formu-oku.ts` ile birebir geri okunacak şekilde (test: `tests/ic-siparis-formu.test.ts`).
+- Gelen form: metinli PDF yerel okuyucuyla; görsel / taranmış PDF / yapıştırılan metin edge `siparis-formu-oku` (Gemini,
+  `ic_piyasa` yetkisi, kota adı aynı). Formdaki SF numarası tutarsa o form açılır; farklar gösterilir, uygula ya da onayla.
+- "Onay geldi · İş emri aç": müşteri kartı seç / oluştur (mükerrer denetimi) → PDF (imzalı kopya ya da üretilen) →
+  `<şirket>/siparis/<uuid>.pdf` → RPC; hata olursa dosya geri silinir. Sonra iş emri sayfası `?is_emri=<id>` ile açılır.
+- Menü: "İç Piyasa" ve "İç Piyasa Alış" tek öğe (alt sayfalar sekmeden). Ana panelde mor "İç Piyasa" bölümü: açık iş
+  emirleri (ilerleme) + onay bekleyen formlar (`components/panel/ic-piyasa-bolumu.tsx`).
+- Veri erişimi: `lib/ic-piyasa/siparis-formu-veri.ts`. Yedeğe `ic_siparis_formlari` eklendi (yedekleme-gonder deploy).
+- Alış · "İrsaliye PDF'lerini ekle": e-postadan elle girilen teslimlere PDF SONRADAN bir kez eklenir
+  (`ic_alis_teslim_pdf_ekle`; yalnız yol boşken, satıştan gelmeyen kayıtta; dosya adındaki / metnindeki IRS no ile eşleşir).

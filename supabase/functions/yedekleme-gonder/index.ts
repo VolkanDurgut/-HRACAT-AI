@@ -121,6 +121,8 @@ const YEDEKLENECEK_TABLOLAR = [
   "ic_musteriler",
   "ic_is_emirleri",
   "ic_sevkler",
+  // Ic piyasa siparis formu olustur (02.12.2026; onayla is emri acilir)
+  "ic_siparis_formlari",
   // Ic piyasa bildirim kutusu (Parca 2, 12.10.2026)
   "ic_bildirimler",
   // Proforma olusturucu - musteri kartlari / urun kutuphanesi (17.10.2026)

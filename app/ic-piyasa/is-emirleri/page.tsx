@@ -135,6 +135,22 @@ export default function IsEmirleriPage() {
     setVarsayilanGemi(g); setDuzenlenen(null); setOnDolum(null); setFormAcik(true);
   }, [authLoading, yetkili]);
 
+  // 02.12.2026: Siparis Formu "Onay geldi" / Ana Panel -> /ic-piyasa/is-emirleri?is_emri=<id>: is emri acik gelir, gorunur
+  const [hedefEmir, setHedefEmir] = useState<string | null>(null);
+  useEffect(() => {
+    if (authLoading || !yetkili) return;
+    const id = new URLSearchParams(window.location.search).get("is_emri");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setHedefEmir(id);
+  }, [authLoading, yetkili]);
+  useEffect(() => {
+    if (!hedefEmir || !emirler.some((x) => x.id === hedefEmir)) return;
+    setAcikDetay(hedefEmir);
+    setHedefEmir(null);
+    window.setTimeout(() => document.querySelector(`[data-is-emri-id="${hedefEmir}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+  }, [hedefEmir, emirler]);
+
   // Kantarci sevk girdikce ilerleme guncel kalsin (sayfa acikken dakikada bir)
   useEffect(() => {
     if (!yetkili) return;
@@ -382,9 +398,10 @@ export default function IsEmirleriPage() {
                   ];
                   return (
                     <React.Fragment key={e.id}>
-                      <tr className="border-b hover:bg-white/[0.03] transition-colors cursor-pointer" style={{ borderColor: CARD_BORDER }} onClick={() => setAcikDetay(acik ? null : e.id)}>
+                      <tr className="border-b hover:bg-white/[0.03] transition-colors cursor-pointer" style={{ borderColor: CARD_BORDER }} onClick={() => setAcikDetay(acik ? null : e.id)} data-is-emri-id={e.id}>
                         <td className="px-3 py-3 align-top">
                           <p className="text-xs font-semibold whitespace-nowrap" style={{ color: ACCENT }}>{e.is_emri_no}</p>
+                          {e.siparis_formu_id && <Link href={`/ic-piyasa/siparis-formu?form=${encodeURIComponent(e.siparis_formu_id)}`} onClick={(ev) => ev.stopPropagation()} className="inline-flex items-center mt-1 mr-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-violet-500/15 text-violet-300 whitespace-nowrap hover:underline" title="Bu iş emrinin açıldığı sipariş formu" data-testid="is-emri-sf-rozet">Sipariş formu</Link>}
                           {e.gemi_id && <span className="inline-flex items-center gap-1 mt-1 mr-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-sky-500/15 text-sky-300 whitespace-nowrap" title="Gemiden satış" data-testid="is-emri-gemi-rozet"><Anchor size={10} /> {gemiAdlari[e.gemi_id] || "Gemi"}</span>}
                           <span className={`inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded-full font-medium ${DURUM_RENK[e.durum]}`}>{DURUM_ETIKET[e.durum]}</span>
                           {e.durum === "acik" && tamamIrs && <span className="ml-1 inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-400 whitespace-nowrap" data-testid="kapatmaya-hazir">Kapatmaya hazır</span>}

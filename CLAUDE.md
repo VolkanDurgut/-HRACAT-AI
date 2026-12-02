@@ -18,7 +18,7 @@ dosyasına yazılır; kök yalnız proje çapındaki kurallar için büyür.
   Paneli sevkiyat durumu, konşimento talimatı, ETD/ETA ödeme hatırlatması.
 - `docs/claude/siparis.md` — Sipariş Listesi + Yükleme Planı (Excel aktarımları, ön ödeme, rezervasyon bekleyen,
   Rezervasyon gir / Düzenle, navlun teklifi düzeltme, sipariş raporu), navlun bildirimi.
-- `docs/claude/ic-piyasa.md` — fiyat formu (FBF), müşteriler, iş emri, sipariş formu,
+- `docs/claude/ic-piyasa.md` — fiyat formu (FBF), müşteriler, iş emri, sipariş formu (okuma + Oluştur → iş emri),
   irsaliye / kantar yurt içi, bildirimler (WhatsApp / e-posta), takip ve çıkış sayfaları,
   alış siparişleri, kapanış raporu.
 - `docs/claude/satin-alma.md` — departman talep formu (/talep), onay, onaylı fiş (/cek),

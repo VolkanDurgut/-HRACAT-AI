@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
-import { LayoutDashboard, FolderOpen, FileUp, Archive, LogOut, Menu, X, Weight, User, Anchor, Settings, ChevronDown, ShieldCheck, Ship, FileCheck2, Wheat, FileSignature, ShoppingCart, BookOpen, PackageOpen, ClipboardCheck, ClipboardList, Store, Mail, DatabaseBackup, Link2, ListTodo, Radar, Truck } from "lucide-react";
+import { LayoutDashboard, FolderOpen, FileUp, Archive, LogOut, Menu, X, Weight, User, Anchor, Settings, ChevronDown, ShieldCheck, Ship, FileCheck2, Wheat, FileSignature, ShoppingCart, BookOpen, ClipboardCheck, ClipboardList, Store, Mail, DatabaseBackup, Link2, ListTodo, Radar, Truck } from "lucide-react";
 
 type MenuItem = {
   label: string;
@@ -52,12 +52,15 @@ const opsItems: MenuItem[] = [
 // Ic Piyasa (11.10.2026): SADECE yetkisi olan kullaniciya gorunur (diger
 // menulerin aksine soluk/kilitli hali de gosterilmez - bu bolum ihracat
 // kullanicilarinin ekranini degistirmesin).
-const icPiyasaItems: MenuItem[] = [
-  // 22.10.2026: acilis sayfasi Is Emirleri (kullanici karari); tum /ic-piyasa alt sayfalarinda aktif
-  { label: "İç Piyasa", href: "/ic-piyasa/is-emirleri", icon: <Wheat size={18} />, yetkiKey: "ic_piyasa" },
-  // 30.10.2026: alis siparisleri + tedarikciler; ayri yetki (alis fiyatlari)
-  { label: "İç Piyasa Alış", href: "/ic-piyasa/alis", icon: <PackageOpen size={18} />, yetkiKey: "ic_alis" },
-];
+// 22.10.2026: acilis sayfasi Is Emirleri (kullanici karari); tum /ic-piyasa alt sayfalarinda aktif.
+// 02.12.2026 (kullanici: "Ic piyasa ve ic piyasa alis sayfalari fazlalik ... Sadece ic piyasa olacak"): TEK menu ogesi;
+// Alis, Siparis Formu Olustur ve digerleri ust sekmelerde (IcPiyasaSekmeler). Yalniz "ic_alis" yetkisi olan
+// kullanicida oge Alis'a gider (yetkiler degismedi).
+function icPiyasaMenusu(y: Record<string, boolean | undefined>): MenuItem[] {
+  if (y.ic_piyasa) return [{ label: "İç Piyasa", href: "/ic-piyasa/is-emirleri", icon: <Wheat size={18} />, yetkiKey: "ic_piyasa" }];
+  if (y.ic_alis) return [{ label: "İç Piyasa", href: "/ic-piyasa/alis", icon: <Wheat size={18} />, yetkiKey: "ic_alis" }];
+  return [];
+}
 
 // Satin Alma (26.10.2026): departman ihtiyac listelerinin onayi. Ic Piyasa gibi
 // SADECE yetkisi olana gorunur.
@@ -84,9 +87,8 @@ export default function Sidebar() {
   const [ayarlarAcik, setAyarlarAcik] = useState(pathname.startsWith("/ayarlar"));
 
   const isActive = (href: string) => {
-    // Alis kendi menu ogesinde; "Ic Piyasa" alis sayfasinda aktif gorunmez (30.10.2026)
-    if (href === "/ic-piyasa/alis") return pathname.startsWith("/ic-piyasa/alis");
-    if (href.startsWith("/ic-piyasa")) return pathname.startsWith("/ic-piyasa") && !pathname.startsWith("/ic-piyasa/alis");
+    // 02.12.2026: tek "Ic Piyasa" ogesi tum /ic-piyasa alt sayfalarinda (Alis dahil) aktif
+    if (href.startsWith("/ic-piyasa")) return pathname.startsWith("/ic-piyasa");
     return pathname.startsWith(href);
   };
 
@@ -158,10 +160,10 @@ export default function Sidebar() {
         <Bolum baslik="Operasyon" />
         <div className="space-y-0.5">{opsItems.map(renderItem)}</div>
 
-        {icPiyasaItems.some((i) => yetkiler.sayfa_yetkileri[i.yetkiKey]) && (
+        {icPiyasaMenusu(yetkiler.sayfa_yetkileri as unknown as Record<string, boolean | undefined>).length > 0 && (
           <>
             <Bolum baslik="Yurt İçi" />
-            <div className="space-y-0.5">{icPiyasaItems.filter((i) => yetkiler.sayfa_yetkileri[i.yetkiKey]).map(renderItem)}</div>
+            <div className="space-y-0.5">{icPiyasaMenusu(yetkiler.sayfa_yetkileri as unknown as Record<string, boolean | undefined>).map(renderItem)}</div>
           </>
         )}
 

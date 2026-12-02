@@ -10,6 +10,7 @@ import { IcPiyasaSekmeler } from "@/components/ic-piyasa-sekmeler";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IcAlisSiparisForm } from "@/components/ic-alis-siparis-form";
 import { IcAlisGecmisTeslimPenceresi, GecmisAlis } from "@/components/ic-alis-gecmis-teslim-penceresi";
+import { IcAlisPdfEklePenceresi } from "@/components/ic-alis-pdf-ekle";
 import { IcAlisBirlestirPenceresi } from "@/components/ic-alis-birlestir";
 import {
   PackageOpen, Plus, Loader2, AlertCircle, ChevronDown, ChevronRight, Pencil, CheckCircle2, XCircle, RotateCcw, Trash2,
@@ -67,6 +68,8 @@ export default function AlisPage() {
   const [formAcik, setFormAcik] = useState(false);
   const [duzenlenen, setDuzenlenen] = useState<IcAlisSiparisi | null>(null);
   const [gecmisAlis, setGecmisAlis] = useState<GecmisAlis | null>(null);
+  // 02.12.2026: PDF'siz teslimlere irsaliye PDF'i toplu ekleme
+  const [pdfAlis, setPdfAlis] = useState<{ id: string; alis_no: string } | null>(null);
   const [durumIslem, setDurumIslem] = useState<{ s: SiparisSatiri; hedef: AlisDurum | "sil" } | null>(null);
   const [silinecekTeslim, setSilinecekTeslim] = useState<IcAlisTeslim | null>(null);
   const [isleniyor, setIsleniyor] = useState(false);
@@ -361,6 +364,9 @@ export default function AlisPage() {
                                       </>
                                     )}
                                     {s.durum !== "acik" && <IslemButon onClick={() => setDurumIslem({ s, hedef: "acik" })} ikon={<RotateCcw size={13} />}>Yeniden aç</IslemButon>}
+                                    {ts.some((t) => !t.irsaliye_dosya_yolu && !t.sevk_id && !!t.irsaliye_no) && (
+                                      <IslemButon onClick={() => setPdfAlis({ id: s.id, alis_no: s.alis_no })} ikon={<FileText size={13} />}>İrsaliye PDF&apos;lerini ekle ({ts.filter((t) => !t.irsaliye_dosya_yolu && !t.sevk_id && !!t.irsaliye_no).length} eksik)</IslemButon>
+                                    )}
                                     {/* Birlestirme hedefi: Sil yerine "geri al" (kaynaklar da eski haline doner) */}
                                     {ts.length === 0 && birlestirmeler.has(s.id) && (
                                       <IslemButon onClick={() => setGeriAlinacak({ id: birlestirmeler.get(s.id)!.id, hedefNo: s.alis_no, kaynak: birlestirmeler.get(s.id)!.kaynak })} ikon={<RotateCcw size={13} />} tehlike>Birleştirmeyi geri al</IslemButon>
@@ -433,6 +439,7 @@ export default function AlisPage() {
         <IcAlisSiparisForm tedarikciler={tedarikciler} duzenlenen={duzenlenen} kapat={() => { setFormAcik(false); setDuzenlenen(null); }} kaydedildi={() => getir()} />
       )}
       {gecmisAlis && <IcAlisGecmisTeslimPenceresi alis={gecmisAlis} kapat={() => setGecmisAlis(null)} kaydedildi={getir} />}
+      {pdfAlis && <IcAlisPdfEklePenceresi alis={pdfAlis} teslimler={teslimler.filter((t) => t.alis_id === pdfAlis.id)} kapat={() => setPdfAlis(null)} eklendi={getir} />}
       {birlestirAcik && (
         <IcAlisBirlestirPenceresi
           adaylar={siparisler.filter((s) => s.durum === "acik" && Number(s.miktar_kg) - alinan(s.id) > 0)

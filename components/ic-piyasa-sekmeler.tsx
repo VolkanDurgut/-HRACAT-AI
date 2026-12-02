@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Users, ClipboardList, Bell, PackageOpen, Sheet, Ship } from "lucide-react";
+import { FileText, Users, ClipboardList, Bell, PackageOpen, Sheet, Ship, FileSignature } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
@@ -18,7 +18,10 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 // (adresi /ic-piyasa olarak kaldi - yer imleri bozulmasin).
 // 30.10.2026: "Alış" (ayri "ic_alis" yetkisi) ve "Sipariş Raporu" (lojistigin satis + alis
 // Excel'i) eklendi. Sekme SADECE yetkisi olana gorunur.
+// 02.12.2026: "Sipariş Formu Oluştur" ilk sekme (ihracattaki Proforma Oluştur karsiligi; onayla is emri acilir). Menude
+// artik tek "İç Piyasa" ogesi var; Alis da bu sekmelerden acilir.
 const SEKMELER: { href: string; etiket: string; ikon: typeof FileText; yetki: "ic_piyasa" | "ic_alis" }[] = [
+  { href: "/ic-piyasa/siparis-formu", etiket: "Sipariş Formu Oluştur", ikon: FileSignature, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/is-emirleri", etiket: "İş Emirleri", ikon: ClipboardList, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/alis", etiket: "Alış", ikon: PackageOpen, yetki: "ic_alis" },
   // 25.11.2026: gemi tahliye (liman / teslim kg, gemiden satis) - ic_piyasa yetkisiyle

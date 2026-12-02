@@ -32,6 +32,7 @@ import type { IsEmriSatiri } from "@/lib/panel/is-emirleri";
 import { yuklemeEvraklariTamam } from "@/lib/yukleme-evrak-tamam";
 import { doluDurumu, isListesiKur, LISTE_FILTRELERI, listeAra, listeFiltresi, listeSayilari, filtreyeUyar, listeGruplari, kapaliGruplariOku, durumGrubu, type ListeFiltresi, type ListeGrubu, type OdemeBekleyen } from "@/lib/panel/is-listesi";
 import { ListeGrupCercevesi } from "@/components/panel/liste-grup-cercevesi";
+import { IcPiyasaPanelBolumu } from "@/components/panel/ic-piyasa-bolumu";
 // 28.11.2026 Hat Takip Asama 2: hat ETA farki seridi (yalniz goruntu; "etd_eta" yetkisi olana)
 import { hatEtaOzetleriOku } from "@/lib/hat-takip/veri";
 import { etaFarkiOlanlar, type HatEtaOzeti } from "@/lib/hat-takip/eta-uyari";
@@ -624,6 +625,11 @@ function PanelContent() {
             </ListeGrupCercevesi>
           ))}
         </div>
+      )}
+
+      {/* 02.12.2026 IC PIYASA: acik is emirleri + onay bekleyen siparis formlari (ayri kutu; ihracat listesi / sayilari degismez) */}
+      {!loading && companyId && yetkiler.sayfa_yetkileri.ic_piyasa && (
+        <div className="mt-4"><IcPiyasaPanelBolumu companyId={companyId} yenileme={yenileme} /></div>
       )}
     </AppShell>
   );

@@ -61,6 +61,8 @@ export type IcIsEmri = {
   devir_kg?: number | string | null;
   /** Gemiden satis: bagli gemi tahliyesi (26.11.2026; migration 20261126120000). NULL = fabrika satisi. */
   gemi_id?: string | null;
+  /** Acildigi sistem siparis formu (ic_siparis_formlari; 02.12.2026; migration 20261202230000). */
+  siparis_formu_id?: string | null;
 };
 
 /** Siparisler arasi tonaj devri kaydi (ic_is_emri_devirleri; 04.11.2026). */

@@ -70,6 +70,7 @@ export const TABLO_BILGISI: Record<string, TabloBilgisi> = {
   ic_fiyat_formlari: { ad: "Fiyat bilgilendirme formları", grup: "İç piyasa" },
   ic_musteriler: { ad: "İç piyasa müşterileri", grup: "İç piyasa" },
   ic_is_emirleri: { ad: "İş emirleri", grup: "İç piyasa" },
+  ic_siparis_formlari: { ad: "Sipariş formları", grup: "İç piyasa" },
   ic_sevkler: { ad: "Araç sevkleri (irsaliye)", grup: "İç piyasa" },
   ic_tedarikciler: { ad: "Tedarikçi kartları", grup: "İç piyasa" },
   ic_alis_siparisleri: { ad: "Alış siparişleri", grup: "İç piyasa" },

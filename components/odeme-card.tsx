@@ -6,7 +6,7 @@ import { CopyableField } from "@/components/copyable-field";
 import { formatCurrency } from "@/lib/cutoff-utils";
 import { Pencil, Check, X } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
-import { sayiOku } from "@/lib/sayi-oku";
+import { tutarOku } from "@/lib/sayi-oku";
 
 type Props = {
   dosya: Dosya;
@@ -41,8 +41,14 @@ export default function OdemeCard({ dosya, onRefresh, companyId }: Props) {
   };
 
   const handleSave = async () => {
+    // 02.12.2026: tutar Turk yazimiyla da okunur ("22.370" = 22370; eskiden 22,37 kaydediliyordu). Gecersizse kaydedilmez.
+    const avansSayi = tutarOku(form.avans_tutari);
+    const toplamSayi = tutarOku(form.toplam_tutar);
+    if ((avansSayi !== null && !Number.isFinite(avansSayi)) || (toplamSayi !== null && !Number.isFinite(toplamSayi))) {
+      showToast("Tutar geçersiz. Örnek: 22.370 ya da 22370,50", "error");
+      return;
+    }
     setSaving(true);
-    const avansSayi = form.avans_tutari.trim() === "" ? null : sayiOku(form.avans_tutari);
     // On odeme dagitimi (16.11.2026): avans elle DEGISTIRILDIYSE dosya dagitimdan cikar (avans_elle); alan bosaltilirsa
     // otomatige doner (siparis takibinde veritabani payi yeniden yazar). Degismediyse onceki durum korunur.
     const hv = (dosya.ham_veri as any) || {};
@@ -51,7 +57,7 @@ export default function OdemeCard({ dosya, onRefresh, companyId }: Props) {
     const avansElle = degisti ? avansSayi !== null : hv.avans_elle === true;
     const guncelHamVeri = { ...hv, avans_tutari: avansSayi, avans_elle: avansElle };
     const payload = {
-      toplam_tutar: form.toplam_tutar.trim() === "" ? null : sayiOku(form.toplam_tutar),
+      toplam_tutar: toplamSayi,
       odeme_sekli: form.odeme_sekli || null,
       ham_veri: guncelHamVeri,
     };
@@ -91,6 +97,14 @@ export default function OdemeCard({ dosya, onRefresh, companyId }: Props) {
         }
         if (hv.avans_dagitim && hv.avans_elle !== true) {
           const g = hv.avans_dagitim;
+          // 02.12.2026: siparis takibi olmayan tek dosyada alinan on odemenin tamami avanstir
+          if (g.tek === true) {
+            return (
+              <p className="mt-2 text-[11px]" style={{ color: TEXT_MUTED }} data-testid="avans-tek">
+                Avans, siparişin alınan ön ödemesinden otomatik yazıldı{g.havuz != null ? ` (${formatCurrency(g.havuz, g.para || dosya.para_birimi)})` : ""}.
+              </p>
+            );
+          }
           return (
             <p className="mt-2 text-[11px]" style={{ color: TEXT_MUTED }} data-testid="avans-dagitim">
               Avans, sipariş ön ödemesinden otomatik dağıtıldı: fatura tutarı × %{String(g.oran ?? "").replace(".", ",")}

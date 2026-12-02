@@ -5,9 +5,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BOS_PLAN_REZ_FORMU, cutoffSaati, dosyaYolu, kartFormu, ortakHatalar, planFormHatalari, plandanForm, planVerisi, rezervasyonHedefi,
-  teklifHatasi, teklifiUygula, tutarCoz, type PlanRezForm,
+  BOS_PLAN_REZ_FORMU, cutoffSaati, dosyaYolu, kartFormu, okumayiFormaUygula, ortakHatalar, planFormHatalari, plandanForm, planVerisi,
+  rezervasyonHedefi, teklifHatasi, teklifiUygula, tutarCoz, type PlanRezForm,
 } from "@/lib/siparis/plan-rezervasyon";
+import { rezervasyonOkumaSonucu, tarihSaatCoz, okunanAlanSayisi } from "@/supabase/functions/_shared/rezervasyon-okuma";
 import { planSirala, haftaNo, planNormalize, type PlanSatiri } from "@/lib/siparis/liste";
 
 const U1 = "11111111-1111-4111-8111-111111111111";
@@ -123,4 +124,50 @@ test("normalize: free time / transit sayi; SQL plan_haftasi ile ayni hafta kural
   assert.equal(haftaNo("2026-11-14")?.hafta, 46);
   assert.equal(haftaNo("2026-11-15")?.hafta, 47);
   assert.equal(haftaNo("2027-01-01")?.hafta, 1);
+});
+
+// ---------------------------------------------------------------- 02.12.2026 booking onayindan doldurma
+
+test("okuma: tarih / saat bicimleri, gecersiz alan bos, metin buyuk harf", () => {
+  assert.deepEqual(tarihSaatCoz("08.12.2026 10:00"), { gun: "2026-12-08", saat: "10:00" });
+  assert.deepEqual(tarihSaatCoz("2026-12-09T16:00"), { gun: "2026-12-09", saat: "16:00" });
+  assert.deepEqual(tarihSaatCoz("12-Dec-2026"), { gun: "2026-12-12", saat: null });
+  assert.deepEqual(tarihSaatCoz("12 ARALIK 2026"), { gun: "2026-12-12", saat: null });
+  assert.deepEqual(tarihSaatCoz("31.02.2026"), { gun: null, saat: null }, "olmayan gun");
+  assert.deepEqual(tarihSaatCoz("yok"), { gun: null, saat: null });
+  const o = rezervasyonOkumaSonucu({
+    booking_no: "Booking No: tstbk3001", gemi: "kurgu vessel", sefer: "078e", acente: "Kurgu Line", yukleme_limani: "kumport",
+    varis_limani: "Kurgu Port", konteyner_adedi: "2 x 20DC", ekipman_tipi: "20'DV", etd: "14.12.2026", ardiyesiz_giris: "2026-12-09",
+    bos_ekipman_tarihi: "09/12/2026", ekipman_alim_yeri: "kurgu depo", talimat_cutoff: "09.12.2026 12:00", beyan_cutoff: "10.12.2026 10:00",
+    free_time_gun: "14 days", transit_gun: null,
+  });
+  assert.equal(o.booking_no, "TSTBK3001");
+  assert.equal(o.gemi, "KURGU VESSEL");
+  assert.equal(o.sefer, "078E");
+  assert.equal(o.konteyner_adedi, 2);
+  assert.equal(o.ekipman_tipi, "20DC");
+  assert.equal(o.etd, "2026-12-14");
+  assert.equal(o.bos_ekipman_tarihi, "2026-12-09");
+  assert.equal(o.talimat_cutoff, "2026-12-09T12:00");
+  assert.equal(o.free_time_gun, 14);
+  assert.equal(o.transit_gun, null);
+  assert.equal(okunanAlanSayisi(rezervasyonOkumaSonucu(null)), 0);
+  assert.equal(rezervasyonOkumaSonucu({ konteyner_adedi: "5000", free_time_gun: 200 }).konteyner_adedi, null);
+});
+
+test("okumayi forma uygula: okunan yazilir ve isaretlenir; dolu varis limani korunur", () => {
+  const f = form({ varis_limani: "KURGU PORT (siparis)", konteyner_adedi: 3, acente_ismi: "ESKI" });
+  const o = rezervasyonOkumaSonucu({ booking_no: "TSTBK3002", acente: "Kurgu Line", varis_limani: "Baska Yazim", konteyner_adedi: 2,
+    talimat_cutoff: "09.12.2026 12:00", beyan_cutoff: "10.12.2026", etd: "2026-12-14", free_time_gun: 14 });
+  const r = okumayiFormaUygula(f, o);
+  assert.equal(r.form.booking_no, "TSTBK3002");
+  assert.equal(r.form.acente_ismi, "KURGU LINE");
+  assert.equal(r.form.varis_limani, "KURGU PORT (siparis)");
+  assert.equal(r.form.konteyner_adedi, 2);
+  assert.equal(r.form.talimat_cutoff, "2026-12-09"); assert.equal(r.form.talimat_cutoff_saat, "12:00");
+  assert.equal(r.form.beyanname_cutoff, "2026-12-10"); assert.equal(r.form.beyanname_cutoff_saat, "");
+  assert.equal(r.form.free_time_gun, "14");
+  assert.deepEqual(r.dolan.sort(), ["acente_ismi", "beyanname_cutoff", "booking_no", "free_time_gun", "gemi_kalkis_tarihi", "konteyner_adedi", "talimat_cutoff", "talimat_cutoff_saat"].sort());
+  // okunan form plan yolunun denetiminden gecer
+  assert.deepEqual(planFormHatalari(r.form, 3), {});
 });

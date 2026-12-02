@@ -128,6 +128,8 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
         if (/ONODEMESI(VEYAONAYI)?(ALINMAMIS|ALINMADI)/.test(a)) { blok = "alinmamis"; continue; }
         if (/ONODEMESI(ALINMIS|ALINDI)/.test(a)) { blok = "alindi"; continue; }
       }
+      // 02.12.2026: sistemin kendi ciktisinda ust bolumun de bandi var ("REZERVASYONU ALINAN VE SEVK EDİLEN SİPARİŞLER · …")
+      if (/^REZERVASYONUALINAN/.test(a)) { blok = "ust"; continue; }
       // Sistemin kendi ciktisindaki "İPTAL EDİLEN SİPARİŞLER" bolumu aktarilmaz (iptal yalniz sistemde degisir)
       if (/^IPTALEDILEN/.test(a)) { blok = "iptal"; continue; }
       // 21.11.2026 elle guncellenen liste: bolum ve hafta ara basliklari (firma sutunu bos)

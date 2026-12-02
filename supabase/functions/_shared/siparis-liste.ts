@@ -135,10 +135,31 @@ export function siparisBolumu(d: SiparisDurum): SiparisBolumu {
 
 export type BolumOzeti = { bolum: SiparisBolumu; satirlar: SiparisSatiri[]; adet: number; mt: number; konteyner: number; tutar: Record<string, number> };
 
-/** Bolumlere ayir (her bolum siparisSirala ile: eski -> yeni, en guncel en altta). */
+/**
+ * 02.12.2026 (kullanici: "eski bir yukleme orada ne isi var?"): rezervasyon / sevk bolumunde Excel'de satiri OLMAYAN
+ * sistem satirlari (sira yok) listenin SONUNA degil, ETD'lerine gore yerlerine girer: Excel sirasi aynen korunur, sistem
+ * satiri ETD'si kendisinden SONRA olan ilk Excel satirinin onune yerlesir. ETD'si olmayan sistem satiri sonda kalir.
+ */
+export function etdIleYerlestir(liste: SiparisSatiri[]): SiparisSatiri[] {
+  const sirali = siparisSirala(liste);
+  const taban = sirali.filter((s) => s.sira !== null);
+  const ekler = sirali.filter((s) => s.sira === null)
+    .sort((a, b) => (a.etd || "9999").localeCompare(b.etd || "9999") || (a.proforma_tarihi || "").localeCompare(b.proforma_tarihi || ""));
+  if (!ekler.length || !taban.length) return sirali;
+  const sonuc = [...taban];
+  for (const e of ekler) {
+    if (!e.etd) { sonuc.push(e); continue; }
+    const i = sonuc.findIndex((x) => x.sira !== null && !!x.etd && x.etd > (e.etd as string));
+    if (i < 0) sonuc.push(e); else sonuc.splice(i, 0, e);
+  }
+  return sonuc;
+}
+
+/** Bolumlere ayir (her bolum siparisSirala ile: eski -> yeni, en guncel en altta; rezervasyon bolumunde etdIleYerlestir). */
 export function siparisBolumleri(liste: SiparisSatiri[]): BolumOzeti[] {
   return BOLUM_SIRASI.map((bolum) => {
-    const satirlar = siparisSirala(liste.filter((s) => siparisBolumu(s.durum) === bolum));
+    const bolumun = liste.filter((s) => siparisBolumu(s.durum) === bolum);
+    const satirlar = bolum === "rezervasyon" ? etdIleYerlestir(bolumun) : siparisSirala(bolumun);
     const tutar: Record<string, number> = {};
     for (const s of satirlar) if (s.tutar !== null) tutar[s.para_birimi || "USD"] = (tutar[s.para_birimi || "USD"] || 0) + s.tutar;
     return {

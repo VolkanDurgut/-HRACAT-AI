@@ -25,7 +25,7 @@ export function beklenenAvans(toplamTutar: number | null | undefined, odemeSekli
   return Math.round(toplamTutar * oran) / 100;
 }
 
-export type DagitimDurumu = "tamam" | "havuz_yok" | "takip_degil" | "oran_yok" | "kur_yok" | "para_karisik";
+export type DagitimDurumu = "tamam" | "tek_dosya" | "havuz_yok" | "takip_degil" | "oran_yok" | "kur_yok" | "para_karisik";
 
 export type DagitimDosyasi = {
   id: string;
@@ -55,8 +55,10 @@ export type OnOdemeDagitimi = {
 
 export const DAGITIM_DURUM_METNI: Record<DagitimDurumu, string> = {
   tamam: "Ön ödeme sevkiyatlara dağıtıldı.",
+  // 02.12.2026 (migration 20261202160000): siparis takibi olmayan tek dosya
+  tek_dosya: "Tek sevkiyat: alınan ön ödemenin tamamı dosyanın avansına yazıldı.",
   havuz_yok: "Ön ödeme tutarı girilmedi; dağıtım yapılmadı.",
-  takip_degil: "Tek seferlik dosya (sipariş takibi yok): ön ödeme dağıtılmaz, dosyadaki avans aynen kalır.",
+  takip_degil: "Sipariş takibi olmayan birden çok dosya ya da henüz dosya yok: avans dosya açılınca yazılır (tek dosyada alınan ön ödemenin tamamı).",
   oran_yok: "Ön ödeme yüzdesi bilinmiyor (ödeme şartında \"%30 ADVANCE\" gibi bir ifade yok); yüzdeyi girin.",
   kur_yok: "Ön ödeme sipariş dövizinden farklı geldi; sipariş dövizindeki karşılığını girin.",
   para_karisik: "Siparişin dosyaları farklı dövizlerde; dağıtım yapılmadı, avansları elle kontrol edin.",

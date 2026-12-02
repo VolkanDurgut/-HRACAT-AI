@@ -14,6 +14,8 @@
  */
 import type { PlanSatiri } from "@/lib/siparis/liste";
 import type { BekleyenDurum, LimanNavlunu } from "@/lib/siparis/plan-bekleyen";
+import { tutarOku } from "@/lib/sayi-oku";
+import type { RezervasyonOkuma } from "@/supabase/functions/_shared/rezervasyon-okuma";
 
 export type PlanRezForm = {
   booking_no: string; gemi_adi: string; sefer_no: string; acente_ismi: string; gemi_kalkis_tarihi: string;
@@ -90,21 +92,8 @@ export function teklifiUygula(f: PlanRezForm, n: LimanNavlunu): PlanRezForm {
   };
 }
 
-/**
- * Tutar: bos -> null; gecersiz -> NaN. "1.780" / "1.780,50" / "1780,5" / "1780.5" (Turk ve Ingiliz yazimi).
- * Yalniz noktali ve noktadan sonra tam 3 hane ("1.780", "12.500") binlik ayiricidir.
- */
-export function tutarCoz(deger: string | number | null | undefined): number | null {
-  if (deger === null || deger === undefined) return null;
-  if (typeof deger === "number") return Number.isFinite(deger) ? deger : NaN;
-  let s = deger.trim().replace(/\s+/g, "");
-  if (!s) return null;
-  if (!/^\d[\d.,]*$/.test(s)) return NaN;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
-  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
-  return Number(s);
-}
+/** Tutar: bos -> null; gecersiz -> NaN. Ortak kural: _shared/sayi-oku.ts tutarOku ("1.780" = 1780, "1780.5" / "1780,5" ondalik). */
+export const tutarCoz = (deger: string | number | null | undefined): number | null => tutarOku(deger);
 
 const SAAT = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
@@ -176,4 +165,38 @@ export function teklifHatasi(tutar: string, freeTime: string, transit: string): 
   if (freeTime.trim() && !tamSayi(freeTime, 0, 90)) return "Free time 0-90 gün olmalı.";
   if (transit.trim() && !/^\d{1,3}(-\d{1,3})?$/.test(transit.trim())) return "Transit: 28 ya da 28-32 gibi yazın.";
   return null;
+}
+
+/**
+ * 02.12.2026 Booking onayi okumasini (rezervasyon-oku) forma uygular. Okunan her alan yazilir (booking'in gercegi);
+ * yalniz VARIS LIMANI doluysa korunur (siparisin / dosyanin evraklara basilan yazimi). Donus: yeni form + dolan alanlar
+ * (pencere bunlari isaretler; kullanici kontrol edip kaydeder).
+ */
+export function okumayiFormaUygula(f: PlanRezForm, o: RezervasyonOkuma): { form: PlanRezForm; dolan: Array<keyof PlanRezForm> } {
+  const yeni: PlanRezForm = { ...f };
+  const dolan: Array<keyof PlanRezForm> = [];
+  const yaz = (alan: keyof PlanRezForm, deger: string | number | null) => {
+    if (deger === null || deger === "") return;
+    (yeni as Record<string, unknown>)[alan] = deger;
+    dolan.push(alan);
+  };
+  const cut = (v: string | null): [string | null, string | null] => (v ? [v.slice(0, 10), v.length > 10 ? v.slice(11, 16) : null] : [null, null]);
+  yaz("booking_no", o.booking_no);
+  yaz("gemi_adi", o.gemi);
+  yaz("sefer_no", o.sefer);
+  yaz("acente_ismi", o.acente);
+  yaz("yuklenme_limani", o.yukleme_limani);
+  if (!f.varis_limani.trim()) yaz("varis_limani", o.varis_limani);
+  yaz("konteyner_adedi", o.konteyner_adedi);
+  yaz("gemi_kalkis_tarihi", o.etd);
+  yaz("ardiyesiz_giris", o.ardiyesiz_giris);
+  yaz("ekipman_alim_tarihi", o.bos_ekipman_tarihi);
+  yaz("ekipman_alim_yeri", o.ekipman_alim_yeri);
+  const [tt, ts] = cut(o.talimat_cutoff);
+  yaz("talimat_cutoff", tt); yaz("talimat_cutoff_saat", ts);
+  const [bt, bs] = cut(o.beyan_cutoff);
+  yaz("beyanname_cutoff", bt); yaz("beyanname_cutoff_saat", bs);
+  yaz("free_time_gun", o.free_time_gun === null ? null : String(o.free_time_gun));
+  yaz("transit_gun", o.transit_gun === null ? null : String(o.transit_gun));
+  return { form: yeni, dolan };
 }

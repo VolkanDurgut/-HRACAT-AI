@@ -29,3 +29,30 @@ export function kalemMiktari(u: { miktar_mts?: unknown; quantity?: unknown } | n
   if (!u) return 0;
   return sayiOku(u.miktar_mts || u.quantity || 0);
 }
+
+/**
+ * 02.12.2026 PARA TUTARI (kullanici: "tutari . veya , formatiyla girdigimizde avans yanlis geliyordu"). sayiOku "22.370"i
+ * 22,37 okur (eski davranis; MT gibi alanlarda korunur). Tutar alanlarinda Turk yazimi da gecerlidir:
+ *   "22.370" / "1.250.000" (noktadan sonra TAM 3 hane, tekrarli) -> binlik ayirici: 22370 / 1250000
+ *   "22.370,50" / "22370,5"  -> virgul ondalik       "22370.50" / "22370.5" -> nokta ondalik
+ *   "22,370.50" (Ingiliz binlik) -> 22370.5
+ * Bos -> null; sayi olmayan / eksi -> NaN (cagiran "gecersiz" der).
+ */
+export function tutarOku(deger: unknown): number | null {
+  if (deger === null || deger === undefined) return null;
+  if (typeof deger === "number") return Number.isFinite(deger) && deger >= 0 ? deger : NaN;
+  let s = String(deger).trim().replace(/[\s ]+/g, "").replace(/^(USD|EUR|TRY|TL|\$|€|₺)|(USD|EUR|TRY|TL|\$|€|₺)$/gi, "");
+  if (!s) return null;
+  if (!/^\d[\d.,]*$/.test(s)) return NaN;
+  const nokta = s.indexOf("."), virgul = s.indexOf(",");
+  if (nokta >= 0 && virgul >= 0) {
+    // son gelen ondalik ayiricidir
+    s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  } else if (virgul >= 0) {
+    s = /^\d{1,3}(,\d{3}){2,}$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  } else if (nokta >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, "");
+  }
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}

@@ -833,3 +833,32 @@ revize de edilebilmeli." Veriyi operasyon personeli girer; mail kaynaklı değer
 - **Son navlun teklifleri** düzeltmesi (panelde kalem): `navlun_teklif_duzelt` (tutar / free time / transit; `kaynak = 'elle'` →
   mail yeniden okununca ezilmez; önceki değer `navlun_kontrol_islemleri` 'duzelt'; tutar değişince değerlendirme yeniden).
 - Test: `tests/plan-rezervasyon.test.ts`; canlı senaryo `supabase/tests/plan_rezervasyon_senaryo.sql` (geri alınan işlem, 33/0).
+
+## 4.30 Excel düzeni, BL bağlama koruması, tek dosya avansı, booking onayından doldurma (02.12.2026) — migration 20261202160000
+
+- **Excel indir** (`_shared/siparis-xlsx.ts`, `_shared/xlsx-yaz.ts`): her satır sabit yükseklikte (`varsayilanYukseklik` 18,
+  başlık 30, bant 22); hücre metnindeki satır sonları tek satıra (`tekSatir`). Lacivert başlık, açık mavi bölüm bandı
+  (adet / konteyner ile; üst bölümün de bandı var), satır tonu `siparisTonu`: sevk / BL eksik yeşil `C6EFCE` (içeri
+  aktarma `yesilMi` sevk edildi tanır), rezervasyonlu mavi, ön ödeme sarı, iptal gri. Stiller `slStil(ton, tür)` (75..99);
+  eski stil kimlikleri değişmedi. Plan: hafta bandı, ETD'si geçen yeşil, rezervasyon bekleyen sarı. İçeri aktarma sistemin
+  kendi bandını atlar (`REZERVASYONUALINAN`), plan hafta başlığına "· N BOOKING" eki yazılmaz. Test: `tests/siparis-excel-duzen.test.ts`
+  (geri aktarma dahil).
+- **Sıra**: rezervasyon / sevk bölümünde Excel'de satırı olmayan sistem satırı listenin sonuna değil ETD'sine göre yerleşir
+  (`etdIleYerlestir`).
+- **BL bağlama koruması** (`siparis_listesi_veri` `sd.bagli`): Excel satırının BL NO'su başka proformanın dosyasını gösteriyor
+  ve siparişin kendi dosyası varsa BL'ye uyulmaz. Neden: bir müşterinin Excel satırına başka müşterinin BL'si yazılmıştı;
+  satır yanlış dosyaya bağlanıyor, asıl sevkiyat dosyası listenin sonunda ayrı satır görünüyordu. Kuru çalıştırma: yalnız bu
+  sipariş değişti (209 satır; diğer 208 birebir).
+- **Tek dosya avansı** (`on_odeme_dagitim` durum `tek_dosya`, `on_odeme_dagit`): sipariş takibi olmayan, TEK dosyalı
+  proformada alınan ön ödemenin tamamı dosyanın avansıdır (önceden proformadaki yüzde kalıyordu: alınan 22.358 yerine 22.400).
+  Kilitli dosyaya dokunulmaz. Yazılmadan önceki avans `avans_dagitim.onceki`'de saklanır; proformaya ikinci dosya açılınca ya
+  da ön ödeme geri alınınca geri yüklenir. Ödeme kartı "otomatik yazıldı" notu gösterir. Canlı senaryo `supabase/tests/siparis_avans_senaryo.sql`.
+- **Tutar okuma** (`_shared/sayi-oku.ts` `tutarOku`): "22.370" = 22370, "22.370,50" / "22370,5" / "22370.50" ondalık.
+  Önceden "Onay geldi"de "22370.50" 2.237.050, Ödeme kartında "22.370" 22,37 kaydediliyordu. Onay geldi, Ödeme kartı
+  (avans + toplam) ve Rezervasyon gir aynı kuralı kullanır. Test: `tests/sayi-oku.test.ts`.
+- **Booking onayından doldur** (pencere): mail metni yapıştırılır ve / veya ekran görüntüsü (Ctrl+V / sürükle) ya da PDF
+  eklenir → edge `rezervasyon-oku` (Gemini, AI kotası ortak, `proformalar` yetkisi) → `_shared/rezervasyon-okuma.ts`
+  doğrular / biçimler → `okumayiFormaUygula` forma yazar, okunan alanlar yeşil çerçeveli; kayıt kullanıcının "Kaydet"iyle.
+  Dolu varış limanı korunur. Test: `tests/plan-rezervasyon.test.ts`, `tests/rezervasyon-oku-edge.test.ts` (sahte ağ).
+  Deploy: `npx supabase functions deploy rezervasyon-oku --project-ref <ref>`.
+- Pencerede zorunlular: plan yolunda booking, konteyner, acente (*) ve ardiyesiz giriş ya da ETD'den biri (**).

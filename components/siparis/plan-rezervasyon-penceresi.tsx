@@ -6,9 +6,11 @@
  *   - dosyasi olan siparis / dosya rezervasyonu -> rezervasyon karti kodu (lib/rezervasyon/kayit.ts; kartin zorunlu alanlari)
  *     ardindan plan satiri (free time / transit / ETD aynasi)
  * Liman teklifleri pencerede listelenir; "Kullan" acente / navlun / free time / transit alanlarini doldurur.
+ * 02.12.2026 hizli doldurma: booking onayinin mail metni yapistirilir ve / veya ekran goruntusu (Ctrl+V) / PDF eklenir;
+ * okunan alanlar (edge rezervasyon-oku) forma yazilir ve isaretlenir. Kayit kullanicinin "Kaydet"iyle; okuma yalniz oneri.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Trash2, X } from "lucide-react";
+import { CalendarDays, Paperclip, ScanText, Trash2, X } from "lucide-react";
 import type { Dosya } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
@@ -17,8 +19,9 @@ import { buildFormFromRez, formatSaatInput, rezervasyonDosyayaKaydet, rezervasyo
 import type { PlanSatiri } from "@/lib/siparis/liste";
 import type { BekleyenDurum, LimanNavlunu } from "@/lib/siparis/plan-bekleyen";
 import {
-  dosyaYolu, kartFormu, ortakHatalar, planFormHatalari, plandanForm, planVerisi, rezervasyonHedefi, teklifiUygula, type PlanRezForm,
+  dosyaYolu, kartFormu, okumayiFormaUygula, ortakHatalar, planFormHatalari, plandanForm, planVerisi, rezervasyonHedefi, teklifiUygula, type PlanRezForm,
 } from "@/lib/siparis/plan-rezervasyon";
+import { OKUMA_DOSYA_TURLERI, rezervasyonOku } from "@/lib/siparis/rezervasyon-oku";
 import { planRezervasyonKaydet } from "@/lib/siparis/veri";
 
 type DosyaOzeti = RezDosyaOzeti;
@@ -47,6 +50,13 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [silOnay, setSilOnay] = useState(false);
   const [genelHata, setGenelHata] = useState<string | null>(null);
+  // Hizli doldurma (booking onayi metni / ekran goruntusu / PDF)
+  const [okumaAcik, setOkumaAcik] = useState(yeni);
+  const [okumaMetni, setOkumaMetni] = useState("");
+  const [okumaDosyasi, setOkumaDosyasi] = useState<File | null>(null);
+  const [okunuyor, setOkunuyor] = useState(false);
+  const [okumaSonucu, setOkumaSonucu] = useState<{ tur: "ok" | "hata"; metin: string } | null>(null);
+  const [dolan, setDolan] = useState<Set<string>>(new Set());
 
   // Kart yolunda gercek kayitlar okunur (teslim sekli: FOB'da navlun opsiyonel; duzenlemede rezervasyonun kendi alanlari)
   useEffect(() => {
@@ -71,11 +81,37 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
     return () => { iptal = true; };
   }, [kartYolu, companyId, hedef]);
 
-  const guncelle = (alan: keyof PlanRezForm, deger: string | number) => setForm((f) => ({ ...f, [alan]: deger }));
+  const guncelle = (alan: keyof PlanRezForm, deger: string | number) => {
+    setForm((f) => ({ ...f, [alan]: deger }));
+    setDolan((d) => { if (!d.has(alan)) return d; const y = new Set(d); y.delete(alan); return y; });
+  };
+  const dosyaSec = (f: File | null | undefined) => {
+    if (!f) return;
+    if (!OKUMA_DOSYA_TURLERI.includes(f.type)) { setOkumaSonucu({ tur: "hata", metin: "Dosya PNG, JPG, WEBP ya da PDF olmalı." }); return; }
+    setOkumaDosyasi(f); setOkumaSonucu(null);
+  };
+  // Ctrl+V ile ekran goruntusu (metin yapistirma oldugu gibi kalir)
+  const yapistir = (e: React.ClipboardEvent) => {
+    const resim = Array.from(e.clipboardData?.items || []).find((x) => x.kind === "file" && x.type.startsWith("image/"));
+    const f = resim?.getAsFile();
+    if (f) { e.preventDefault(); dosyaSec(new File([f], "ekran-goruntusu.png", { type: f.type || "image/png" })); }
+  };
+  const okuVeDoldur = async () => {
+    setOkunuyor(true); setOkumaSonucu(null);
+    try {
+      const { alanlar, okunan } = await rezervasyonOku({ metin: okumaMetni, dosya: okumaDosyasi });
+      if (!okunan) { setOkumaSonucu({ tur: "hata", metin: "Belgede booking bilgisi bulunamadı; bilgileri elle girin." }); return; }
+      const r = okumayiFormaUygula(form, alanlar);
+      setForm(r.form); setDolan(new Set(r.dolan)); setHatalar({});
+      setOkumaSonucu({ tur: "ok", metin: `${r.dolan.length} alan dolduruldu (yeşil çerçeveli). Kaydetmeden önce kontrol edin.` });
+    } catch (err) {
+      setOkumaSonucu({ tur: "hata", metin: err instanceof Error ? err.message : "Okunamadı." });
+    } finally { setOkunuyor(false); }
+  };
   const navlunOpsiyonel = kartYolu && dosya ? navlunAliciyaAitMi(dosya.teslim_sekli) : true;
   // Yildiz: kart yolunda rezervasyon kartinin zorunlu alanlari (FOB'da navlun / lokal haric), plan yolunda booking / adet / acente
   const zorunlu = (alan: string) => {
-    if (!kartYolu) return ["booking_no", "konteyner_adedi", "acente_ismi"].includes(alan);
+    if (!kartYolu) return ["booking_no", "konteyner_adedi", "acente_ismi", "ardiyesiz_giris", "gemi_kalkis_tarihi"].includes(alan);
     if (alan === "free_time_gun" || alan === "transit_gun") return false;
     if (alan === "navlun_tutari" || alan === "lokal_masraf_tutari") return !navlunOpsiyonel;
     return true;
@@ -122,14 +158,17 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
   };
 
   const hata = (alan: string) => (hatalar[alan] ? <p className="text-xs text-red-400 mt-0.5">{hatalar[alan]}</p> : null);
+  // Plan yolunda ardiyesiz giris / ETD'den BIRI zorunlu: "**"
+  const yildiz = (alan: string) => (!zorunlu(alan) ? "" : !kartYolu && (alan === "ardiyesiz_giris" || alan === "gemi_kalkis_tarihi") ? " **" : " *");
   const etiket = (metin: string, alan: string) => (
-    <label className="block text-xs font-medium mb-1" style={{ color: TEXT_MUTED }}>{metin}{zorunlu(alan) ? " *" : ""}</label>
+    <label className="block text-xs font-medium mb-1" style={{ color: dolan.has(alan) ? "#6EE7B7" : TEXT_MUTED }}>{metin}{yildiz(alan)}</label>
   );
+  const stil = (alan: string) => (dolan.has(alan) ? { ...girdiStil, borderColor: "#10B981", boxShadow: "0 0 0 1px #10B981" } : girdiStil);
   const metin = (alan: keyof PlanRezForm, baslik: string, ek: { buyuk?: boolean; yer?: string; en?: number } = {}) => (
     <div>
       {etiket(baslik, alan)}
       <input value={String(form[alan] ?? "")} maxLength={ek.en} placeholder={ek.yer} data-alan={alan}
-        onChange={(e) => guncelle(alan, ek.buyuk ? e.target.value.toUpperCase() : e.target.value)} className={girdi} style={girdiStil} />
+        onChange={(e) => guncelle(alan, ek.buyuk ? e.target.value.toUpperCase() : e.target.value)} className={girdi} style={stil(alan)} />
       {hata(alan)}
     </div>
   );
@@ -138,10 +177,10 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
       {etiket(baslik, alan)}
       <div className="flex gap-1.5">
         <input type="date" value={String(form[alan] ?? "")} data-alan={alan} onChange={(e) => guncelle(alan, e.target.value)}
-          className={girdi} style={{ ...girdiStil, colorScheme: "dark" }} />
+          className={girdi} style={{ ...stil(alan), colorScheme: "dark" }} />
         {saatAlani ? (
           <input value={form[saatAlani]} placeholder="SS:DD" maxLength={5} data-alan={saatAlani} onChange={(e) => guncelle(saatAlani, formatSaatInput(e.target.value))}
-            className="w-20 shrink-0 px-2 py-2 border rounded-lg text-sm text-white tabular-nums" style={girdiStil} />
+            className="w-20 shrink-0 px-2 py-2 border rounded-lg text-sm text-white tabular-nums" style={stil(saatAlani)} />
         ) : null}
       </div>
       {hata(alan)}{saatAlani ? hata(saatAlani) : null}
@@ -170,6 +209,40 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
           <button onClick={onKapat} disabled={kaydediliyor} className="hover:text-white shrink-0" style={{ color: TEXT_MUTED }} title="Kapat"><X size={18} /></button>
         </div>
 
+        <div className="mb-3 rounded-lg border" style={{ borderColor: CARD_BORDER }} data-testid="pencere-okuma">
+          <button type="button" onClick={() => setOkumaAcik((x) => !x)} className="w-full flex items-center justify-between px-3 py-2 text-left">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-white"><ScanText size={14} style={{ color: ACCENT }} />Booking onayından doldur</span>
+            <span className="text-[11px]" style={{ color: TEXT_MUTED }}>mail metni yapıştırın · ekran görüntüsü (Ctrl+V) ya da PDF ekleyin {okumaAcik ? "▴" : "▾"}</span>
+          </button>
+          {okumaAcik ? (
+            <div className="px-3 pb-3 space-y-2" onPaste={yapistir}
+              onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dosyaSec(e.dataTransfer.files?.[0]); }}>
+              <textarea value={okumaMetni} onChange={(e) => setOkumaMetni(e.target.value)} rows={3} data-testid="okuma-metni"
+                placeholder="Acentenin booking onayı mailini buraya yapıştırın. Ekran görüntüsünü de bu alana Ctrl+V ile ekleyebilir ya da dosyayı sürükleyebilirsiniz."
+                className="w-full px-3 py-2 border rounded-lg text-xs text-white resize-y" style={girdiStil} />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs text-white cursor-pointer hover:bg-white/[0.04]" style={{ borderColor: CARD_BORDER }}>
+                  <Paperclip size={13} /> Görsel / PDF seç
+                  <input type="file" accept={OKUMA_DOSYA_TURLERI.join(",")} className="hidden" onChange={(e) => { dosyaSec(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+                {okumaDosyasi ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-white" data-testid="okuma-dosyasi">
+                    {okumaDosyasi.name} · {Math.round(okumaDosyasi.size / 1024)} KB
+                    <button type="button" onClick={() => setOkumaDosyasi(null)} title="Kaldır" style={{ color: TEXT_MUTED }}><X size={12} /></button>
+                  </span>
+                ) : null}
+                <button type="button" onClick={okuVeDoldur} disabled={okunuyor || (!okumaMetni.trim() && !okumaDosyasi)} data-testid="okuma-oku"
+                  className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-white disabled:opacity-50" style={{ backgroundColor: ACCENT }}>
+                  <ScanText size={13} /> {okunuyor ? "Okunuyor…" : "Oku ve doldur"}
+                </button>
+              </div>
+              {okumaSonucu ? (
+                <p className={`text-[11px] ${okumaSonucu.tur === "ok" ? "text-emerald-300" : "text-red-400"}`} data-testid="okuma-sonucu">{okumaSonucu.metin}</p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
         {navlunlar.length ? (
           <div className="mb-3 rounded-lg border px-3 py-2" style={{ borderColor: CARD_BORDER }} data-testid="pencere-teklifler">
             <span className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: TEXT_MUTED }}>Son navlun teklifleri (ucuzdan)</span>
@@ -194,7 +267,7 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
             <div>
               {etiket("Konteyner Adedi", "konteyner_adedi")}
               <input type="number" min={1} value={form.konteyner_adedi || ""} data-alan="konteyner_adedi"
-                onChange={(e) => guncelle("konteyner_adedi", parseInt(e.target.value) || 0)} className={girdi} style={girdiStil} />
+                onChange={(e) => guncelle("konteyner_adedi", parseInt(e.target.value) || 0)} className={girdi} style={stil("konteyner_adedi")} />
               {hata("konteyner_adedi")}
             </div>
             {metin("acente_ismi", "Acente", { buyuk: true, yer: "örn: CMA CGM" })}
@@ -227,16 +300,21 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
               <div>
                 {etiket("Free time (gün)", "free_time_gun")}
                 <input value={form.free_time_gun} inputMode="numeric" maxLength={2} data-alan="free_time_gun"
-                  onChange={(e) => guncelle("free_time_gun", e.target.value.replace(/\D/g, ""))} className={girdi} style={girdiStil} />
+                  onChange={(e) => guncelle("free_time_gun", e.target.value.replace(/\D/g, ""))} className={girdi} style={stil("free_time_gun")} />
                 {hata("free_time_gun")}
               </div>
               <div>
                 {etiket("Transit (gün)", "transit_gun")}
                 <input value={form.transit_gun} inputMode="numeric" maxLength={3} data-alan="transit_gun"
-                  onChange={(e) => guncelle("transit_gun", e.target.value.replace(/\D/g, ""))} className={girdi} style={girdiStil} />
+                  onChange={(e) => guncelle("transit_gun", e.target.value.replace(/\D/g, ""))} className={girdi} style={stil("transit_gun")} />
                 {hata("transit_gun")}
               </div>
             </div>
+            {!kartYolu ? (
+              <p className="sm:col-span-2 md:col-span-4 text-[11px]" style={{ color: TEXT_MUTED }}>
+                * zorunlu · ** ardiyesiz giriş ya da ETD&apos;den biri zorunlu. Diğer bilgiler sonradan Düzenle ile tamamlanabilir.
+              </p>
+            ) : null}
             {kartYolu && navlunOpsiyonel ? (
               <p className="sm:col-span-2 md:col-span-4 text-xs" style={{ color: TEXT_MUTED }}>
                 Teslim şekli {(dosya?.teslim_sekli || "").trim().toUpperCase()}: navlunu alıcı öder, navlun ve lokal masraf boş bırakılabilir.

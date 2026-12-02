@@ -145,7 +145,8 @@ export function planSayfalariniCoz(sayfalar: HamSayfa[]): PlanExcelSonucu {
       const hm = a.match(HAFTA);
       if (hm) {
         hafta = Number(hm[1]);
-        haftaBaslik = a.replace(/\s+/g, " ").trim();
+        // 02.12.2026: sistemin kendi Excel'indeki "  ·  3 BOOKING · 12 KONTEYNER" eki basliga yazilmaz
+        haftaBaslik = a.replace(/\s*·\s*\d+\s*BOOKING\b.*$/i, "").replace(/\s+/g, " ").trim();
         cur = null;
         if (hafta < 1 || hafta > 53) { uyarilar.push(`${sayfa.ad} satır ${no}: geçersiz hafta "${a}".`); hafta = null; }
         continue;

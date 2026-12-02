@@ -42,7 +42,7 @@ test("tek satirda yazim da ayni: 'TT 28 days FT 14 days' ve '14 days ft' eskisi 
 
 test("Excel navlun tablosu: cikis lokali HARIC teklif '+lokal' stiliyle, dipnotla; lokal dahil / bilinmeyen eskisi gibi", async () => {
   const { navlunTablosuHesapla, navlunTablosuSayfasi } = await yukle("navlun-tablosu");
-  const { XS, STIL_XML } = await yukle("xlsx-yaz");
+  const { XS, STIL_XML, slStil } = await yukle("xlsx-yaz");
   const o = (acente: string, tutar: number, lokal_dahil: boolean | null) => ({ tur: "teklif", liman: "ORNEKPORT", liman_anahtar: "ORNEKPORT", acente, armator: null,
     tutar, para_birimi: "USD", ekipman: "20DC", free_time_gun: 21, transit_gun: null, tarih: "2026-11-10T09:00:00Z", lokal_dahil });
   const t = navlunTablosuHesapla([o("Ornek Hat", 340, false), o("Diger Hat", 700, true), o("Ucuncu Hat", 800, null)], [], "2026-11-23");
@@ -55,7 +55,8 @@ test("Excel navlun tablosu: cikis lokali HARIC teklif '+lokal' stiliyle, dipnotl
   assert.ok(s.satirlar.some((r: { v: unknown }[]) => String(r?.[1]?.v || "").includes("+lokal")));
   // stil tablosu kimliklerle ayni sayida
   // 27.11.2026: gemi raporu stilleri eklendi (30 -> 70); sayac, xf sayisi ve en buyuk XS kimligi birlikte tutmali
-  const xfAdet = Object.values(XS).reduce((m, v) => Math.max(m, v), 0) + 1;
+  // 02.12.2026: siparis / plan ton stilleri slStil ile (75..99); en buyuk kimlik onlarin sonuncusu
+  const xfAdet = Math.max(Object.values(XS).reduce((m, v) => Math.max(m, v), 0), slStil("gri", "tarih")) + 1;
   assert.match(STIL_XML, new RegExp(`<cellXfs count="${xfAdet}">`));
   assert.equal((STIL_XML.match(/<cellXfs[\s\S]*<\/cellXfs>/)![0].match(/<xf /g) || []).length, xfAdet);
 });

@@ -33,6 +33,7 @@ import { PlanExcelAktar } from "@/components/plan-excel-aktar";
 import { SiparisExcelAktar } from "@/components/siparis-excel-aktar";
 import { SiparisFormlari } from "@/components/siparis-formlari";
 import { ACCENT, CARD_BG, CARD_BORDER, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
+import { tutarOku } from "@/lib/sayi-oku";
 
 /**
  * SIPARIS LISTESI + YUKLEME PLANI (11.11.2026). Kullanici: "Siparis formu ile yukleme planinin otomatik ve hatasiz
@@ -310,7 +311,9 @@ function OnOdemeFormu({ s, onKapat, onKaydet, onImzali, dosyaAcilabilir, onDosya
   const [tarih, setTarih] = useState(s.on_odeme_tarihi || bugun);
   const [hata, setHata] = useState<string | null>(null);
   const [kaydediliyor, setKaydediliyor] = useState(false);
-  const oku = (x: string) => Number(x.replace(/\s/g, "").replace(/\./g, "").replace(",", "."));
+  // 02.12.2026: "22370.50" eskiden 2.237.050 okunuyordu (nokta her zaman binlik sayiliyordu). Ortak kural: tutarOku
+  // ("22.370" / "22.370,50" / "22370,5" / "22370.50" hepsi dogru); bos ya da gecersiz -> NaN (asagida "girin" uyarisi).
+  const oku = (x: string) => tutarOku(x) ?? NaN;
   const sayi = oku(tutar);
   const takipli = dagilim !== null;   // bolum her zaman gorunur; dagitim yalniz siparis takibinde yapilir (veritabani karar verir)
   const siparisPara = dagilim?.para || s.para_birimi || "USD";
@@ -417,9 +420,12 @@ function OnOdemeFormu({ s, onKapat, onKaydet, onImzali, dosyaAcilabilir, onDosya
                 <p className="text-[11px] text-white">Sonraki sevkiyatlara devreden: {sayiGoster(dagilim.kalan, 2)} {paraIsareti(dagilim.para)}</p>
               )}
               {dagilim && dagilim.dosyalar.length === 0 && (
-                <p className="text-[11px]" style={{ color: TEXT_MUTED }}>Henüz sevkiyat dosyası yok; sipariş takibiyle dosyalar açıldıkça pay otomatik düşülür.</p>
+                <p className="text-[11px]" style={{ color: TEXT_MUTED }}>Henüz sevkiyat dosyası yok. Tek sevkiyatta dosya açılınca alınan ön ödemenin tamamı avans olur; sipariş takibinde dosyalar açıldıkça pay otomatik düşülür.</p>
               )}
-              {dagilim && dagilim.dosyalar.length > 0 && dagilim.durum !== "tamam" && dagilim.durum !== "havuz_yok" && (
+              {dagilim && dagilim.durum === "tek_dosya" && (
+                <p className="text-[11px] text-emerald-300" data-testid="onodeme-tek">{DAGITIM_DURUM_METNI.tek_dosya}</p>
+              )}
+              {dagilim && dagilim.dosyalar.length > 0 && dagilim.durum !== "tamam" && dagilim.durum !== "tek_dosya" && dagilim.durum !== "havuz_yok" && (
                 <p className="text-[11px] text-amber-300">{DAGITIM_DURUM_METNI[dagilim.durum]}</p>
               )}
             </div>

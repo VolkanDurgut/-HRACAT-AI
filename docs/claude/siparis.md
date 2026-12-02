@@ -804,3 +804,32 @@ gönderilemesin. Hatırlatma her sabah gönderilsin." Lojistik seçim adımı ve
     gösteriyordu (ör. 31.10'da biten teklif). Sağlama: 55 limanın 55'inde sayfa = mail. Değerlendirme okunamazsa eski yol.
     Test: `tests/navlun-bl-rapor.test.ts`.
 - Yapay zekâ okuma (Gemini) yalnız secret `NAVLUN_YZ = acik` iken; varsayılan kapalı.
+
+## 4.29 Yükleme Planı: Rezervasyon gir / Düzenle + teklif düzeltme (02.12.2026) — migration 20261202150000_plan_rezervasyon_gir.sql
+
+Kullanıcı: "Rezervasyon bekleyen kısımda rezervasyon bilgisi girildiğinde yükleme planı çıkmalı. Olay budur. Ama ilgili bilgiler
+revize de edilebilmeli." Veriyi operasyon personeli girer; mail kaynaklı değerler elle yazılmadı.
+
+- **Rezervasyon gir** (panel) / **Düzenle** (plan satırı kalemi): `components/siparis/plan-rezervasyon-penceresi.tsx`. Rezervasyon
+  kartıyla aynı alanlar + navlun para birimi, free time, transit; limanın son teklifleri "Kullan" ile forma dolar.
+  Yazılacak yer `lib/siparis/plan-rezervasyon.ts` `rezervasyonHedefi`:
+  - dosyasız sipariş (`siparis:excel:` / `siparis:proforma:`) → `plan_rezervasyon_kaydet` yeni plan satırı (kaynak `elle`,
+    `siparis_id` ya da `proforma_id`). Zorunlu: booking, adet (bekleyeni aşamaz), acente, ardiyesiz ya da ETD.
+  - dosyası olan sipariş / dosya rezervasyonu → kartın kodu (`lib/rezervasyon/kayit.ts`, kart da bunu kullanır; kartın zorunlu
+    alanları, FOB'da navlun opsiyonel) + `plan_rezervasyon_kaydet('rez:<id>')` plan satırı (varsa günceller).
+  - plan satırı (Excel / elle) → `plan_rezervasyon_kaydet('excel:<plan>')`. Excel satırında hafta Excel'deki kalır; elle satırda
+    ardiyesiz girişin (yoksa ETD) haftası (`plan_haftasi` = `haftaNo`, Pazar başlar).
+  - "Booking'i kaldır": yalnız elle girilmiş, dosya rezervasyonuna bağlı olmayan satır; sipariş yeniden bekleyene döner.
+  - Denetim: `denetim_kayitlari` (tablo `sevkiyat_plani`; Excel aktarımı gürültü yapmasın diye tetikleyici yok).
+- **Kısmi booking**: yalnız elle satırlarda; toplam adet siparişten azsa kalan adet bekler (`siparis_listesi_veri` `bagli_plan`
+  `k` / `tam` / `kalan`). Sistem proformasına bağlı booking `pk:<proforma anahtarı>` ile eşleşir (dosya açılınca da geçerli).
+- **Çift sayım düzeltmesi**: Excel'de bir siparişin BL NO'sunda yazan booking firma + liman havuzuna girmez (aynı booking iki
+  siparişe sayılıyordu). Kuru çalıştırma farkı: yalnız 2 satır (aynı müşterinin bir siparişi bekleyene düştü, diğerinin booking'i göründü).
+- **Rezervasyon → plan bağlantısı**: `trg_rezervasyon_plan_bagla` (rezervasyon eklenince / booking değişince aynı booking'li bağsız
+  plan satırı rezervasyona bağlanır; Excel aktarımıyla aynı kural).
+- **Sıra**: hafta içinde ardiyesiz giriş (eski → yeni, tarihsiz sonda), sonra Excel sırası (`planSirala`; mail de aynı).
+- **Plan tablosu**: VARIŞ LİMANI altında "navlun · FT · TT"; `yukleme_plani_veri` sona plan_id, plan_kaynak, rezervasyon_id,
+  dosya_id, free_time_gun, transit_gun ekledi.
+- **Son navlun teklifleri** düzeltmesi (panelde kalem): `navlun_teklif_duzelt` (tutar / free time / transit; `kaynak = 'elle'` →
+  mail yeniden okununca ezilmez; önceki değer `navlun_kontrol_islemleri` 'duzelt'; tutar değişince değerlendirme yeniden).
+- Test: `tests/plan-rezervasyon.test.ts`; canlı senaryo `supabase/tests/plan_rezervasyon_senaryo.sql` (geri alınan işlem, 33/0).

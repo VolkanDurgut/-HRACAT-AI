@@ -3,14 +3,17 @@
  * Yukleme Plani ustu: REZERVASYON BEKLEYEN SIPARISLER (21.11.2026). On odemesi alinmis, booking'i olmayan siparisler;
  * her satirda varis limaninin son navlun teklifleri (acente, fiyat, ekipman, free time, transit) ve siparisin durumuna
  * gore tek aksiyon (Rezervasyon ekle / Sevkiyat aç / Dosya aç / Proforma yükle). Hesap: lib/siparis/plan-bekleyen.ts.
- * Hicbir kaydi kendisi degistirmez; aksiyonlar mevcut akislarin sayfalarini acar.
+ * 02.12.2026: "Rezervasyon gir" (pencere: components/siparis/plan-rezervasyon-penceresi.tsx; kayit sayfada) her satirda;
+ * eski aksiyon (Dosya aç / Proforma yükle / Sevkiyat aç) altinda baglanti olarak kalir. Son navlun tekliflerinde tutar /
+ * free time / transit duzeltmesi (navlun_teklif_duzelt; her yerde ayni teklif satiri guncellenir).
  */
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Anchor, CalendarDays, FilePlus2, Hourglass, Package, Upload } from "lucide-react";
+import { Anchor, CalendarDays, Check, FilePlus2, Hourglass, Package, Pencil, Upload, X } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import type { PlanSatiri, SiparisSatiri } from "@/lib/siparis/liste";
-import { bekleyenAksiyonu, limanNavlunlari, type BekleyenAksiyon, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { bekleyenAksiyonu, limanNavlunlari, type BekleyenAksiyon, type BekleyenDurum, type LimanNavlunu, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { teklifHatasi, tutarCoz } from "@/lib/siparis/plan-rezervasyon";
 import type { KalanOdeme } from "@/lib/siparis/odeme";
 
 const trTarih = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "—");
@@ -21,7 +24,39 @@ const AKSIYON_IKONU: Record<BekleyenAksiyon["tur"], React.ReactNode> = {
   rezervasyon: <CalendarDays size={13} />, sevkiyat: <Package size={13} />, dosya_ac: <FilePlus2 size={13} />, proforma_yukle: <Upload size={13} />,
 };
 
-export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, teklifler, durumlar, bugun, yetkili }: {
+/** Teklif duzeltme satiri (tutar / free time / transit) */
+function TeklifDuzelt({ n, onKaydet, onKapat }: { n: LimanNavlunu; onKaydet: (tutar: number, ft: number | null, tt: string | null) => Promise<void>; onKapat: () => void }) {
+  const [tutar, setTutar] = useState(String(n.tutar));
+  const [ft, setFt] = useState(n.freeTime !== null && n.freeTime !== undefined ? String(n.freeTime) : "");
+  const [tt, setTt] = useState(n.transit || "");
+  const [hata, setHata] = useState<string | null>(null);
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const kaydet = async () => {
+    const h = teklifHatasi(tutar, ft, tt);
+    if (h) { setHata(h); return; }
+    setKaydediliyor(true); setHata(null);
+    try { await onKaydet(tutarCoz(tutar) as number, ft.trim() ? Number(ft) : null, tt.trim() || null); }
+    catch (e) { setHata(e instanceof Error ? e.message : "Kaydedilemedi."); setKaydediliyor(false); }
+  };
+  const kutu = "px-1.5 py-1 border rounded text-[12px] text-white tabular-nums";
+  const stil = { borderColor: CARD_BORDER, backgroundColor: CARD_BG } as const;
+  return (
+    <li className="rounded-md border p-1.5 my-0.5" style={{ borderColor: ACCENT }} data-teklif-duzelt>
+      <span className="block text-[11px] text-white mb-1">{n.acente}{n.ekipman ? ` · ${n.ekipman}` : ""}</span>
+      <span className="flex flex-wrap items-center gap-1">
+        <input value={tutar} onChange={(e) => setTutar(e.target.value)} className={`${kutu} w-20`} style={stil} aria-label="Tutar" inputMode="decimal" />
+        <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{n.para}</span>
+        <input value={ft} onChange={(e) => setFt(e.target.value.replace(/\D/g, ""))} maxLength={2} className={`${kutu} w-10`} style={stil} aria-label="Free time" placeholder="FT" />
+        <input value={tt} onChange={(e) => setTt(e.target.value.replace(/[^\d-]/g, ""))} maxLength={7} className={`${kutu} w-14`} style={stil} aria-label="Transit" placeholder="Transit" />
+        <button onClick={kaydet} disabled={kaydediliyor} title="Kaydet" className="p-1 rounded text-emerald-300 hover:bg-white/[0.06] disabled:opacity-50"><Check size={14} /></button>
+        <button onClick={onKapat} disabled={kaydediliyor} title="Vazgeç" className="p-1 rounded hover:bg-white/[0.06]" style={{ color: TEXT_MUTED }}><X size={14} /></button>
+      </span>
+      {hata ? <span className="block text-[11px] text-red-400 mt-0.5">{hata}</span> : null}
+    </li>
+  );
+}
+
+export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, teklifler, durumlar, bugun, yetkili, onRezervasyonGir, onTeklifDuzelt }: {
   satirlar: PlanSatiri[];
   siparisler: SiparisSatiri[];
   kalanlar: Map<string, KalanOdeme>;
@@ -31,7 +66,12 @@ export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, tekl
   bugun: string;
   /** Aksiyon dugmeleri (proformalar yetkisi) */
   yetkili: boolean;
+  /** 02.12.2026: satir icin rezervasyon penceresi (sayfa acar) */
+  onRezervasyonGir?: (p: PlanSatiri) => void;
+  /** 02.12.2026: teklif duzeltmesi (yoksa kalem simgesi gorunmez) */
+  onTeklifDuzelt?: (id: string, tutar: number, freeTime: number | null, transit: string | null) => Promise<void>;
 }) {
+  const [duzenlenen, setDuzenlenen] = useState<string | null>(null);
   const satirBilgisi = useMemo(() => {
     const m = new Map<string, SiparisSatiri>();
     for (const s of siparisler) if (s.durum === "on_odeme_alindi" && s.proforma_no && !m.has(s.proforma_no)) m.set(s.proforma_no, s);
@@ -95,13 +135,20 @@ export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, tekl
                       <span className="text-[11px]" style={{ color: TEXT_MUTED }}>Son 120 günde bu limana teklif yok</span>
                     ) : (
                       <ul className="space-y-0.5" data-navlun>
-                        {navlun.map((n, i) => (
-                          <li key={n.acente} className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+                        {navlun.map((n, i) => (n.id && duzenlenen === `${p.anahtar}|${n.id}` && onTeklifDuzelt ? (
+                          <TeklifDuzelt key={n.id} n={n} onKapat={() => setDuzenlenen(null)}
+                            onKaydet={async (t, ft, tt) => { await onTeklifDuzelt(n.id as string, t, ft, tt); setDuzenlenen(null); }} />
+                        ) : (
+                          <li key={n.id || n.acente} className="group flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
                             <span className={i === 0 ? "text-emerald-300 font-semibold" : "text-white"}>{para(n.tutar, n.para)}</span>
                             <span style={{ color: "#C9D1DC" }}>{n.acente}</span>
-                            <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{[n.ekipman, trTarih(n.tarih).slice(0, 5)].filter(Boolean).join(" · ")}</span>
+                            <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{[n.ekipman, n.freeTime !== null ? `FT ${n.freeTime}` : null, n.transit ? `TT ${n.transit}` : null, trTarih(n.tarih).slice(0, 5)].filter(Boolean).join(" · ")}</span>
+                            {n.id && onTeklifDuzelt ? (
+                              <button onClick={() => setDuzenlenen(`${p.anahtar}|${n.id}`)} title="Tutar / free time / transit düzelt" data-teklif-kalem
+                                className="self-center p-0.5 rounded opacity-60 hover:opacity-100 hover:bg-white/[0.06]" style={{ color: TEXT_MUTED }}><Pencil size={11} /></button>
+                            ) : null}
                           </li>
-                        ))}
+                        )))}
                       </ul>
                     )}
                   </td>
@@ -114,7 +161,21 @@ export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, tekl
                     ) : <span style={{ color: TEXT_MUTED }}>—</span>}
                   </td>
                   <td className="px-2 py-2 text-right">
-                    {aksiyon && yetkili ? (
+                    {yetkili && onRezervasyonGir ? (
+                      <>
+                        <button onClick={() => onRezervasyonGir(p)} disabled={!durumlar && !p.dosya_id} data-bekleyen-aksiyon="rezervasyon_gir"
+                          title={!durumlar && !p.dosya_id ? "Sipariş durumu okunuyor…" : undefined}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50" style={{ backgroundColor: ACCENT }}>
+                          <CalendarDays size={13} /> Rezervasyon gir
+                        </button>
+                        {aksiyon ? (
+                          <span className="block mt-1 text-[10.5px] leading-snug" style={{ color: TEXT_MUTED }}>
+                            {aksiyon.tur === "rezervasyon" ? `${aksiyon.aciklama}; kayıt dosyaya yazılır` : aksiyon.aciklama}
+                            {aksiyon.tur !== "rezervasyon" ? <> · <Link href={aksiyon.href} className="underline hover:text-white" data-bekleyen-aksiyon={aksiyon.tur}>{aksiyon.etiket}</Link></> : null}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : aksiyon && yetkili ? (
                       <>
                         <Link href={aksiyon.href} data-bekleyen-aksiyon={aksiyon.tur}
                           className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold ${aksiyon.tur === "rezervasyon" ? "text-white hover:brightness-110" : "border text-white hover:bg-white/[0.04]"}`}

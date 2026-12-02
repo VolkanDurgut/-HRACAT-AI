@@ -19,6 +19,8 @@ import { limanAnahtari } from "@/lib/liman-anahtari";
 import { limanKonumu } from "@/lib/liman-koordinat";
 
 export type NavlunTeklifi = {
+  /** navlun_teklifleri.id (02.12.2026: panelden tutar / free time / transit duzeltmesi icin) */
+  id?: string;
   tur: string;
   liman: string | null;
   liman_anahtar: string | null;
@@ -32,6 +34,7 @@ export type NavlunTeklifi = {
 };
 
 export type LimanNavlunu = {
+  id?: string;
   acente: string;
   tutar: number;
   para: string;
@@ -64,7 +67,7 @@ export function limanNavlunlari(teklifler: NavlunTeklifi[], varisLimani: string 
     if (!onceki || yirmi(t) > yirmi(onceki) || (yirmi(t) === yirmi(onceki) && t.tarih > onceki.tarih)) acenteBasina.set(a, t);
   }
   return Array.from(acenteBasina.entries())
-    .map(([acente, t]) => ({ acente, tutar: t.tutar as number, para: t.para_birimi || "USD", ekipman: t.ekipman, freeTime: t.free_time_gun, transit: t.transit_gun, tarih: t.tarih }))
+    .map(([acente, t]) => ({ id: t.id, acente, tutar: t.tutar as number, para: t.para_birimi || "USD", ekipman: t.ekipman, freeTime: t.free_time_gun, transit: t.transit_gun, tarih: t.tarih }))
     .sort((x, y) => x.tutar - y.tutar || y.tarih.localeCompare(x.tarih))
     .slice(0, enFazla);
 }

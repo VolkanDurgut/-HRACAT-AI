@@ -147,14 +147,14 @@ export async function sonNavlunTeklifleriOku(gun = 120): Promise<NavlunTeklifi[]
   const bas = new Date(Date.now() - gun * 86400000).toISOString();
   const { data, error } = await supabase
     .from("navlun_teklifleri")
-    .select("tur,liman,liman_anahtar,acente,tutar,para_birimi,ekipman,free_time_gun,transit_gun,tarih")
+    .select("id,tur,liman,liman_anahtar,acente,tutar,para_birimi,ekipman,free_time_gun,transit_gun,tarih")
     .in("tur", ["teklif", "karsi_teklif"])
     .gte("tarih", bas)
     .order("tarih", { ascending: false })
     .limit(2000);
   if (error) throw new Error(error.message);
   return ((data || []) as Record<string, unknown>[]).map((r) => ({
-    tur: String(r.tur || ""), liman: (r.liman as string) || null, liman_anahtar: (r.liman_anahtar as string) || null, acente: (r.acente as string) || null,
+    id: r.id ? String(r.id) : undefined, tur: String(r.tur || ""), liman: (r.liman as string) || null, liman_anahtar: (r.liman_anahtar as string) || null, acente: (r.acente as string) || null,
     tutar: r.tutar === null || r.tutar === undefined ? null : Number(r.tutar), para_birimi: (r.para_birimi as string) || null,
     ekipman: (r.ekipman as string) || null, free_time_gun: r.free_time_gun === null || r.free_time_gun === undefined ? null : Number(r.free_time_gun),
     transit_gun: r.transit_gun === null || r.transit_gun === undefined ? null : String(r.transit_gun), tarih: String(r.tarih || ""),

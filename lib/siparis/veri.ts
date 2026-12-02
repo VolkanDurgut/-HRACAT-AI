@@ -188,3 +188,22 @@ export async function eslesmeyenleriOku(): Promise<EslesmeyenSatir[]> {
     durum: r.durum as SiparisSatiri["durum"], booking_no: (r.booking_no as string) || null, bl_no: (r.bl_no as string) || null,
   })).filter((r) => r.anahtar);
 }
+
+/**
+ * 02.12.2026 Yukleme Plani "Rezervasyon gir / Duzenle": plan tablosuna TEK yazma yolu (plan_rezervasyon_kaydet).
+ * hedef: 'siparis:excel:<id>' | 'siparis:proforma:<id>' (yeni) | 'rez:<rezervasyon>' (dosya rezervasyonunun plan satiri)
+ * | 'excel:<plan>' (duzenleme). islem 'sil': yalniz buradan girilmis, dosya rezervasyonuna bagli olmayan satir.
+ */
+export async function planRezervasyonKaydet(hedef: string, veri: Record<string, unknown>, islem: "kaydet" | "sil" = "kaydet"):
+  Promise<{ plan_id?: string; booking_no?: string; silinen?: string }> {
+  const { data, error } = await supabase.rpc("plan_rezervasyon_kaydet", { p_hedef: hedef, p_veri: veri, p_islem: islem });
+  if (error) throw new Error(error.message);
+  return (data || {}) as { plan_id?: string; booking_no?: string; silinen?: string };
+}
+
+/** 02.12.2026 "Son navlun teklifleri" duzeltmesi (navlun_teklif_duzelt; kayit navlun_kontrol_islemleri'nde) */
+export async function navlunTeklifDuzelt(id: string, tutar: number, freeTime: number | null, transit: string | null): Promise<{ degisti: boolean }> {
+  const { data, error } = await supabase.rpc("navlun_teklif_duzelt", { p_id: id, p_tutar: tutar, p_free_time: freeTime, p_transit: transit });
+  if (error) throw new Error(error.message);
+  return { degisti: !!(data as { degisti?: boolean } | null)?.degisti };
+}

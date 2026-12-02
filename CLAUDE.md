@@ -16,6 +16,8 @@ dosyasına yazılır; kök yalnız proje çapındaki kurallar için büyür.
   evraklar (CI/PL/CoO/Phyto/Health/Quality/sigorta/tarım il evrakları), draft onay / İhracat
   Evrakları, sipariş takibi, cut-off sayacı + beyanname, DBA otomatik / elle tartım, Kantar
   Paneli sevkiyat durumu, konşimento talimatı, ETD/ETA ödeme hatırlatması.
+- `docs/claude/siparis.md` — Sipariş Listesi + Yükleme Planı (Excel aktarımları, ön ödeme, rezervasyon bekleyen,
+  Rezervasyon gir / Düzenle, navlun teklifi düzeltme, sipariş raporu), navlun bildirimi.
 - `docs/claude/ic-piyasa.md` — fiyat formu (FBF), müşteriler, iş emri, sipariş formu,
   irsaliye / kantar yurt içi, bildirimler (WhatsApp / e-posta), takip ve çıkış sayfaları,
   alış siparişleri, kapanış raporu.

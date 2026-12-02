@@ -73,6 +73,16 @@ export type PlanSatiri = {
   /** Excel'deki hafta basligi aynen: "46.HAFTA (08 KASIM - 14 KASIM)" */
   hafta_baslik: string | null;
   sira: number | null;
+  /**
+   * 02.12.2026 (Rezervasyon gir / Duzenle): plan satiri kimligi ve kaynagi ('excel' = Excel aktarimi, 'elle' = ekrandan
+   * girilen), bagli dosya rezervasyonu / dosya, free time ve transit (gun). Eski surumde gelmeyebilir -> null.
+   */
+  plan_id?: string | null;
+  plan_kaynak?: string | null;
+  rezervasyon_id?: string | null;
+  dosya_id?: string | null;
+  free_time_gun?: number | null;
+  transit_gun?: number | null;
 };
 
 export const DURUM_ADI: Record<SiparisDurum, string> = {
@@ -142,6 +152,7 @@ export function siparisBolumleri(liste: SiparisSatiri[]): BolumOzeti[] {
 export function planNormalize(r: Record<string, unknown>): PlanSatiri {
   return {
     ...(r as unknown as PlanSatiri), hafta: sayi(r.hafta), yil: sayi(r.yil), konteyner: sayi(r.konteyner), navlun: sayi(r.navlun), lokal: sayi(r.lokal),
+    free_time_gun: sayi(r.free_time_gun), transit_gun: sayi(r.transit_gun),
     sira: sayi(r.sira), hafta_baslik: typeof r.hafta_baslik === "string" && r.hafta_baslik.trim() ? r.hafta_baslik.replace(/\s+/g, " ").trim() : null,
     kalemler: Array.isArray(r.kalemler) ? (r.kalemler as PlanKalemi[]) : null,
   };
@@ -247,9 +258,14 @@ export function siparisSirala(liste: SiparisSatiri[]): SiparisSatiri[] {
   });
 }
 
-/** Hafta ici sira: Excel'deki sira (operasyonun dizdigi gibi), ardindan sistemden gelenler ETD'ye gore. */
+/**
+ * Hafta ici sira (02.12.2026, kullanici: "Rezervasyon bilgileri girildiginde ardiyesiz giris tarihi bilgisine gore
+ * siralanmali"): ARDIYESIZ GIRIS (eski -> yeni; tarihsiz en sonda), ayni gunde Excel'deki sira, sonra ETD, booking.
+ */
 export function planSirala(liste: PlanSatiri[]): PlanSatiri[] {
-  return [...liste].sort((a, b) => (a.sira ?? 1e9) - (b.sira ?? 1e9) || (a.etd || "9999").localeCompare(b.etd || "9999") || (a.booking_no || "").localeCompare(b.booking_no || ""));
+  const gun = (x: string | null) => (x ? x.slice(0, 10) : "9999");
+  return [...liste].sort((a, b) => gun(a.ardiyesiz_giris).localeCompare(gun(b.ardiyesiz_giris)) || (a.sira ?? 1e9) - (b.sira ?? 1e9)
+    || gun(a.etd).localeCompare(gun(b.etd)) || (a.booking_no || "").localeCompare(b.booking_no || ""));
 }
 
 /** Saat "HH:MM" (cut-off; yerel saat UTC etiketiyle saklanir). 00:00 -> bos. */

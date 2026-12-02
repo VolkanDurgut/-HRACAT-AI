@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ClipboardList, Clock, Download, FileSpreadsheet, Hourglass, Link2, RefreshCw, Search, Ship, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock, Download, FileSpreadsheet, Hourglass, Link2, Pencil, RefreshCw, Search, Ship, Trash2, Upload } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
@@ -22,10 +22,11 @@ import { useUrlSekmesi } from "@/components/erp/use-url-sekmesi";
 import { SecilebilirOzetKarti } from "@/components/erp/ozet-karti";
 import { DAGITIM_DURUM_METNI, KILIT_METNI, type OnOdemeDagitimi } from "@/lib/on-odeme";
 import { kalanOdemeleri, kalanToplami, type BakiyeBilgisi, type KalanOdeme } from "@/lib/siparis/odeme";
-import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, type EslesmeyenSatir } from "@/lib/siparis/veri";
+import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, navlunTeklifDuzelt, type EslesmeyenSatir } from "@/lib/siparis/veri";
 import { EslesmeyenSerit } from "@/components/siparis/eslesmeyen-serit";
 import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekleyen";
-import type { BekleyenDurum, NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
+import { limanNavlunlari, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
 import { sonNavlunTeklifleriOku } from "@/lib/navlun/veri";
 import { SiparisEslestirFormu } from "@/components/siparis-eslestir";
 import { PlanExcelAktar } from "@/components/plan-excel-aktar";
@@ -451,21 +452,30 @@ function OnOdemeFormu({ s, onKapat, onKaydet, onImzali, dosyaAcilabilir, onDosya
  * ilgili basliklar ayni sutunda ust / alt satir olarak durur (ör. ACENTE / LİMAN). Excel indir 16 ayri sutun (birebir).
  */
 const PLAN_SUTUNLARI: Array<{ basliklar: string[]; genislik: string; sag?: boolean }> = [
-  { basliklar: ["MÜŞTERİ"], genislik: "13%" },
-  { basliklar: ["CİNSİ", "ÇUVAL MARKASI · AMBALAJ"], genislik: "17%" },
+  { basliklar: ["MÜŞTERİ"], genislik: "12%" },
+  { basliklar: ["CİNSİ", "ÇUVAL MARKASI · AMBALAJ"], genislik: "15%" },
   { basliklar: ["KON.AD."], genislik: "5%", sag: true },
-  { basliklar: ["VARIŞ LİMANI"], genislik: "9%" },
+  // 02.12.2026: navlun (konteyner basi) + free time / transit (Rezervasyon gir / Duzenle ile girilir)
+  { basliklar: ["VARIŞ LİMANI", "NAVLUN · FT · TT"], genislik: "11%" },
   { basliklar: ["ACENTE", "LİMAN"], genislik: "10%" },
   { basliklar: ["EKİPMAN", "BOOKING NO"], genislik: "11%" },
   { basliklar: ["BOŞ EKİPMAN ALIM TARİHİ", "ARDİYESİZ GİRİŞ"], genislik: "9%" },
   { basliklar: ["TALİMAT CUT OFF", "BEYAN CUT OFF"], genislik: "9%" },
   { basliklar: ["ETD"], genislik: "8%" },
-  { basliklar: ["GEMİ ADI", "SEFERİ"], genislik: "10%" },
+  { basliklar: ["GEMİ ADI", "SEFERİ"], genislik: "9%" },
+  { basliklar: [" "], genislik: "3%" },
 ];
 /** "2026-11-13T10:00:00+00:00" -> "13.11 10:00" (cut-off; yil hafta basligindan belli) */
 const kisaCutoff = (iso: string | null) => { const t = trTarih(iso); return t ? `${t.slice(0, 5)}${saat(iso) ? ` ${saat(iso)}` : ""}` : "—"; };
 
-function PlanTablosu({ bloklar, bugun }: { bloklar: PlanBlogu[]; bugun: string }) {
+/** "$1.780 · FT 14 · TT 28" (navlun konteyner basi) */
+const navlunOzeti = (p: PlanSatiri) => [
+  p.navlun !== null && p.navlun !== undefined ? `${p.navlun.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${paraIsareti(p.navlun_para || "USD")}` : null,
+  p.free_time_gun !== null && p.free_time_gun !== undefined ? `FT ${p.free_time_gun}` : null,
+  p.transit_gun !== null && p.transit_gun !== undefined ? `TT ${p.transit_gun}` : null,
+].filter(Boolean).join(" · ");
+
+function PlanTablosu({ bloklar, bugun, onDuzenle }: { bloklar: PlanBlogu[]; bugun: string; onDuzenle?: (p: PlanSatiri) => void }) {
   const alt = { color: TEXT_MUTED };
   const hucre = "px-2 py-1.5 align-top break-words";
   return (
@@ -507,7 +517,7 @@ function PlanTablosu({ bloklar, bugun }: { bloklar: PlanBlogu[]; bugun: string }
                       ))}
                     </td>
                     <td className={`${hucre} text-right tabular-nums text-white font-medium`}>{sayiGoster(p.konteyner)}</td>
-                    <td className={hucre} style={{ color: "#C9D1DC" }}>{p.varis_limani || "—"}</td>
+                    <td className={hucre} style={{ color: "#C9D1DC" }}>{p.varis_limani || "—"}<span className="block text-[11px] tabular-nums" style={alt} data-navlun-ozeti>{navlunOzeti(p) || "—"}</span></td>
                     <td className={hucre} style={{ color: "#C9D1DC" }}>{p.acente || "—"}<span className="block text-[11px]" style={alt}>{p.liman || "—"}</span></td>
                     <td className={hucre} style={{ color: "#C9D1DC" }}>
                       <span className="block">{p.ekipman || p.ekipman_alim_yeri || "—"}</span>
@@ -519,6 +529,12 @@ function PlanTablosu({ bloklar, bugun }: { bloklar: PlanBlogu[]; bugun: string }
                     <td className={`${hucre} tabular-nums`} style={{ color: "#C9D1DC" }}>{kisaCutoff(p.talimat_cutoff)}<span className="block" style={alt}>{kisaCutoff(p.beyan_cutoff)}</span></td>
                     <td className={`${hucre} tabular-nums font-semibold whitespace-nowrap`} style={{ color: gecti ? "#6EE7B7" : "#FFFFFF" }} data-etd>{trTarih(p.etd) || "—"}</td>
                     <td className={hucre} style={{ color: "#C9D1DC" }}>{p.gemi || "—"}<span className="block text-[11px]" style={alt}>{p.sefer || ""}</span></td>
+                    <td className="px-1 py-1.5 align-top text-right">
+                      {onDuzenle && p.kaynak !== "siparis" ? (
+                        <button type="button" onClick={() => onDuzenle(p)} title="Rezervasyonu düzenle (navlun, free time, transit, tarihler)" data-plan-duzenle
+                          className="p-1 rounded hover:bg-white/[0.06] hover:text-white" style={alt}><Pencil size={13} /></button>
+                      ) : null}
+                    </td>
                   </tr>
                 </tbody>
               );
@@ -559,6 +575,8 @@ function SiparisIcerik() {
   const [siparisAktarAcik, setSiparisAktarAcik] = useState(false);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [eslestirilecek, setEslestirilecek] = useState<SiparisSatiri | null>(null);
+  // 02.12.2026 Rezervasyon gir / Duzenle penceresi (bekleyen satir ya da plan satiri)
+  const [rezPencere, setRezPencere] = useState<PlanSatiri | null>(null);
   // "BL eksik" karti seridi acar (bu satirlar Excel'de yesil ama BL'siz; planda eski haftalarda kalir)
   const [eslesmeyenAcik, setEslesmeyenAcik] = useState<boolean | null>(null);
   const bugun = bugunIst();
@@ -623,6 +641,18 @@ function SiparisIcerik() {
     if (sekme !== "plan" || navlunTeklifleri !== null) return;
     sonNavlunTeklifleriOku().then(setNavlunTeklifleri).catch(() => setNavlunTeklifleri(null));
   }, [sekme, navlunTeklifleri]);
+
+  // 02.12.2026: "Son navlun teklifleri" duzeltmesi; teklif listesi yeniden okunur (panel + pencere ayni listeyi kullanir)
+  const teklifDuzeltFn = async (id: string, tutar: number, freeTime: number | null, transit: string | null) => {
+    const r = await navlunTeklifDuzelt(id, tutar, freeTime, transit);
+    setNavlunTeklifleri(await sonNavlunTeklifleriOku());
+    setBilgi(r.degisti ? "Navlun teklifi güncellendi; navlun değerlendirmesi yeniden hesaplanıyor." : "Teklifte değişiklik yok.");
+  };
+  const rezKaydedildi = (mesaj: string, tur: "success" | "error") => {
+    setRezPencere(null);
+    if (tur === "success") { setHata(null); setBilgi(mesaj); } else { setBilgi(null); setHata(mesaj); }
+    yukle();
+  };
 
   const onOdemeKaydetFn = async (s: SiparisSatiri, tutar: number, para: string, tarih: string, ek: { oran: number | null; karsilik: number | null }): Promise<string | null> => {
     if (!s.proforma_no) return "Proforma no yok.";
@@ -842,8 +872,14 @@ function SiparisIcerik() {
                 <PlanExcelAktar onKapat={() => setAktarAcik(false)} onAktarildi={(m) => { setAktarAcik(false); setBilgi(m); setPlanTum(true); yukle(); }} />
               )}
               <RezervasyonBekleyenPaneli satirlar={bekleyenPlan} siparisler={siparisler} kalanlar={kalanlar} teklifler={navlunTeklifleri}
-                durumlar={bekleyenDurumlari} bugun={bugun} yetkili={isaretleyebilir} />
-              {planBloklariGorunen.length ? <PlanTablosu bloklar={planBloklariGorunen} bugun={bugun} /> : !bekleyenPlan.length ? <EmptyState icon={<Ship size={40} />} title="Planlı yükleme yok" /> : null}
+                durumlar={bekleyenDurumlari} bugun={bugun} yetkili={isaretleyebilir}
+                onRezervasyonGir={isaretleyebilir ? setRezPencere : undefined} onTeklifDuzelt={isaretleyebilir ? teklifDuzeltFn : undefined} />
+              {planBloklariGorunen.length ? <PlanTablosu bloklar={planBloklariGorunen} bugun={bugun} onDuzenle={isaretleyebilir ? setRezPencere : undefined} /> : !bekleyenPlan.length ? <EmptyState icon={<Ship size={40} />} title="Planlı yükleme yok" /> : null}
+              {rezPencere && (
+                <PlanRezervasyonPenceresi satir={rezPencere} onKapat={() => setRezPencere(null)} onKaydedildi={rezKaydedildi}
+                  durum={rezPencere.proforma_no && bekleyenDurumlari ? bekleyenDurumlari.get(rezPencere.proforma_no) || null : null}
+                  navlunlar={navlunTeklifleri ? limanNavlunlari(navlunTeklifleri, rezPencere.varis_limani) : []} />
+              )}
             </>
           )}
         </>

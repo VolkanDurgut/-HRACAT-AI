@@ -43,8 +43,39 @@ kesin doğru okuyamıyorsak manuel kalır." Mühür fotoğrafı da istenir (kull
   --project-ref <ref>` (verify_jwt AÇIK; anon anahtarla çağrılır). `GEMINI_API_KEY` mevcut secret.
 - Deploy sonrası `get_edge_function` çıktısı repo ile karşılaştırılır.
 
+## v2 (02.12.2026): filo + iç piyasa + hız
+Kullanıcı: "Araç 1 gibi gözükmesin. Bizim kendi kaydettiğimiz plakalar gözüksün. Plaka ve isim soyisim bilgisi ile sisteme
+plaka kaydedilebilir; kayıttan sonra araç atanmaya müsait hale gelecek. 8 aracımız orada olsun, altta açık konteyner ve
+iç piyasa işleri olsun, oraya sürükleyelim. İç piyasa alış ve satış iş emirlerine ve varsa aktif gemi sevkiyatına da
+araç atanabilmeli." Migration `20261202120000_arac_atama_filo.sql` + `20261202130000_arac_atama_kantar_dorse.sql` (CANLIDA).
+- **Zaman aşımı düzeltmesi:** eski `arac_atama_plan_adedi` / `tamamla` her booking için `yukleme_plani_veri`'yi (~1 sn,
+  sipariş listesi dahil) çağırıyordu → "canceling statement due to statement timeout". Yeni `arac_atama_plan(şirket)`
+  yalnız `sevkiyat_plani` + `rezervasyonlar` okur (aynı kurallar; 236 booking'de eski hesapla birebir — EXCEPT 0/0);
+  `arac_atama_veri` planı bir kez okur, kalan satırda hesaplanır. Ölçüm (lojistik yetkisiyle): ~0,27 sn.
+- **Filo `arac_filosu`:** çekici plaka, dorse plaka, şoför ad soyad, telefon (WhatsApp için, isteğe bağlı), 2x, aktif.
+  Plakalar veride, repoda yok. Yeni kayıt `arac_filo_kaydet` (plaka + ad soyad zorunlu; silme yok, pasif). Şoför adı
+  boş araç ATANAMAZ ("Kaydı tamamla"). İlk 8 kayıt 30.11 / 01.12 alış e-irsaliyelerindeki (resmi belge) plaka–dorse–şoför
+  eşleşmesinden açıldı; bir araçta irsaliye yok → ad/dorse boş, kullanıcı tamamlar. TCKN SAKLANMAZ. Eski boş
+  `plakalar` tablosuna dokunulmadı.
+- **Atama `arac_atama_ata`:** filo aracı → ihracat booking'i (eski kurallar: plan adedi, kalan, 2x yalnız 2x
+  işaretli araçta) ya da iç piyasa: `ic_alis_siparisleri` (açık), `ic_is_emirleri` (açık; nakliye alıcıdaysa panelde
+  sarı not, atama serbest — kullanıcı isteği), `ic_gemi_tahliyeleri` (durum açık). Aynı araç aynı güne aynı işe iki kez
+  atanamaz. `arac_atamalari`: `filo_id`, `plaka`, `ic_kaynak` (alis/satis/gemi), `ic_kaynak_id` + CHECK.
+- **Tamamla:** link (token) yalnız ihracat atamasına; iç piyasa link almadan gönderilir (doğrulama kantar). Grup metni
+  ihracat + İÇ PİYASA bölümleri, plakayla; satışta müşteri adı yazılmaz. Şoföre mesaj: telefon kayıtlıysa doğrudan
+  `wa.me/<numara>`, yoksa kişi seçici.
+- **Kantar:** kantar bazı tartımlarda çekici yerine DORSE plakasını yazıyor (01.12 irsaliyeleriyle doğrulandı) → filo
+  kartındaki "Kantar n tartım" çekici VEYA dorse ile eşleşir.
+- **Şoför ekranı:** başlıkta plaka (`ekipman_token_bilgi.plaka`; edge değişmedi, aynen iletir).
+- Canlı doğrulama (geri alınan işlem, lojistik yetkisiyle): 2x ihracat, fazla atama reddi, isimsiz araç reddi, çift
+  atama reddi, alış / satış / gemi ataması, iç piyasada 2x reddi, tamamla (ihracata token, iç piyasaya yok), depo,
+  şoför ekranında plaka. Fonksiyon gövdeleri repo ile md5 birebir.
+
 ## Açık / sonraki faz
 - Gece yedeği (`yedekleme-gonder`) tablo listesine `arac_atamalari`, `arac_atama_depolari`, `ekipman_bildirimleri`
   eklenmeli (edge yeniden yüklenir).
-- Faz 2: kantar DBA eşleşme rozeti / uyuşmazlık alarmı, dara çapraz kontrolü; iç piyasa sekmesi (kantar fişi fotoğrafı).
+- Faz 2: kantar DBA eşleşme rozeti / uyuşmazlık alarmı, dara çapraz kontrolü; iç piyasa atamasında kantar tartımı ↔
+  irsaliye eşleşmesi (atanan plaka + gün). Panel filosu `panel_filo_durumu` (tahmini filo) yerine `arac_filosu`'na
+  bağlanabilir.
+- Gece yedeği listesine `arac_filosu` da eklenmeli.
 - Faz 3: müşteriye durum mesajları.

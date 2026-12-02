@@ -13,10 +13,10 @@ import { useParams } from "next/navigation";
 import { AlertTriangle, Camera, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { GENEL, GenelKart, GenelSayfaCerceve } from "@/components/genel-sayfa-cerceve";
 import { ekipmanCagir, fotografiKucult, fotografYukle, tokenGecerli } from "@/lib/arac-atama/genel-api";
-import { GIDA_HATIRLATMA, ekipmanMetni, trTarih } from "@/lib/arac-atama/kurallar";
+import { GIDA_HATIRLATMA, aracEtiketi, ekipmanMetni, trTarih } from "@/lib/arac-atama/kurallar";
 
 type Bildirim = { id: string; sefer: number; sira: number; durum: string; foto: number };
-type Bilgi = { booking_no: string; tarih: string; kapasite: 1 | 2; depo: string | null; arac_no: number; gecerli: boolean; kalan: number; bildirimler: Bildirim[] };
+type Bilgi = { booking_no: string; tarih: string; kapasite: 1 | 2; depo: string | null; arac_no: number; plaka?: string | null; gecerli: boolean; kalan: number; bildirimler: Bildirim[] };
 
 const FOTO_SAYISI = 3;
 
@@ -93,7 +93,7 @@ export default function EkipmanSayfasi() {
   const tamamlandi = !aktif && biten > 0;
 
   return (
-    <GenelSayfaCerceve ust={`Araç ${bilgi.arac_no} · ${trTarih(bilgi.tarih)}`} satisSatiri={false}>
+    <GenelSayfaCerceve ust={`${aracEtiketi(bilgi)} · ${trTarih(bilgi.tarih)}`} satisSatiri={false}>
       <input ref={girdi} type="file" accept="image/*" capture="environment" className="hidden" onChange={fotoSecildi} />
       <div className="space-y-4">
         <GenelKart>

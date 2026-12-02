@@ -28,7 +28,7 @@ dosyasına yazılır; kök yalnız proje çapındaki kurallar için büyür.
 - `docs/claude/altyapi.md` — Supabase güvenlik kararları, DB kontrolleri, log, kapasite,
   felaket kurtarma, depo temizliği, sürümler / Dependabot, replikasyon, kimlik doğrulama ve
   kullanıcı hesapları, mobil kaydırma, Sorun Bildir, yazı animasyonu, Kullanım Kılavuzu.
-- `docs/claude/arac-atama.md` — Araç Atama Paneli (/arac-atama, kamyon sürükle-bırak, 2x, depo), şoför ekipman
+- `docs/claude/arac-atama.md` — Araç Atama Paneli (/arac-atama, filo plakaları + şoför kaydı, sürükle-bırak ihracat / iç piyasa alış-satış / gemi, 2x, depo), şoför ekipman
   ekranı (/ekipman/[token]), fotoğraf okuma (yalnız öneri) ve konteyner onayı (ISO 6346, ofis onayı).
 - Ayrıca: `docs/felaket-kurtarma.md` (kurulum kılavuzu), `docs/kantar-dba-otomatik.md`.
 

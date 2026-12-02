@@ -3,7 +3,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atanabilir, ekipmanLinki, grupMesaji, soforMesaji, urunFarkli, whatsappAdresi } from "@/lib/arac-atama/kurallar";
+import { aracDurumu, aracEtiketi, atanabilir, ekipmanLinki, grupMesaji, icSoforMesaji, ilerleme, soforMesaji, tonMetni, urunFarkli, whatsappAdresi } from "@/lib/arac-atama/kurallar";
 
 const yukle = (ad: string) => import(new URL(`../supabase/functions/_shared/${ad}.ts`, import.meta.url).href);
 
@@ -17,24 +17,67 @@ test("atanabilir: kalan - acik arac kapasitesi; fotograf gonderen aracin doldurd
   assert.equal(atanabilir({ anahtar: "BK1000001", kalan: 1 }, [{ anahtar: "BK1000001", kapasite: 2, bildirim: 0 }]), 0);
 });
 
-test("grup mesaji: depo depo, booking ve arac; link ve musteri yok; 2x gorunur", () => {
+test("grup mesaji: plakayla; depo depo booking, ic piyasa ayri; link ve ihracat musterisi yok; 2x gorunur", () => {
+  const ihr = (o: { anahtar: string; arac_no: number; kapasite: 1 | 2; depo: string | null; plaka: string | null }) =>
+    ({ ...o, booking_no: o.anahtar, tur: "ihracat" as const, ic_kaynak: null, ic_kaynak_id: null });
   const m = grupMesaji("2026-12-03", [
-    { anahtar: "BK1000001", booking_no: "BK1000001", arac_no: 2, kapasite: 2, depo: "ORNEK DEPO A" },
-    { anahtar: "BK1000001", booking_no: "BK1000001", arac_no: 1, kapasite: 1, depo: "ORNEK DEPO A" },
-    { anahtar: "BK2000002", booking_no: "BK2000002", arac_no: 3, kapasite: 1, depo: null },
-  ], [{ anahtar: "BK2000002", depo_elle: null, depo_plan: "ORNEK DEPO B" }]);
-  assert.match(m, /03\.12\.2026 EKİPMAN ALIMI/);
-  assert.match(m, /3 araç · 4 konteyner/);
-  assert.match(m, /\*ORNEK DEPO A\*\n• Booking BK1000001: 3 × 20' → Araç 1, Araç 2 \(2x\)/);
-  assert.match(m, /\*ORNEK DEPO B\*\n• Booking BK2000002: 1 × 20' → Araç 3/);
+    ihr({ anahtar: "BK1000001", arac_no: 2, kapasite: 2, depo: "ORNEK DEPO A", plaka: "34TST002" }),
+    ihr({ anahtar: "BK1000001", arac_no: 1, kapasite: 1, depo: "ORNEK DEPO A", plaka: "34TST001" }),
+    ihr({ anahtar: "BK2000002", arac_no: 3, kapasite: 1, depo: null, plaka: null }),
+    { anahtar: "AS-2099-0001", booking_no: "AS-2099-0001", arac_no: 4, kapasite: 1, depo: null, plaka: "34TST004", tur: "ic_piyasa", ic_kaynak: "alis", ic_kaynak_id: "i1" },
+    { anahtar: "AS-2099-0001", booking_no: "AS-2099-0001", arac_no: 5, kapasite: 1, depo: null, plaka: "34TST005", tur: "ic_piyasa", ic_kaynak: "alis", ic_kaynak_id: "i1" },
+    { anahtar: "IE-2099-0002", booking_no: "IE-2099-0002", arac_no: 6, kapasite: 1, depo: null, plaka: "34TST006", tur: "ic_piyasa", ic_kaynak: "satis", ic_kaynak_id: "i2" },
+  ], [{ anahtar: "BK2000002", depo_elle: null, depo_plan: "ORNEK DEPO B" }], [
+    { kaynak: "alis", id: "i1", no: "AS-2099-0001", urun: "Buğday", yer: "KURGU DEPO", karsi: "KURGU AJANS" },
+    { kaynak: "satis", id: "i2", no: "IE-2099-0002", urun: "Kepek", yer: "Fabrika Teslim", karsi: "KURGU MUSTERI A.S." },
+  ]);
+  assert.match(m, /03\.12\.2026 ARAÇ PLANI/);
+  assert.match(m, /EKİPMAN ALIMI\* · 4 konteyner/);
+  assert.match(m, /_ORNEK DEPO A_\n• Booking BK1000001: 3 × 20' → 34 TST 001, 34 TST 002 \(2x\)/);
+  assert.match(m, /_ORNEK DEPO B_\n• Booking BK2000002: 1 × 20' → Araç 3/);
+  assert.match(m, /\*İÇ PİYASA\*\n• Alış AS-2099-0001 · Buğday · KURGU AJANS · KURGU DEPO → 34 TST 004, 34 TST 005/);
+  assert.match(m, /• Satış IE-2099-0002 · Kepek · Fabrika Teslim → 34 TST 006/);
+  assert.doesNotMatch(m, /KURGU MUSTERI/);
   assert.doesNotMatch(m, /https?:\/\//);
   assert.equal(grupMesaji("2026-12-03", [], []), "");
 });
 
-test("sofor mesaji ve WhatsApp adresi: numara yoksa kisi secici", () => {
+test("yalniz ic piyasa: fotograf notu yok", () => {
+  const m = grupMesaji("2026-12-03", [{ anahtar: "GEMI_TEST", booking_no: "MV KURGU", arac_no: 1, kapasite: 1, depo: null, plaka: "34TST001", tur: "ic_piyasa", ic_kaynak: "gemi", ic_kaynak_id: "g1" }], [],
+    [{ kaynak: "gemi", id: "g1", no: "MV KURGU", urun: "Buğday", yer: "KURGU LIMAN", karsi: null }]);
+  assert.match(m, /• Gemi sevkiyatı MV KURGU · Buğday · KURGU LIMAN → 34 TST 001/);
+  assert.doesNotMatch(m, /Fotoğraf/);
+});
+
+test("arac etiketi, atanabilirlik, ilerleme ve ton metni", () => {
+  assert.equal(aracEtiketi({ plaka: "34TST123", arac_no: 7 }), "34 TST 123");
+  assert.equal(aracEtiketi({ plaka: null, arac_no: 7 }), "Araç 7");
+  assert.deepEqual(aracDurumu({ aktif: true, sofor_ad: "KURGU SOFOR" }), { atanabilir: true, neden: null });
+  assert.equal(aracDurumu({ aktif: true, sofor_ad: null }).atanabilir, false);
+  assert.equal(aracDurumu({ aktif: true, sofor_ad: "  " }).neden, "Şoför adı soyadı eksik");
+  assert.equal(aracDurumu({ aktif: false, sofor_ad: "KURGU SOFOR" }).neden, "Pasif");
+  assert.equal(ilerleme({ hedef_kg: 200000, gerceklesen_kg: 50000 }), 25);
+  assert.equal(ilerleme({ hedef_kg: 1000, gerceklesen_kg: 5000 }), 100);
+  assert.equal(ilerleme({ hedef_kg: null, gerceklesen_kg: 5 }), null);
+  assert.equal(tonMetni(950), "950 kg");
+  assert.equal(tonMetni(162220), "162,2 t");
+  assert.equal(tonMetni(null), "—");
+});
+
+test("ic piyasa sofor mesaji: link yok; satista karsi taraf yazilmaz", () => {
+  const a = { tarih: "2026-12-03", booking_no: "IE-2099-0002", arac_no: 1, plaka: "34TST001", ic_kaynak: "satis" as const };
+  const m = icSoforMesaji(a, { urun: "Kepek", yer: "Fabrika Teslim", karsi: "KURGU MUSTERI A.S." });
+  assert.match(m, /^34 TST 001 · 03\.12\.2026\nSatış: IE-2099-0002/);
+  assert.doesNotMatch(m, /KURGU MUSTERI|https?:/);
+  const b = icSoforMesaji({ ...a, ic_kaynak: "alis", booking_no: "AS-2099-0001" }, { urun: "Buğday", yer: "KURGU DEPO", karsi: "KURGU AJANS" });
+  assert.match(b, /Yükleme: KURGU AJANS/);
+});
+
+test("sofor mesaji ve WhatsApp adresi: plaka basta; numara yoksa kisi secici", () => {
   const link = ekipmanLinki("https://ornek.example/", "0123456789abcdef0123456789abcdef");
   assert.equal(link, "https://ornek.example/ekipman/0123456789abcdef0123456789abcdef");
-  const m = soforMesaji({ tarih: "2026-12-03", booking_no: "BK1000001", arac_no: 2, kapasite: 2, depo: "ORNEK DEPO A" }, link);
+  const m = soforMesaji({ tarih: "2026-12-03", booking_no: "BK1000001", arac_no: 2, kapasite: 2, depo: "ORNEK DEPO A", plaka: "34TST002" }, link);
+  assert.match(m, /^34 TST 002 · 03\.12\.2026/);
   assert.match(m, /Ekipman: 2 × 20' \(İKİ KONTEYNER\)/);
   assert.ok(m.endsWith(link));
   assert.ok(whatsappAdresi("a b").startsWith("https://wa.me/?text=a%20b"));

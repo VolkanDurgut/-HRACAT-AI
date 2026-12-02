@@ -1,16 +1,17 @@
 /**
  * 02.12.2026: Ic Piyasa > Siparis Formu Olustur - PDF uretici mevcut okuyucuyla gidis-donus, taslak kurallari, gelen
- * formu uygulama / karsilastirma. Veriler KURGUDUR (gercek musteri adi yok).
+ * formu uygulama / karsilastirma. 03.12.2026: PDF = Excel sablonu (konum + metin). Veriler KURGUDUR.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { siparisFormuPdfOlustur } from "@/lib/ic-piyasa/siparis-formu-pdf";
-import { siparisFormunuOku, type MetinParcasi, type SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
+import { pdfBilgiMetni, siparisFormunuOku, type MetinParcasi, type SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import {
   VARSAYILAN_KOSULLAR,
   VARSAYILAN_OZELLIKLER,
   bosTaslak,
   fiyatMetni,
+  formDosyaAdi,
   formFarklari,
   formNoBul,
   formOzeti,
@@ -51,8 +52,8 @@ const ORNEK: PdfVerisi = {
   notlar: null,
 };
 
-async function parcalar(veri: PdfVerisi, taslak = false): Promise<MetinParcasi[]> {
-  const doc = siparisFormuPdfOlustur(veri, { taslak });
+async function parcalar(veri: PdfVerisi): Promise<MetinParcasi[]> {
+  const doc = siparisFormuPdfOlustur(veri);
   const bayt = new Uint8Array(doc.output("arraybuffer"));
   const { getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(bayt);
@@ -63,8 +64,20 @@ async function parcalar(veri: PdfVerisi, taslak = false): Promise<MetinParcasi[]
     .map((i) => ({ metin: i.str as string, x: i.transform![4], y: i.transform![5] }));
 }
 
-async function geriOku(veri: PdfVerisi, taslak = false): Promise<SiparisFormuOkuma> {
-  const s = siparisFormunuOku(await parcalar(veri, taslak));
+/** Tum sayfalarin metni (sirali) */
+async function tumMetin(doc: ReturnType<typeof siparisFormuPdfOlustur>): Promise<string> {
+  const { getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(doc.output("arraybuffer")));
+  const parcalar: string[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    parcalar.push((c.items as { str?: string }[]).map((x) => x.str || "").join(" "));
+  }
+  return parcalar.join(" ").replace(/\s+/g, " ");
+}
+
+async function geriOku(veri: PdfVerisi): Promise<SiparisFormuOkuma> {
+  const s = siparisFormunuOku(await parcalar(veri));
   if (!s.tamam) throw new Error(s.hata);
   return s.veri;
 }
@@ -118,22 +131,90 @@ describe("Sipariş formu PDF -> mevcut okuyucu (gidiş-dönüş)", () => {
     assert.deepEqual(o.ozellikler, []);
   });
 
-  it("şablonda olmayan ürün (Kavuz) işaretlenir ve okunur; taslak etiketi okumayı bozmaz", async () => {
-    const o = await geriOku({ ...ORNEK, urun: "Kavuz", urun_ozellikleri: [{ ad: "Rutubet", deger: "%12 En Çok" }] }, true);
+  it("şablonda olmayan ürün (Kavuz) işaretlenir ve okunur", async () => {
+    const o = await geriOku({ ...ORNEK, urun: "Kavuz", urun_ozellikleri: [{ ad: "Rutubet", deger: "%12 En Çok" }] });
     assert.equal(o.urun, "Kavuz");
     assert.deepEqual(o.ozellikler, [{ ad: "Rutubet", deger: "%12 En Çok" }]);
   });
 
-  it("çok özellikli form (20 satır) tek sayfada okunur", async () => {
+  it("çok özellikli form (20 satır): sol tablo uzar, ilk sayfadan okunur, kapanış gerçek sayfa sayısını yazar", async () => {
     const oz = Array.from({ length: 20 }, (_, i) => ({ ad: `Özellik ${i + 1}`, deger: `%${i + 1} En Çok` }));
     const o = await geriOku({ ...ORNEK, urun_ozellikleri: oz });
     assert.deepEqual(o.ozellikler, oz);
     assert.equal(o.vadeGun, 30);
+    const doc = siparisFormuPdfOlustur({ ...ORNEK, urun_ozellikleri: oz });
+    const n = doc.getNumberOfPages();
+    assert.equal(n, 2);
+    const metin = await tumMetin(doc);
+    assert.ok(metin.includes(`İş bu Sipariş Formu ${n} sayfadan ibaret`), "kapanış sayfa sayısı");
+    for (let i = 1; i <= VARSAYILAN_KOSULLAR.length; i++) assert.ok(metin.includes(`${i}.`), `madde ${i}`);
   });
 
-  it("form numarası PDF metninde yer alır", async () => {
+  it("form numarası sayfada YOK (şablon değişmez); PDF bilgisinde ve dosya adında var", async () => {
     const p = await parcalar(ORNEK);
-    assert.equal(formNoBul(p.map((x) => x.metin).join(" ")), "SF-2026-0007");
+    assert.equal(formNoBul(p.map((x) => x.metin).join(" ")), null);
+    const blob = new Blob([siparisFormuPdfOlustur(ORNEK).output("arraybuffer")], { type: "application/pdf" });
+    assert.equal(formNoBul(await pdfBilgiMetni(blob)), "SF-2026-0007");
+    assert.equal(formNoBul(formDosyaAdi("SF-2026-0007", ORNEK.alici_unvan, ORNEK.urun, ORNEK.form_tarihi)), "SF-2026-0007");
+  });
+});
+
+/**
+ * Orijinal Excel sablonundaki konumlar (pt; x = sol, y = taban cizgisi sayfanin ustunden) - "sablon degismemeli".
+ * Olcum: gercek sablon PDF'i pdf.js ile (03.12.2026). Ayni etiketler ayni yerde durmali.
+ */
+const SABLON_KONUMLARI: [string, number, number][] = [
+  ["TARİH", 431.5, 63.4],
+  ["SİPARİŞ FORMU", 236.3, 101.5],
+  ["ALICI FİRMA ADI", 21.4, 117.1],
+  ["ADRES", 21.1, 135.4],
+  ["VERGİ DAİRESİ-VERGİ NO/T.C. NO", 20.9, 155.3],
+  ["YETKİLİ KİŞİ", 21.4, 170.7],
+  ["İLETİŞİM BİLGİLERİ", 20.6, 184.6],
+  ["ÜRÜN CİNSİ", 250.4, 216.8],
+  ["BUĞDAY", 49.0, 233.6],
+  ["K.BUĞDAY", 140.2, 233.6],
+  ["BONKALİT", 260.8, 233.6],
+  ["KEPEK", 387.3, 233.6],
+  ["ÜRÜN ÖZELLİKLERİ", 74.7, 267.2],
+  ["SEVKİYAT VE ÖDEME BİLGİLERİ", 361.3, 266.9],
+  ["Rutubet", 20.2, 283.8],
+  ["Nişasta", 20.2, 413.9],
+  ["Ürün Miktarı :", 306.8, 283.3],
+  ["Ürün Fiyatı :", 306.8, 300.1],
+  ["Ürün Nakliyesi :", 306.8, 316.9],
+  ["Teslim Yeri :", 306.8, 330.6],
+  ["Sevk Adresi :", 306.8, 351.2],
+  ["Teslim Süresi :", 306.8, 373.3],
+  ["Ödeme :", 306.8, 393.7],
+  ["Vadeli ise :", 306.8, 413.4],
+  ["SİPARİŞ FORMU DİĞER KOŞULLAR", 191.5, 444.4],
+  ["SATICI", 98.9, 704.9],
+  ["ALICI", 429.8, 704.9],
+  ["UNEX GIDA SAN. VE TİC. LTD. ŞTİ.", 45.9, 719.0],
+  ["UNEX GIDA SAN VE TIC. LTD. STI.", 21.4, 796.3],
+];
+
+describe("Sipariş formu PDF = Excel şablonu (değişmez)", () => {
+  it("tek sayfa; etiketler orijinal konumlarında (±2,5 pt)", async () => {
+    assert.equal(siparisFormuPdfOlustur(ORNEK).getNumberOfPages(), 1);
+    const p = await parcalar(ORNEK);
+    const SY = 841.89;
+    for (const [metin, x, y] of SABLON_KONUMLARI) {
+      const b = p.find((q) => q.metin.trim() === metin);
+      assert.ok(b, `"${metin}" yok`);
+      assert.ok(Math.abs(b.x - x) <= 2.5 && Math.abs(SY - b.y - y) <= 2.5, `"${metin}" konumu (${b.x.toFixed(1)}, ${(SY - b.y).toFixed(1)}) ≠ şablon (${x}, ${y})`);
+    }
+  });
+
+  it("koşullar, kapanış ve özellik değerleri şablon metniyle harfi harfine; sayfada şablon dışı metin yok", async () => {
+    const metin = await tumMetin(siparisFormuPdfOlustur(ORNEK));
+    assert.ok(metin.includes("Tekirdağ İstinaf mahkemeleri yetkilidir."), "6. madde");
+    assert.ok(metin.includes("İş bu Sipariş Formu 1 sayfadan ibaret olup 1 nusha olarak taraflarca imzalandıktan sonra yürürlüğe girecektir."));
+    assert.ok(metin.includes("Aslı Satıcıda kalacak kopyası Alıcıya verilicektir."));
+    assert.ok(metin.includes("% 0,02 mg/kg(ppm) En Çok"));
+    assert.ok(metin.includes("✔"), "seçim işareti ✔");
+    for (const yok of ["SF-2026-0007", "TASLAK", "30 kg Çuval", "Kaşe / İmza", "FORM NO"]) assert.ok(!metin.includes(yok), `şablonda olmayan: ${yok}`);
   });
 });
 

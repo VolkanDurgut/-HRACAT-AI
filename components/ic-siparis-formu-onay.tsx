@@ -9,7 +9,6 @@ import { telefonNormallestir, type IcMusteri } from "@/lib/ic-piyasa/is-emri";
 import { icMusteriKartiOlustur, siparisFormuIsEmriAc } from "@/lib/ic-piyasa/siparis-formu-veri";
 import { musteriEsle, musteriMukerrer } from "@/lib/ic-piyasa/siparis-formu";
 import { formDosyaAdi, formFarklari, formOzeti, type KayitVerisi, type SiparisFormuKaydi } from "@/lib/ic-piyasa/siparis-formu-olustur";
-import { siparisFormuPdfBlob } from "@/lib/ic-piyasa/siparis-formu-pdf";
 import { pdfeCevir, type GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
 import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import { IcGelenFormPaneli } from "@/components/ic-gelen-form-paneli";
@@ -114,7 +113,7 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
       const ad = formDosyaAdi(form.form_no, form.alici_unvan, form.urun, form.form_tarihi);
       const dosya = imzali
         ? await pdfeCevir(imzali.dosya)
-        : new File([siparisFormuPdfBlob({ ...(form as unknown as KayitVerisi), form_no: form.form_no })], ad, { type: "application/pdf" });
+        : new File([(await import("@/lib/ic-piyasa/siparis-formu-pdf")).siparisFormuPdfBlob({ ...(form as unknown as KayitVerisi), form_no: form.form_no })], ad, { type: "application/pdf" });
       const r = await siparisFormuIsEmriAc({
         companyId, formId: form.id, musteriId, dosya, imzali: !!imzali,
         ad: imzali ? imzali.dosya.name.replace(/\.[^.]+$/, ".pdf") : ad,

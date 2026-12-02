@@ -102,34 +102,43 @@ export const VADE_ONERILERI = [7, 15, 30, 45, 60];
 
 /** Urun ozellikleri varsayilani (sablondaki Razmol degerleri; diger urunlerde son formdan / bos) */
 export const VARSAYILAN_OZELLIKLER: Record<string, { ad: string; deger: string }[]> = {
+  // Sablondaki yazimla BIREBIR (03.12.2026; "sablon degismemeli")
   Razmol: [
     { ad: "Rutubet", deger: "%13 En Çok" },
     { ad: "Protein", deger: "%12 En Az" },
     { ad: "Ham Selüloz", deger: "%9 En Çok" },
     { ad: "Ham Kül", deger: "%6 En Çok" },
     { ad: "HCL'de Çözülmeyen Kül", deger: "%0,5 En Çok" },
-    { ad: "Yabancı Madde", deger: "%1 En Çok" },
-    { ad: "Aflatoksin", deger: "%0,02 mg/kg (ppm) En Çok" },
+    { ad: "Yabancı Madde", deger: "% 1 En Çok" },
+    { ad: "Aflatoksin", deger: "% 0,02 mg/kg(ppm) En Çok" },
     { ad: "Nişasta", deger: "%20 En Az" },
   ],
 };
 
-/** Sablondaki "SIPARIS FORMU DIGER KOSULLAR" maddeleri (yazim hatalari duzeltildi, anlam ayni) */
+/**
+ * Sablondaki "SIPARIS FORMU DIGER KOSULLAR" maddeleri - HARFI HARFINE (03.12.2026, kullanici: "siparis bildirim formu
+ * sablonu degismemeli"). Imla / ifade DUZELTILMEZ (sozlesme metni; ornegin 6. madde "Tekirdağ İstinaf mahkemeleri").
+ * Kullanici formda maddeyi degistirebilir; varsayilan budur.
+ */
 export const VARSAYILAN_KOSULLAR: string[] = [
-  "Nakliye esnasında oluşan kayıplar %0,3'ün üzerinde ise ürün bedeli nakliyeciden kesilir. Satıcıdan herhangi bir ücret talebinde bulunulamaz.",
-  "Alıcı Firma sipariş formu şartlarına uymaz ise Satıcı siparişi tek taraflı fesih etme yetkisine sahiptir.",
+  "Nakliye esnasında oluşan kayıplar % 0,3 ün üzerinde ise ürün bedeli nakliyeciden kesilir. Satıcıdan herhangi bir ücret talebinde bulunamaz.",
+  "Alıcı Firma Sipariş formu şartlarına uymaz ise Satıcı Siparişi tek taraflı fesih etme yetkisine sahiptir.",
   "Satıcı Firma, Alıcı Firmaya önceden bildirmek ve mutabık kalmak koşulu ile ürün teslim tarih ve sürelerinde değişiklik yapabilir. Bununla ilgili Alıcı Firma herhangi bir ücret talebinde bulunamaz.",
-  "Faturalandırılması yapılan ürünlerin sipariş formunda belirlenen süre içerisinde ödemesi yapılmaz ise Satıcı kalan sevkiyatları durdurmakla birlikte kalan miktarın ödemesini Alıcıdan talep edebilir.",
-  "Mücbir haller dışında (sel, deprem, heyelan, yangın, savaş sebebi ile seferberlik ilanı ve OHAL durumları) ürünü almaktan imtina eden Alıcı, kalan miktarları tüm fer'ileri ile birlikte Alıcıya 20 iş günü içerisinde nakden ödeyecektir.",
-  "Bu sipariş formunun uygulanmasında ve yorumundan doğacak tüm uyuşmazlıklarda tarafların defter kayıtları esas alınacaktır. Uyuşmazlıkların giderilmesinde Tekirdağ mahkemeleri yetkilidir.",
-  "Borsa tescili Satıcı tarafından yapılacaktır.",
-  "Ürün kendine özgü tat, koku ve renkte olmalıdır. Küflenmiş, yanmış veya böceklenmiş olmamalıdır.",
-  "Vadesinde ödenmeyen faturalar için aylık %7 vade farkı uygulanacaktır.",
-  "İşbu siparişe konu fatura ödemesi sipariş formunda belirtilen para birimi cinsinden ödenecektir. Başka bir para birimi ile ödenmesi durumunda oluşacak farkın müşteriye yansıtılması Satıcının uhdesindedir.",
+  "Faturalandırılması yapılan ürünlerin Sipariş formunda belirlenen süre içerisinde ödemesi yapılmaz ise satıcı kalan sevkiyatları durdurmakla birlikte kalan miktarın ödemesini Alıcıdan talep edebilir.",
+  "Mücbir Haller dışında (Sel, Deprem, Heyelan, Yangın, Savaş sebebi ile seferberlik ilanı ve Ohal durumları)Ürünü almaktan imtina eden Alıcı Kalan miktarları tüm fer’leri ile birlikte Alıcıya 20 işgünü içerisinde nakden ödeyecektir.",
+  "Bu sipariş formunda uygulanmasında ve yorumundan doğacak tüm uyuşmazlıklarda tarafların defter kayıtları esas alınacaktır. Uyuşmazlıkların giderilmesinde Tekirdağ İstinaf mahkemeleri yetkilidir.",
+  "Borsa Tescili satıcı Tarafından yapılacaktır.",
+  "Ürün kendine özgü tat , koku ve renkte olmalıdır. Küflenmiş, yanmış veya böceklenmiş olmamalıdır.",
+  "Vadesinde ödenmeyen faturalar için Aylık % 7 vade farkı uygulanacaktır",
+  "İşbu Siparişe konu fatura ödemesi Sipariş formunda belirtilen Döviz cinsinden ödenecektir. Başka bir döviz cinsi ile ödenmesi durumunda oluşacak fark müşteriye yansıtılması satıcının Uhdesindedir .",
 ];
 
-export function kapanisMetni(sayfa: number): string {
-  return `İşbu Sipariş Formu ${sayfa} sayfadan ibaret olup 1 nüsha olarak taraflarca imzalandıktan sonra yürürlüğe girecektir. Aslı Satıcıda kalacak, kopyası Alıcıya verilecektir.`;
+/** Sablonun kapanis iki satiri - HARFI HARFINE; yalniz sayfa sayisi gercek sayfa sayisi */
+export function kapanisSatirlari(sayfa: number): [string, string] {
+  return [
+    `İş bu Sipariş Formu ${sayfa} sayfadan ibaret olup 1 nusha olarak taraflarca imzalandıktan sonra yürürlüğe girecektir.`,
+    "Aslı Satıcıda kalacak kopyası Alıcıya verilicektir.",
+  ];
 }
 
 export const KOSUL_EN_COK = 20;
@@ -173,6 +182,12 @@ export function tarihYazi(iso: string | null | undefined): string {
 }
 
 /** 25000 kg -> "25 TON"; ton tam degilse "25.500 KG" (okuyucu ikisini de anlar) */
+/** Sablondaki TARİH hucresi (Excel g.a.yyyy: "1.12.2026") */
+export function sablonTarihi(iso: string | null | undefined): string {
+  const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${Number(m[3])}.${Number(m[2])}.${m[1]}` : "";
+}
+
 export function miktarYazi(kg: number): string {
   if (Number.isInteger(kg / 1000)) return `${(kg / 1000).toLocaleString("tr-TR")} TON`;
   return `${kg.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} KG`;

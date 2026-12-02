@@ -115,7 +115,9 @@ Rapor gönderim saatlerine yakın (ör. ilk canlı rapordan önceki akşam) çek
   listesi, "her gün … gönderilir" alt notu ve özet kutularının eski alt satırları.
 - ic-piyasa: fiyat formunda Ödeme sütunu, özel gün / bayram bandı, kaşe-imza alanı, başlıkta
   "İç Piyasa" yazısı, Fatura Talimatı görünümü; müşteri mesajlarında bağlantı / düğme;
-  Kantar Paneli sekmeleri (tek ekran).
+  Kantar Paneli sekmeleri (tek ekran). Sipariş Formu PDF'i Excel şablonunun BİREBİR çizimidir
+  (03.12.2026, "şablon değişmemeli"): kurumsal yeniden tasarım, "TASLAK" damgası, sayfada form no,
+  ambalaj satırı, koşul / kapanış metninde imla "düzeltmesi" GERİ EKLENMEZ.
 - satin-alma: fişte ıslak imza kutuları, talep formunda adın tarayıcıda hatırlanması.
   (Teslim takibi 03.11.2026'da kullanıcı onayıyla GERİ EKLENDİ; kapalı karar değil.)
 

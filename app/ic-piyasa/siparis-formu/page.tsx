@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
@@ -28,7 +28,6 @@ import {
   VARSAYILAN_OZELLIKLER, bosTaslak, formDosyaAdi, formOzeti, kayittanTaslak, okumayiTaslagaUygula, tarihYazi, taslakKontrol,
   type KayitVerisi, type SiparisFormuDurum, type SiparisFormuKaydi, type SiparisFormuTaslak,
 } from "@/lib/ic-piyasa/siparis-formu-olustur";
-import { siparisFormuPdfOlustur } from "@/lib/ic-piyasa/siparis-formu-pdf";
 
 /**
  * IC PIYASA - SIPARIS FORMU OLUSTUR (02.12.2026). Ihracattaki Proforma Olustur'un ic piyasa karsiligi.
@@ -233,25 +232,47 @@ export default function SiparisFormuPage() {
     if (!k.veri) { showToast(k.hatalar[0] || "Formda eksik var.", "error"); return null; }
     return { ...k.veri, form_no: secili?.form_no || null };
   };
-  const pdfIndir = () => {
-    const v = pdfVerisi();
-    if (!v) return;
-    siparisFormuPdfOlustur(v, { taslak: !secili || secili.durum === "taslak" || kirli }).save(formDosyaAdi(v.form_no, v.alici_unvan, v.urun, v.form_tarihi));
+  // PDF modulu (sablon yazi tipleri + gorseller ~250 KB) yalniz bu sayfada, arka planda bir kez yuklenir;
+  // paylasim / onizleme kullanici tiklamasindan hemen sonra calissin diye sayfa acilinca baslatilir.
+  const pdfModulu = useRef<Promise<typeof import("@/lib/ic-piyasa/siparis-formu-pdf")> | null>(null);
+  const pdfYukle = () => (pdfModulu.current ??= import("@/lib/ic-piyasa/siparis-formu-pdf"));
+  useEffect(() => {
+    pdfModulu.current ??= import("@/lib/ic-piyasa/siparis-formu-pdf");
+    pdfModulu.current.catch(() => { pdfModulu.current = null; });
+  }, []);
+  const pdfUret = async (v: KayitVerisi & { form_no: string | null }) => {
+    try {
+      return (await pdfYukle()).siparisFormuPdfOlustur(v);
+    } catch (e) {
+      pdfModulu.current = null;
+      showToast(`PDF hazırlanamadı: ${e instanceof Error ? e.message : String(e)}`, "error");
+      return null;
+    }
   };
-  const pdfOnizle = () => {
+  const pdfIndir = async () => {
     const v = pdfVerisi();
     if (!v) return;
-    const url = URL.createObjectURL(siparisFormuPdfOlustur(v, { taslak: !secili || secili.durum === "taslak" || kirli }).output("blob"));
-    window.open(url, "_blank", "noopener");
+    (await pdfUret(v))?.save(formDosyaAdi(v.form_no, v.alici_unvan, v.urun, v.form_tarihi));
+  };
+  const pdfOnizle = async () => {
+    const v = pdfVerisi();
+    if (!v) return;
+    const pencere = window.open("", "_blank"); // tiklama aninda (acilir pencere engeline takilmasin)
+    const doc = await pdfUret(v);
+    if (!doc) { pencere?.close(); return; }
+    const url = URL.createObjectURL(doc.output("blob"));
+    if (pencere) pencere.location.href = url; else window.open(url, "_blank", "noopener");
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
   const paylasilabilir = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
   const paylas = async () => {
     const v = pdfVerisi();
     if (!v || !secili) return;
-    const dosya = new File([siparisFormuPdfOlustur(v).output("blob")], formDosyaAdi(v.form_no, v.alici_unvan, v.urun, v.form_tarihi), { type: "application/pdf" });
+    const doc = await pdfUret(v);
+    if (!doc) return;
+    const dosya = new File([doc.output("blob")], formDosyaAdi(v.form_no, v.alici_unvan, v.urun, v.form_tarihi), { type: "application/pdf" });
     try {
-      if (!navigator.canShare({ files: [dosya] })) { pdfIndir(); return; }
+      if (!navigator.canShare({ files: [dosya] })) { doc.save(dosya.name); return; }
       await navigator.share({ files: [dosya], text: `${v.form_no} sipariş formu` });
     } catch { /* kullanici vazgecti */ }
   };
@@ -478,7 +499,7 @@ export default function SiparisFormuPage() {
               {gelenAcik && (
                 <div className="border-t px-4 py-3" style={{ borderColor: CARD_BORDER }}>
                   <IcGelenFormPaneli okundu={(s) => gelenOkundu(s)}
-                    aciklama="Müşterinin gönderdiği (ya da Excel'de hazırlanmış) formu okutun; bilgiler aşağıdaki alanlara yazılır. Belgede sistem form numarası (SF-…) varsa o form açılır." />
+                    aciklama="Müşterinin gönderdiği (ya da Excel'de hazırlanmış) formu okutun; bilgiler aşağıdaki alanlara yazılır. Belgede ya da dosya adında sistem form numarası (SF-…) varsa o form açılır." />
                 </div>
               )}
             </section>
@@ -534,7 +555,7 @@ export default function SiparisFormuPage() {
                     value={[...URUN_SECENEKLERI.map((u) => u.urun), "Kavuz"].includes(taslak.urun) ? "" : taslak.urun} onChange={(e) => t("urun", e.target.value)} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Alan etiket="Ambalaj">
+                  <Alan etiket="Ambalaj" not="Sistemde ve iş emrinde tutulur; şablonda alanı olmadığı için PDF'e yazılmaz.">
                     <input className={inp} style={inpStil} list="sf-ambalaj" value={taslak.ambalaj} onChange={(e) => t("ambalaj", e.target.value)} />
                     <datalist id="sf-ambalaj">{AMBALAJ_ONERILERI.map((a) => <option key={a} value={a} />)}</datalist>
                   </Alan>

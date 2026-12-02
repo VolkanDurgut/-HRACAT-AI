@@ -943,8 +943,21 @@ dahil olsun; menüde yalnız İç Piyasa kalsın; gelen form metin de görsel de
   onaylandi | iptal), `ic_is_emirleri.siparis_formu_id` (tekil). `onaylandi` YALNIZ `ic_siparis_formu_is_emri_ac` RPC'si ile
   (tek işlemde iş emri + form onayı; oturum bayrağı `ic.siparis_formu_onay`). Onaylı form değişmez (not / imzalı yol / müşteri
   hariç), iş emirli form silinmez. Senaryo testi: `supabase/tests/ic_siparis_formu_senaryo.sql` (canlıda geri alınarak 30/30).
-- Ekran `/ic-piyasa/siparis-formu` (İç Piyasa sekmelerinin ilki). PDF `lib/ic-piyasa/siparis-formu-pdf.ts` — düzen mevcut
-  okuyucu `siparis-formu-oku.ts` ile birebir geri okunacak şekilde (test: `tests/ic-siparis-formu.test.ts`).
+- Ekran `/ic-piyasa/siparis-formu` (İç Piyasa sekmelerinin ilki). PDF `lib/ic-piyasa/siparis-formu-pdf.ts`.
+- **PDF = Excel şablonu, değişmez (03.12.2026; kullanıcı: "sipariş bildirim formu şablonu değişmemeli")**: konumlar,
+  kenarlıklar, yazı boyları gerçek şablon PDF'inden ölçüldü (logo, TARİH kutusu, alıcı tablosu, ürün cinsi ✔, iki tablo,
+  koşullar kutusu, kapanış, SATICI / ALICI kutuları, alt bilgi, soluk logo filigranı). Yazı tipleri açık muadil: Aptos
+  Narrow → Sofia Sans Semi Condensed, Calibri → Carlito, Times New Roman Bold → Liberation Serif Bold, ✔ → DejaVu Sans
+  (`lib/fonts/siparis-formu-fontlari-base64.ts`, lisanslar `LISANSLAR-proforma.txt`); logo + filigran şablondan
+  (`lib/images/siparis-formu-sablon-base64.ts`). Kaşe / imza görseli KONMAZ (açık depo; elle). Koşul maddeleri 8,96 pt:
+  Sofia ~%1,8 geniş, bu boyda 10 madde orijinal kırılımlarla 15 satır, tek sayfa.
+- Varsayılan koşullar, kapanış iki satırı ve Razmol özellik değerleri şablon metniyle HARFİ HARFİNE (6. madde
+  "Tekirdağ İstinaf mahkemeleri"; imla düzeltilmez). Şablonda olmayan hiçbir şey sayfaya yazılmaz: form no (SF-…) yalnız
+  dosya adında ve PDF bilgisinde (Title / Subject / Keywords) — gelen formda numara metin → dosya adı → PDF bilgisi
+  sırasıyla aranır (`pdfBilgiMetni`). Ambalaj yalnız sistemde. İçerik sığmazsa şablon uzar: 8'den çok özellik (sol tablo),
+  çok satırlı sevk adresi / özellik adı (satır), uzun koşullar (kutu; gerekirse 2. sayfa, kapanış gerçek sayfa sayısı).
+- Okuyucu uyumu: mevcut okuyucu (`siparis-formu-oku.ts`) orijinal şablonu okuyordu; aynı konumlar → üretilen form da
+  birebir geri okunur. Test `tests/ic-siparis-formu.test.ts`: gidiş-dönüş + şablon konumları (±2,5 pt) + metin.
 - Gelen form: metinli PDF yerel okuyucuyla; görsel / taranmış PDF / yapıştırılan metin edge `siparis-formu-oku` (Gemini,
   `ic_piyasa` yetkisi, kota adı aynı). Formdaki SF numarası tutarsa o form açılır; farklar gösterilir, uygula ya da onayla.
 - "Onay geldi · İş emri aç": müşteri kartı seç / oluştur (mükerrer denetimi) → PDF (imzalı kopya ya da üretilen) →

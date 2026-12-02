@@ -408,3 +408,23 @@ export async function siparisFormuParcalari(dosya: File | Blob): Promise<MetinPa
 export async function siparisFormuPdfOku(dosya: File | Blob): Promise<SiparisFormuSonuc> {
   return siparisFormunuOku(await siparisFormuParcalari(dosya));
 }
+
+/**
+ * PDF bilgi alanlari (Title / Subject / Keywords) tek metin (03.12.2026). Sistemin urettigi sipariş formunda form
+ * numarasi SAYFADA YOK (sablon degismesin diye) - bu alanlarda ve dosya adinda durur. Okunamazsa bos metin.
+ */
+export async function pdfBilgiMetni(dosya: File | Blob): Promise<string> {
+  try {
+    const { getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(await dosya.arrayBuffer()));
+    try {
+      const m = await pdf.getMetadata();
+      const i = (m?.info || {}) as Record<string, unknown>;
+      return [i.Title, i.Subject, i.Keywords].filter((x): x is string => typeof x === "string").join(" ");
+    } finally {
+      try { await pdf.destroy(); } catch { /* yoksay */ }
+    }
+  } catch {
+    return "";
+  }
+}

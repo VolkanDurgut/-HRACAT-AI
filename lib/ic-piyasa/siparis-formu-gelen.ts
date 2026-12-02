@@ -7,7 +7,7 @@
  */
 import jsPDF from "jspdf";
 import { supabase } from "@/lib/supabase";
-import { siparisFormuParcalari, siparisFormunuOku, type SiparisFormuOkuma } from "./siparis-formu-oku";
+import { pdfBilgiMetni, siparisFormuParcalari, siparisFormunuOku, type SiparisFormuOkuma } from "./siparis-formu-oku";
 import { formNoBul } from "./siparis-formu-olustur";
 import type { SiparisFormuYzOkuma } from "@/supabase/functions/_shared/siparis-formu-okuma";
 
@@ -46,6 +46,21 @@ async function yapayZekaIleOku(girdi: { metin?: string; dosya?: Blob | null }): 
   return { kaynak: "yapay_zeka", okuma: okuma as SiparisFormuOkuma, formNo, imzali, ambalaj };
 }
 
+/**
+ * Form numarasi: sablonda form no alani yok (03.12.2026) -> sirayla belge metni, dosya adi
+ * ("SF-2026-0001 - Musteri - Razmol - 1.12.2026.pdf"), PDF bilgi alanlari. Bulunamazsa null (form elle secilir).
+ */
+async function formNumarasi(dosya: File | Blob | null, ...metinler: (string | null | undefined)[]): Promise<string | null> {
+  for (const m of metinler) {
+    const n = m ? formNoBul(m) : null;
+    if (n) return n;
+  }
+  const ad = dosya && "name" in dosya ? (dosya as File).name : "";
+  const n = ad ? formNoBul(ad) : null;
+  if (n) return n;
+  return dosya && dosya.type === "application/pdf" ? formNoBul(await pdfBilgiMetni(dosya)) : null;
+}
+
 /** Dosya (PDF / gorsel) ve / veya yapistirilan metin -> okuma. Metinli PDF once ucretsiz okunur. */
 export async function gelenFormuOku(girdi: { dosya?: File | Blob | null; metin?: string }): Promise<GelenOkuma> {
   const dosya = girdi.dosya || null;
@@ -58,13 +73,14 @@ export async function gelenFormuOku(girdi: { dosya?: File | Blob | null; metin?:
       const parcalar = await siparisFormuParcalari(dosya);
       const s = siparisFormunuOku(parcalar);
       if (s.tamam) {
-        return { kaynak: "metin", okuma: s.veri, formNo: formNoBul(parcalar.map((p) => p.metin).join(" ")), imzali: null, ambalaj: null };
+        return { kaynak: "metin", okuma: s.veri, formNo: await formNumarasi(dosya, parcalar.map((p) => p.metin).join(" ")), imzali: null, ambalaj: null };
       }
     } catch {
       /* metin okunamadi -> yapay zeka */
     }
   }
-  return yapayZekaIleOku({ metin, dosya });
+  const yz = await yapayZekaIleOku({ metin, dosya });
+  return { ...yz, formNo: yz.formNo || (await formNumarasi(dosya, metin)) };
 }
 
 /** Gorsel (imzali formun fotografi) -> tek sayfalik A4 PDF; PDF ise aynen doner. */

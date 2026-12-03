@@ -78,8 +78,6 @@ export const EKRAN_NOKTALARI: Record<string, Record<string, EkranNoktasi>> = {
     aksiyon: { x: 74.27, y: 25.28, w: 23.99, h: 7.39 },
   },
   "ihracatlar": {
-    siparis: { x: 20, y: 10.78, w: 13.17, h: 2.22 },
-    devam: { x: 86.32, y: 16.33, w: 10.83, h: 3.56 },
     arsiv: { x: 18.33, y: 50.78, w: 80, h: 4.67 },
   },
   "kontrol-merkezi": {

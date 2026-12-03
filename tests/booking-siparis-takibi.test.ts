@@ -86,10 +86,10 @@ const rezSatir = (ek: Partial<IsEmri> = {}): IsEmri => ({
 
 test("bookingliAksiyon: Dosya ac / Sevkiyat ac booking eki alir; diger aksiyonlar ve on odeme aynen", () => {
   const dosya = { tur: "dosya_ac" as const, etiket: "Dosya aç", href: "/yeni-dosya?proforma=p-1&otomatik=1", aciklama: "" };
-  const sevk = { tur: "sevkiyat" as const, etiket: "Sevkiyat aç", href: "/ihracatlar?siparis=DEMOOMG091126", aciklama: "" };
+  const sevk = { tur: "sevkiyat" as const, etiket: "Sevkiyat aç", href: "/siparisler?sevkiyat=DEMOOMG091126", aciklama: "" };
   const rez = { tur: "rezervasyon" as const, etiket: "Rezervasyon ekle", href: "/dosya/f-1?tab=rezervasyon&action=new", aciklama: "" };
   assert.equal(bookingliAksiyon(rezSatir(), dosya).href, "/yeni-dosya?proforma=p-1&otomatik=1&booking=DEMOBK1&fcl=10");
-  assert.equal(bookingliAksiyon(rezSatir(), sevk).href, "/ihracatlar?siparis=DEMOOMG091126&booking=DEMOBK1&fcl=10");
+  assert.equal(bookingliAksiyon(rezSatir(), sevk).href, "/siparisler?sevkiyat=DEMOOMG091126&booking=DEMOBK1&fcl=10");
   assert.equal(bookingliAksiyon(rezSatir(), rez).href, rez.href);
   assert.equal(bookingliAksiyon(rezSatir({ tur: "on_odeme" }), dosya).href, dosya.href);
   assert.equal(bookingliAksiyon(rezSatir({ konteyner: null }), dosya).href, dosya.href);

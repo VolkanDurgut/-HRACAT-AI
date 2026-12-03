@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef, Suspense } from "react";
+import React, { useEffect, useState, useCallback, useRef, useMemo, Suspense } from "react";
 import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useAuth } from "@/lib/auth-context";
 import { supabase, Dosya, Rezervasyon, Konteyner, SurecTakibi, yazmaHatasi } from "@/lib/supabase";
@@ -38,6 +38,7 @@ import SigortaTalimatiSection from "@/components/sigorta-talimati-section";
 import { EvrakIkonYuvasi } from "@/components/evrak-ikon-yuvasi";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import SayfaYukleniyor, { useSayfaYukleniyor } from "@/components/sayfa-yukleniyor";
+import { bookingParametresi } from "@/lib/siparis-devam";
 
 type TabKey = "proforma" | "evraklar" | "rezervasyon" | "konteynerler";
 
@@ -82,6 +83,8 @@ function DosyaDetailContent() {
   // Ilk yukleme perde arkasinda beklenir; iskelet yalniz yavas yuklemede gorunur (06.11.2026)
   const iskeletGoster = useSayfaYukleniyor(loading);
   const [activeTab, setActiveTab] = useState<TabKey>((searchParams.get("tab") as TabKey) || "proforma");
+  // 03.12.2026: Sevkiyat ac booking'le geldiyse (?booking=&fcl=) Rezervasyon sekmesinde form booking hazir acilir
+  const onerilenBooking = useMemo(() => bookingParametresi(searchParams.get("booking"), searchParams.get("fcl")), [searchParams]);
   const konteynerTabRef = useRef<KonteynerTabHandle>(null);
 
   const fetchData = useCallback(async () => {
@@ -454,6 +457,7 @@ function DosyaDetailContent() {
           onRefresh={fetchData} 
           onNavigateTab={sekmeyeGit}
           companyId={companyId} // Şirket bazlı izolasyon alt sekmeye aktarıldı
+          onerilenBooking={onerilenBooking}
         />
       )}
 

@@ -1,14 +1,11 @@
 "use client";
 
-import { beklenenAvans } from "@/lib/on-odeme";
-import { guncelDiibNoGetir } from "@/lib/diib/veri";
-import { sevkiyatBankasi } from "@/lib/proforma-banka";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { adresiGuncelle, adresParametresi } from "@/lib/url-durumu";
+import { adresParametresi } from "@/lib/url-durumu";
 import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useAuth } from "@/lib/auth-context";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
-import { supabase, Dosya, Rezervasyon, Konteyner, AnaSiparis, SEVKIYAT_EVRAKLARI, DOSYA_LISTE_KOLONLARI, dosyaninStorageUrlleriniTopla, depoDosyalariniTopluSil, yazmaHatasi } from "@/lib/supabase";
+import { supabase, Dosya, Rezervasyon, Konteyner, DOSYA_LISTE_KOLONLARI, dosyaninStorageUrlleriniTopla, depoDosyalariniTopluSil, yazmaHatasi } from "@/lib/supabase";
 import { formatCurrency, formatDateTR } from "@/lib/cutoff-utils";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/lib/toast-context";
@@ -24,18 +21,9 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import EvrakOlusturButtons from "@/components/evrak-olustur-buttons";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import { kalemMiktari } from "@/lib/sayi-oku";
-import { siparisIlerlemesiHesapla, SiparisIlerlemesi, SiparisKalemDurumu } from "@/lib/siparis-takip";
-import { siparisTakipVerisiGetir } from "@/lib/siparis-takip-veri";
-import { SiparisTakipListesi } from "@/components/siparis-takip-karti";
-import { SiparisDevamPenceresi, type DevamOnayi } from "@/components/siparis-devam-penceresi";
-import { bookingParametresi, mtsdenFcl, type BookingBilgisi } from "@/lib/siparis-devam";
-import { testOrtami } from "@/lib/ortam";
-import { provaKalemleri } from "@/lib/prova";
-import { ProvaPenceresi, type ProvaOzeti } from "@/components/prova-penceresi";
 import { useSayfaYukleniyor } from "@/components/sayfa-yukleniyor";
 
 type DosyaWithRelations = Dosya & { rezervasyonlar: Rezervasyon[]; konteynerler: Konteyner[] };
-type AnaSiparisWithProgress = AnaSiparis & { ilerleme: SiparisIlerlemesi };
 
 export default function IhracatlarPage() {
   const { user, yetkiler, companyId, loading: authLoading } = useAuth();
@@ -53,26 +41,12 @@ export default function IhracatlarPage() {
     }
   }, [showToast]);
   const [dosyalar, setDosyalar] = useState<DosyaWithRelations[]>([]);
-  const [acikSiparisler, setAcikSiparisler] = useState<AnaSiparisWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
   // Ilk yukleme perde arkasinda beklenir; iskelet yalniz yavas yuklemede / aramada gorunur (06.11.2026)
   const iskeletGoster = useSayfaYukleniyor(loading);
-  const [siparisLoading, setSiparisLoading] = useState(true);
-  const [devamEdiyor, setDevamEdiyor] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selectedDosya, setSelectedDosya] = useState<DosyaWithRelations | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; dosyaNo: string } | null>(null);
-  const [tamamlanacak, setTamamlanacak] = useState<AnaSiparisWithProgress | null>(null);
-  const [tamamlaniyor, setTamamlaniyor] = useState(false);
-  // Sevkiyat secimi penceresi (16.10.2026): guncel kalemler + ilk dosya (sablon)
-  const [devamPenceresi, setDevamPenceresi] = useState<{ siparis: AnaSiparisWithProgress; kalemler: SiparisKalemDurumu[]; ornekDosya: Dosya | null } | null>(null);
-  // 22.11.2026: Ana Panel rezervasyonlu is emri "Sevkiyat ac" -> ?siparis=&booking=&fcl=; Sevkiyat Secimi booking FCL'iyle
-  // dolu acilir. Yalniz adresten gelen siparis icin (listeden elle "Siparise Devam Et" booking'siz, eskisi gibi).
-  const [devamBooking, setDevamBooking] = useState<{ siparisId: string; booking: BookingBilgisi } | null>(null);
-  // 22.11.2026 TEST ORTAMI (lib/ortam.ts): sevkiyat dosyasi YAZILMAZ, olusacak kayit prova penceresinde gosterilir.
-  const prova = testOrtami();
-  const [provaOzeti, setProvaOzeti] = useState<ProvaOzeti | null>(null);
-  const [devamOlusturuluyor, setDevamOlusturuluyor] = useState(false);
 
   const SAYFA_BOYUTU = 50;
   const [dahaFazlaVar, setDahaFazlaVar] = useState(true);
@@ -180,33 +154,16 @@ export default function IhracatlarPage() {
     return () => clearTimeout(zamanlayici);
   }, [search, companyId, zenginlestir]);
 
-  const fetchAcikSiparisler = useCallback(async () => {
-    if (!user?.id || !companyId) return;
-    const { data: siparisler } = await supabase
-      .from("ana_siparisler")
-      .select("*")
-      .eq("company_id", companyId)
-      .order("olusturma_tarihi", { ascending: false });
+  useEffect(() => { fetchDosyalar(); }, [fetchDosyalar]);
 
-    if (!siparisler || siparisler.length === 0) { setAcikSiparisler([]); setSiparisLoading(false); return; }
-
-    // Marka/kalem bazli takip (07.10.2026, bkz. lib/siparis-takip.ts): bir
-    // kalemdeki fazla digerinin eksigini kapatmaz; dosya kalemi baska bir
-    // siparise etiketlenebilir. Okuma basarisizsa liste bos birakilmaz.
-    const veri = await siparisTakipVerisiGetir(companyId, siparisler as AnaSiparis[]);
-    if (!veri) { setSiparisLoading(false); return; }
-    const withProgress: AnaSiparisWithProgress[] = (siparisler as AnaSiparis[]).map((s) => ({
-      ...s,
-      ilerleme: siparisIlerlemesiHesapla(s, veri.dosyalar, veri.konteynerler),
-    }));
-
-    // Elle tamamlanan siparis (03.10.2026) kalan miktardan bagimsiz listeden duser.
-    const acikOlanlar = withProgress.filter((s) => !s.tamamlandi && s.ilerleme.devamEdiyor);
-    setAcikSiparisler(acikOlanlar);
-    setSiparisLoading(false);
-  }, [user?.id, companyId]);
-
-  useEffect(() => { fetchDosyalar(); fetchAcikSiparisler(); }, [fetchDosyalar, fetchAcikSiparisler]);
+  // 03.12.2026: "Devam Eden Siparisler" bolumu kaldirildi; siparis takibi Siparis Listesi'nden yonetilir (Sevkiyat aç /
+  // Siparisi tamamla). Eski baglanti (?siparis=&booking=&fcl=) Siparis Listesi'ndeki Sevkiyat aç penceresine yonlenir.
+  useEffect(() => {
+    const no = (adresParametresi("siparis") || "").trim();
+    if (!no) return;
+    const b = adresParametresi("booking"); const f = adresParametresi("fcl");
+    router.replace(`/siparisler?sevkiyat=${encodeURIComponent(no)}${b ? `&booking=${encodeURIComponent(b)}` : ""}${f ? `&fcl=${encodeURIComponent(f)}` : ""}`);
+  }, [router]);
 
   useEffect(() => {
     // Yetkiler veritabanindan gelmeden karar verilmez: yuklenirken tum yetkiler
@@ -221,158 +178,6 @@ export default function IhracatlarPage() {
     }
   }, [authLoading, yetkiler, router]);
 
-  // "Siparise Devam Et" (16.10.2026): once SEVKIYAT SECIMI penceresi acilir -
-  // hangi markadan kac FCL gidecegi secilir, detayli ambalaj / marka secimden
-  // onerilir (eskiden ilk dosyadan AYNEN kopyalaniyordu: 0095 / 0077'deki
-  // yanlis cuval sayilari). Kalemler GUNCEL veriyle hesaplanir; okunamazsa
-  // pencere acilmaz (yanlis miktarla dosya olusmasin).
-  const handleSipariseDevamEt = async (siparis: AnaSiparisWithProgress) => {
-    if (!user || !companyId) return;
-    setDevamEdiyor(siparis.id);
-    try {
-      // Kopyalanacak proforma bilgileri ve ambalaj sablonu icin siparisin ilk dosyasi
-      const { data: bagliDosyalar, error: dosyaHatasi } = await supabase
-        .from("ihracat_dosyalari")
-        .select("*")
-        .eq("company_id", companyId)
-        .eq("ana_siparis_id", siparis.id)
-        .order("olusturma_tarihi", { ascending: true })
-        .limit(1);
-      if (dosyaHatasi) throw dosyaHatasi;
-      const veri = await siparisTakipVerisiGetir(companyId, [siparis]);
-      if (!veri) throw new Error("Sipariş verisi okunamadı");
-      const ilerleme = siparisIlerlemesiHesapla(siparis, veri.dosyalar, veri.konteynerler);
-      setDevamPenceresi({ siparis, kalemler: ilerleme.kalemler, ornekDosya: ((bagliDosyalar || [])[0] as Dosya) || null });
-    } catch {
-      showToast("Sipariş bilgileri okunamadı. Lütfen tekrar deneyin.", "error");
-    } finally {
-      setDevamEdiyor(null);
-    }
-  };
-
-  // 21.11.2026 Yukleme Plani "Rezervasyon bekleyen" > "Sevkiyat aç": /ihracatlar?siparis=<proforma>. Devam eden
-  // siparislerden eslesen icin SEVKIYAT SECIMI penceresi bir kez acilir (revize eki "R" yok sayilir).
-  const siparisParametresiIslendi = useRef(false);
-  useEffect(() => {
-    if (siparisParametresiIslendi.current || siparisLoading || !companyId) return;
-    const no = (adresParametresi("siparis") || "").trim();
-    if (!no) return;
-    siparisParametresiIslendi.current = true;
-    const bk = bookingParametresi(adresParametresi("booking"), adresParametresi("fcl"));
-    adresiGuncelle({ siparis: null, booking: null, fcl: null });
-    const anahtar = (x: string | null | undefined) => (x || "").replace(/\s/g, "").toUpperCase().replace(/(\d)R\d?$/, "$1");
-    const s = acikSiparisler.find((x) => anahtar(x.proforma_no) === anahtar(no));
-    if (s) { setDevamBooking(bk ? { siparisId: s.id, booking: bk } : null); handleSipariseDevamEt(s); }
-    else showToast(`${no} için devam eden sipariş bulunamadı.`, "error");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siparisLoading, acikSiparisler, companyId]);
-
-  const handleDevamOnayla = async (onay: DevamOnayi) => {
-    if (!user || !companyId || !devamPenceresi) return;
-    const { siparis, ornekDosya } = devamPenceresi;
-    if (prova) {
-      const bk = devamBooking && devamBooking.siparisId === siparis.id ? devamBooking.booking : null;
-      const acik = devamPenceresi.kalemler.reduce((t, k) => t + k.acikMts, 0);
-      setProvaOzeti({
-        baslik: `${siparis.proforma_no} · ${siparis.alici_firma || ""}`,
-        karar: `${siparis.proforma_no} siparişine yeni sevkiyat dosyası eklenir; ardından rezervasyon ekranına geçilir.`,
-        satirlar: [
-          ...(bk ? [{ etiket: "Booking", deger: `${bk.no} · ${bk.fcl} FCL` }] : []),
-          { etiket: "Sipariş toplam taahhüt", deger: `${(siparis.toplam_mts || 0).toLocaleString("tr-TR")} MTS` },
-          { etiket: "Dosyası açılmamış (önce)", deger: `${acik.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} MTS · ${mtsdenFcl(acik).toLocaleString("tr-TR")} FCL` },
-          { etiket: "Marka", deger: onay.marka || ornekDosya?.marka || "" },
-          { etiket: "Detaylı ambalaj", deger: onay.detayliAmbalaj || "" },
-        ],
-        kalemler: provaKalemleri(onay.kalemler),
-        paraBirimi: siparis.para_birimi || "USD",
-      });
-      return;
-    }
-    setDevamOlusturuluyor(true);
-    try {
-      const toplamTutar = onay.kalemler.reduce((s, u) => s + parseFloat(u.toplam_tutar_usd), 0);
-      const toplamMiktar = onay.kalemler.reduce((s, u) => s + parseFloat(u.miktar_mts), 0);
-      // 18.11.2026: DIIB No, Proforma Yukle'deki gibi DIIB Takibi'ndeki GUNCEL DIIB'den (eskiden bu
-      // yolda hic atanmiyor, 0116 / 0123'te elle giriliyordu). Banka PROFORMADAN (ilk dosyanin kolonu
-      // elle degistirilmis olabilir; 0107 -> 0123): lib/proforma-banka.ts.
-      const guncelDiibNo = await guncelDiibNoGetir(companyId);
-      const banka = sevkiyatBankasi(ornekDosya);
-      const { data: yeniDosya, error: dbError } = await supabase
-        .from("ihracat_dosyalari")
-        .insert({
-          satici_firma: ornekDosya?.satici_firma || null,
-          alici_firma: siparis.alici_firma,
-          urun_tanimi: siparis.urun_tanimi,
-          proforma_no: siparis.proforma_no,
-          proforma_tarihi: ornekDosya?.proforma_tarihi || null,
-          gecerlilik_tarihi: ornekDosya?.gecerlilik_tarihi || null,
-          lot_no: ornekDosya?.lot_no || null,
-          para_birimi: siparis.para_birimi || "USD",
-          odeme_sekli: ornekDosya?.odeme_sekli || null,
-          yuklenme_limani: ornekDosya?.yuklenme_limani || null,
-          varis_limani: ornekDosya?.varis_limani || null,
-          teslim_sekli: ornekDosya?.teslim_sekli || null,
-          ambalaj: ornekDosya?.ambalaj || null,
-          // Ilk dosyanin varis limani duzeltme notu yeni dosyaya tasinmaz (03.10.2026). Avans da TASINMAZ (16.11.2026):
-          // ilk dosyanin avansi bu sevkiyatin degildir; baslangic = bu sevkiyatin tutari x odeme sartindaki yuzde,
-          // proformaya on odeme girildiyse veritabani (on_odeme_dagit) havuzdan kalan paya gore duzeltir.
-          ham_veri: {
-            ...(ornekDosya?.ham_veri ? (({ varis_limani_duzeltme: _atla, avans_tutari: _a, avans_elle: _e, avans_dagitim: _d, ...kalan }) => kalan)(ornekDosya.ham_veri as Record<string, unknown>) : {}),
-            avans_tutari: onay.kalemler.length > 0 ? beklenenAvans(toplamTutar, ornekDosya?.odeme_sekli) : null,
-          },
-          // Marka ve detayli ambalaj SECIMDEN gelir (pencerede onaylandi)
-          marka: onay.marka || ornekDosya?.marka || null,
-          sevkiyat_evraklari: ornekDosya?.sevkiyat_evraklari || SEVKIYAT_EVRAKLARI,
-          alici_adresi: ornekDosya?.alici_adresi || null,
-          consignee: ornekDosya?.consignee || null,
-          detayli_ambalaj: onay.detayliAmbalaj || null,
-          ...banka,
-          diib_no: guncelDiibNo,
-          urun_detaylari: onay.kalemler.length > 0 ? onay.kalemler : null,
-          toplam_tutar: onay.kalemler.length > 0 ? toplamTutar : null,
-          miktar: onay.kalemler.length > 0 ? String(Math.round(toplamMiktar * 100) / 100) : null,
-          miktar_birimi: onay.kalemler.length > 0 ? "MTS" : null,
-          durum: "Açık",
-          created_by: user.id,
-          ana_siparis_id: siparis.id,
-          company_id: companyId,
-        })
-        .select("id")
-        .single();
-
-      if (dbError) throw dbError;
-
-      showToast("Yeni sevkiyat dosyası oluşturuldu. Rezervasyon bilgilerini girin.", "success");
-      if (!guncelDiibNo) showToast("Güncel DİİB numarası okunamadı; dosyada Ek Bilgiler'den girin.", "error");
-      gecisliGit(`/dosya/${yeniDosya.id}?tab=rezervasyon&action=new`);
-    } catch {
-      showToast("Dosya oluşturulurken hata oluştu.", "error");
-      setDevamOlusturuluyor(false);
-    }
-  };
-
-  // "Siparisi Tamamla" (talep: 03.10.2026): kucuk sevk farklari yuzunden bitmis
-  // siparisler listede kaliyordu. Kayit SILINMEZ; sadece tamamlandi isaretlenir.
-  const handleSiparisiTamamla = async () => {
-    const siparis = tamamlanacak;
-    if (!siparis || !companyId) return;
-    setTamamlaniyor(true);
-    const { data, error } = await supabase
-      .from("ana_siparisler")
-      .update({ tamamlandi: true, tamamlanma_tarihi: new Date().toISOString(), tamamlayan: user?.email || null })
-      .eq("id", siparis.id)
-      .eq("company_id", companyId)
-      .select("id");
-    setTamamlaniyor(false);
-    setTamamlanacak(null);
-    const hata = yazmaHatasi(error, data);
-    if (hata) {
-      showToast(`Sipariş tamamlanamadı: ${hata}`, "error");
-      return;
-    }
-    showToast(`${siparis.proforma_no} siparişi tamamlandı.`, "success");
-    fetchAcikSiparisler();
-  };
 
   const filteredDosyalar = useMemo(() => {
     return aramaSonuclari !== null ? aramaSonuclari : dosyalar;
@@ -417,7 +222,6 @@ export default function IhracatlarPage() {
 
     showToast(`${deleteTarget.dosyaNo} başarıyla silindi.`, "success");
     fetchDosyalar();
-    fetchAcikSiparisler();
     setDeleteTarget(null);
   };
 
@@ -447,54 +251,12 @@ export default function IhracatlarPage() {
         destructive
       />
 
-      <ConfirmDialog
-        open={tamamlanacak !== null}
-        onOpenChange={(open) => { if (!open && !tamamlaniyor) setTamamlanacak(null); }}
-        title="Sipariş tamamlansın mı?"
-        description={tamamlanacak
-          ? `${tamamlanacak.proforma_no} (${tamamlanacak.alici_firma || "—"}) siparişi tamamlandı olarak işaretlenecek ve Devam Eden Siparişler listesinden kalkacak. Kalan ${tamamlanacak.ilerleme.toplamKalanMts.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} MTS sevk edilmemiş sayılacak. Dosyalar ve sipariş kaydı silinmez.`
-          : ""}
-        confirmLabel="Evet, Tamamla"
-        cancelLabel="Vazgeç"
-        onConfirm={handleSiparisiTamamla}
-        loading={tamamlaniyor}
-        loadingLabel="Kaydediliyor..."
-      />
-
-      {devamPenceresi && (
-        <SiparisDevamPenceresi
-          proformaNo={devamPenceresi.siparis.proforma_no}
-          aliciFirma={devamPenceresi.siparis.alici_firma}
-          paraBirimi={devamPenceresi.siparis.para_birimi || "USD"}
-          kalemler={devamPenceresi.kalemler}
-          ornekDetayliAmbalaj={devamPenceresi.ornekDosya?.detayli_ambalaj || null}
-          ornekMarka={devamPenceresi.ornekDosya?.marka || null}
-          olusturuluyor={devamOlusturuluyor}
-          onKapat={() => { if (!devamOlusturuluyor) { setDevamPenceresi(null); setDevamBooking(null); } }}
-          onOnayla={handleDevamOnayla}
-          booking={devamBooking && devamBooking.siparisId === devamPenceresi.siparis.id ? devamBooking.booking : null}
-          prova={prova}
-        />
-      )}
-      {provaOzeti && <ProvaPenceresi ozet={provaOzeti} onKapat={() => setProvaOzeti(null)} />}
-
       <SayfaBasligi
         ikon={<Archive size={20} />}
         baslik="İhracatlar Arşivi"
-        aciklama="Tamamlanmış dosyalar ve devam eden siparişleriniz"
+        aciklama="Tamamlanmış dosyalar"
         className="mb-6"
       />
-
-      {!siparisLoading && acikSiparisler.length > 0 && (
-        <div className="mb-8">
-          <SiparisTakipListesi
-            siparisler={acikSiparisler}
-            devamEdiyorId={devamEdiyor}
-            onTamamla={(s) => setTamamlanacak(acikSiparisler.find((x) => x.id === s.id) || null)}
-            onDevamEt={(s) => { const x = acikSiparisler.find((y) => y.id === s.id); if (x) handleSipariseDevamEt(x); }}
-          />
-        </div>
-      )}
 
       <div className="flex items-center gap-2 mb-3">
         <Archive size={16} style={{ color: TEXT_MUTED }} />

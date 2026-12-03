@@ -4,7 +4,7 @@
  * her satirda varis limaninin son navlun teklifleri (acente, fiyat, ekipman, free time, transit) ve siparisin durumuna
  * gore tek aksiyon (Rezervasyon ekle / Sevkiyat aç / Dosya aç / Proforma yükle). Hesap: lib/siparis/plan-bekleyen.ts.
  * 02.12.2026: "Rezervasyon gir" (pencere: components/siparis/plan-rezervasyon-penceresi.tsx; kayit sayfada) her satirda;
- * eski aksiyon (Dosya aç / Proforma yükle / Sevkiyat aç) altinda baglanti olarak kalir. Son navlun tekliflerinde tutar /
+ * eski aksiyon (Dosya aç / Proforma yükle / Sevkiyat aç) altinda baglanti olarak kalir (03.12.2026: Sevkiyat aç sayfada pencere acar). Son navlun tekliflerinde tutar /
  * free time / transit duzeltmesi (navlun_teklif_duzelt; her yerde ayni teklif satiri guncellenir).
  */
 import React, { useMemo, useState } from "react";
@@ -56,7 +56,7 @@ function TeklifDuzelt({ n, onKaydet, onKapat }: { n: LimanNavlunu; onKaydet: (tu
   );
 }
 
-export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, teklifler, durumlar, bugun, yetkili, onRezervasyonGir, onTeklifDuzelt }: {
+export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, teklifler, durumlar, bugun, yetkili, onRezervasyonGir, onTeklifDuzelt, onSevkiyatAc }: {
   satirlar: PlanSatiri[];
   siparisler: SiparisSatiri[];
   kalanlar: Map<string, KalanOdeme>;
@@ -70,6 +70,8 @@ export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, tekl
   onRezervasyonGir?: (p: PlanSatiri) => void;
   /** 02.12.2026: teklif duzeltmesi (yoksa kalem simgesi gorunmez) */
   onTeklifDuzelt?: (id: string, tutar: number, freeTime: number | null, transit: string | null) => Promise<void>;
+  /** 03.12.2026: "Sevkiyat aç" sayfadan cikmadan (sevkiyat secimi penceresi; siparis takibinin proformasi); yoksa baglanti */
+  onSevkiyatAc?: (siparisProforma: string) => void;
 }) {
   const [duzenlenen, setDuzenlenen] = useState<string | null>(null);
   const satirBilgisi = useMemo(() => {
@@ -171,17 +173,25 @@ export function RezervasyonBekleyenPaneli({ satirlar, siparisler, kalanlar, tekl
                         {aksiyon ? (
                           <span className="block mt-1 text-[10.5px] leading-snug" style={{ color: TEXT_MUTED }}>
                             {aksiyon.tur === "rezervasyon" ? `${aksiyon.aciklama}; kayıt dosyaya yazılır` : aksiyon.aciklama}
-                            {aksiyon.tur !== "rezervasyon" ? <> · <Link href={aksiyon.href} className="underline hover:text-white" data-bekleyen-aksiyon={aksiyon.tur}>{aksiyon.etiket}</Link></> : null}
+                            {aksiyon.tur === "sevkiyat" && onSevkiyatAc && aksiyon.siparisProforma ? <> · <button type="button" onClick={() => onSevkiyatAc(aksiyon.siparisProforma as string)} className="underline hover:text-white" data-bekleyen-aksiyon={aksiyon.tur}>{aksiyon.etiket}</button></>
+                              : aksiyon.tur !== "rezervasyon" ? <> · <Link href={aksiyon.href} className="underline hover:text-white" data-bekleyen-aksiyon={aksiyon.tur}>{aksiyon.etiket}</Link></> : null}
                           </span>
                         ) : null}
                       </>
                     ) : aksiyon && yetkili ? (
                       <>
-                        <Link href={aksiyon.href} data-bekleyen-aksiyon={aksiyon.tur}
-                          className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold ${aksiyon.tur === "rezervasyon" ? "text-white hover:brightness-110" : "border text-white hover:bg-white/[0.04]"}`}
-                          style={aksiyon.tur === "rezervasyon" ? { backgroundColor: ACCENT } : { borderColor: CARD_BORDER }}>
-                          {AKSIYON_IKONU[aksiyon.tur]} {aksiyon.etiket}
-                        </Link>
+                        {aksiyon.tur === "sevkiyat" && onSevkiyatAc && aksiyon.siparisProforma ? (
+                          <button type="button" onClick={() => onSevkiyatAc(aksiyon.siparisProforma as string)} data-bekleyen-aksiyon={aksiyon.tur}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border text-white hover:bg-white/[0.04]" style={{ borderColor: CARD_BORDER }}>
+                            {AKSIYON_IKONU[aksiyon.tur]} {aksiyon.etiket}
+                          </button>
+                        ) : (
+                          <Link href={aksiyon.href} data-bekleyen-aksiyon={aksiyon.tur}
+                            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold ${aksiyon.tur === "rezervasyon" ? "text-white hover:brightness-110" : "border text-white hover:bg-white/[0.04]"}`}
+                            style={aksiyon.tur === "rezervasyon" ? { backgroundColor: ACCENT } : { borderColor: CARD_BORDER }}>
+                            {AKSIYON_IKONU[aksiyon.tur]} {aksiyon.etiket}
+                          </Link>
+                        )}
                         <span className="block mt-1 text-[10.5px] leading-snug" style={{ color: TEXT_MUTED }}>{aksiyon.aciklama}</span>
                       </>
                     ) : <span style={{ color: TEXT_MUTED }}>—</span>}

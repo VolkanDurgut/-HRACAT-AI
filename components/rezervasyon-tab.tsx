@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { supabase, Rezervasyon, Dosya, depoDosyalariniTopluSil, yazmaHatasi, isDosyaAcik } from "@/lib/supabase";
 import { formatDateTR, getCutOffDays, getCutOffLabel, formatCutoffSaat, formatCutoffTarih, formatCurrency, talimatCutoffTamamMi, beyannameCutoffTamamMi } from "@/lib/cutoff-utils";
 import { useToast } from "@/lib/toast-context";
@@ -22,6 +22,9 @@ type Props = {
   onRefresh: () => void;
   onNavigateTab: (tab: TabKey) => void;
   companyId: string; // Şirket bazlı izolasyon için eklendi
+  /** 03.12.2026: Sevkiyat ac (Siparis Listesi / Ana Panel) booking'le geldiyse (?booking=&fcl=) yeni rezervasyon formu
+   *  booking no + konteyner adediyle acilir; diger alanlari Rezervasyon Onerisi yukleme planindan onerir. */
+  onerilenBooking?: { no: string; fcl: number } | null;
 };
 
 /** Silme onay penceresinde gosterilen hedef + bagli konteyner ozeti. */
@@ -346,7 +349,7 @@ function KartSatiri({ etiket, deger, mono = false }: { etiket: string; deger: Re
   );
 }
 
-export default function RezervasyonTab({ dosyaId, dosya, rezervasyonlar, onRefresh, companyId }: Props) {
+export default function RezervasyonTab({ dosyaId, dosya, rezervasyonlar, onRefresh, companyId, onerilenBooking = null }: Props) {
   const [showNewForm, setShowNewForm] = useState(false);
   const [savingNew, setSavingNew] = useState(false);
   const [newForm, setNewForm] = useState(emptyForm);
@@ -374,6 +377,23 @@ export default function RezervasyonTab({ dosyaId, dosya, rezervasyonlar, onRefre
     setNewErrors({});
     setShowNewForm(true);
   };
+
+  // 03.12.2026: booking'le gelen yeni sevkiyat dosyasi -> form bir kez booking hazir acilir (rezervasyonu yoksa)
+  const oneriAcildi = useRef(false);
+  useEffect(() => {
+    if (oneriAcildi.current || !onerilenBooking || rezervasyonlar.length > 0) return;
+    oneriAcildi.current = true;
+    setNewForm({
+      ...emptyForm,
+      navlun_tutari: dosya.navlun_tutari?.toString() || "",
+      lokal_masraf_tutari: dosya.lokal_masraf_tutari?.toString() || "",
+      varis_limani: dosya.varis_limani || "",
+      booking_no: onerilenBooking.no.toUpperCase(),
+      konteyner_adedi: onerilenBooking.fcl,
+    });
+    setNewErrors({});
+    setShowNewForm(true);
+  }, [onerilenBooking, rezervasyonlar.length, dosya]);
 
   const handleSaveNew = async () => {
     const e = validateForm(newForm, navlunAliciyaAitMi(dosya.teslim_sekli));

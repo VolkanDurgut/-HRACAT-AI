@@ -155,7 +155,7 @@ export default function UrunDetaylariCard({ dosya, onRefresh, companyId }: Props
                   <td className="px-3 py-3 text-sm text-white">
                     {item.urun_adi || item.description || "-"}
                     {item.siparis_id && (
-                      <span className="mt-1 flex items-center gap-1 text-[11px]" style={{ color: TEXT_MUTED }} title="Bu kalem Devam Eden Siparişler'de bu siparişe sayılır">
+                      <span className="mt-1 flex items-center gap-1 text-[11px]" style={{ color: TEXT_MUTED }} title="Bu kalem sipariş takibinde bu siparişe sayılır">
                         <Link2 size={11} /> {siparisAdi(item.siparis_id)}
                       </span>
                     )}

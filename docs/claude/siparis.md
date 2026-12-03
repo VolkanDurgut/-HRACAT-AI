@@ -862,3 +862,28 @@ revize de edilebilmeli." Veriyi operasyon personeli girer; mail kaynaklı değer
   Dolu varış limanı korunur. Test: `tests/plan-rezervasyon.test.ts`, `tests/rezervasyon-oku-edge.test.ts` (sahte ağ).
   Deploy: `npx supabase functions deploy rezervasyon-oku --project-ref <ref>`.
 - Pencerede zorunlular: plan yolunda booking, konteyner, acente (*) ve ardiyesiz giriş ya da ETD'den biri (**).
+
+## Sipariş Listesinden Yönetim (03.12.2026)
+Kullanıcı: "İhracatlar sayfasında kalan sipariş olarak gözüküyor ... sipariş listesinden çalışan bir mantık var. Oradan
+yönetebilir hale getirmek". Migration `20261203130000_siparis_listesinden_yonetim.sql`, senaryo
+`supabase/tests/siparis_tamamla_senaryo.sql` canlıda 9/9 (rollback, iz yok). Test: `tests/siparis-listesinden-yonetim.test.ts`.
+- **İhracatlar "Devam Eden Siparişler" kaldırıldı** (`components/siparis-takip-karti.tsx` silindi). `ana_siparisler`
+  tablosu ve `ana_siparis_id` bağı aynen durur (ön ödeme dağıtımı, Pazar, Ana Panel, sipariş takibi hesabı onu okur).
+  Eski bağlantı `/ihracatlar?siparis=&booking=&fcl=` → `/siparisler?sevkiyat=...` yönlenir.
+- **Sevkiyat aç** artık Sipariş Listesi'nde, sayfadan çıkmadan: `components/siparis/sevkiyat-ac-penceresi.tsx`
+  (Sevkiyat Seçimi penceresi + dosya oluşturma kodu İhracatlar'dan DEĞİŞTİRİLMEDEN `lib/siparis/sevkiyat-ac.ts`'e taşındı).
+  Rezervasyon Bekleyen paneli, yükleme planı satırı ve Ana Panel (`?sevkiyat=&booking=&fcl=`) aynı pencereyi açar. Pencere
+  sipariş takibini aksiyonun `siparisProforma`'sıyla bulur (Excel satırının proforması eşleştirmeyle farklı olabilir). Booking'le açılan dosya Rezervasyon sekmesine `?booking=&fcl=` ile gider; form booking no +
+  konteyner adediyle açılır, diğer alanları Rezervasyon Önerisi plandan önerir (`RezervasyonTab.onerilenBooking`).
+- **Yükleme planında dosyasız Excel booking'i**: proforma bağlı sipariş satırından gelir (`yukleme_plani_veri`,
+  `sevkiyat_plani.siparis_id`); güncel satırlarda (ETD son 7 gün ve sonrası) booking no altında aksiyon (Sevkiyat aç /
+  Dosya aç / Rezervasyon ekle; `planBookingAksiyonu`). Ana Panel iş emirleri de bu proformayla doğru aksiyonu gösterir
+  (önceden "Proforma yükle").
+- **Kısmi booking Excel'de de**: `siparis_listesi_veri` siparişe bağlı Excel booking'lerinin toplamı sipariş adedinden azsa
+  sipariş "ön ödeme alındı" kalır, kalan adet Rezervasyon Bekleyen'e düşer (önceden yalnız elle girilende). Canlı etki
+  (03.12.2026): tek sipariş (3 kont. sipariş, 2 kont. booking → 1 kont. bekler).
+- **Siparişi tamamla** (Sipariş Listesi, Durum hücresi): kısmi sevkiyatlı siparişin (aynı proformanın sevk edilmiş satırı
+  var) açık kalanı; booking'i / dosyası olan satırda görünmez. `siparis_tamamla`: satır `iptal` + açıklama ("Sipariş
+  tamamlandı, kalan sevk edilmeyecek (tarih, kişi)"), sipariş takibi `ana_siparisler.tamamlandi`. Kayıt silinmez; Excel
+  aktarımı iptal satırı değiştirmez.
+- Kılavuz İhracatlar konusu güncellendi; `public/kilavuz/ihracatlar.webp` ekran görüntüsü eski bölümü gösterir (yenilenecek).

@@ -200,7 +200,7 @@ test("liman navlunu: acente basina en son teklif (20DC once), ucuzdan; es adlar 
 test("rezervasyon bekleyen aksiyonu: acik dosya > siparis takibi > sistem proformasi > proforma yukle", () => {
   const d = { proforma_no: "DEMOGTI161126", proforma_id: "p-1", dosya: null, ana_siparis: null };
   assert.equal(bekleyenAksiyonu({ ...d, dosya: { id: "f-1", dosya_no: "IHR-DEMO-1" } }, d.proforma_no).href, "/dosya/f-1?tab=rezervasyon&action=new");
-  assert.equal(bekleyenAksiyonu({ ...d, ana_siparis: { id: "a-1", proforma_no: "DEMOGTI161126R" } }, d.proforma_no).href, "/ihracatlar?siparis=DEMOGTI161126R");
+  assert.equal(bekleyenAksiyonu({ ...d, ana_siparis: { id: "a-1", proforma_no: "DEMOGTI161126R" } }, d.proforma_no).href, "/siparisler?sevkiyat=DEMOGTI161126R");
   assert.equal(bekleyenAksiyonu(d, d.proforma_no).href, "/yeni-dosya?proforma=p-1&otomatik=1");
   const yok = bekleyenAksiyonu(undefined, "DEMOCMP211026-1R");
   assert.equal(yok.tur, "proforma_yukle");

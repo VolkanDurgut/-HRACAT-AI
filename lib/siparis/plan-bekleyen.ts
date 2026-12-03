@@ -11,12 +11,13 @@
  *    (20'DC onceligi), ucuzdan pahaliya.
  *  - Aksiyon (rezervasyon sistemde ihracat dosyasina eklenir):
  *      rezervasyonsuz acik dosya var  -> "Rezervasyon ekle"  (dosya > Rezervasyon > yeni)
- *      devam eden siparis takibi var  -> "Sevkiyat aç"       (Ihracatlar > Siparise Devam Et; sevkiyat secimi acilir)
+ *      devam eden siparis takibi var  -> "Sevkiyat aç"       (03.12.2026: Siparis Listesi'nde sevkiyat secimi penceresi)
  *      sistem proformasi var          -> "Dosya aç"          (Proforma Yukle ?otomatik=1; sonra rezervasyon)
  *      hicbiri (Excel'den gelen)      -> "Proforma yükle"
  */
 import { limanAnahtari } from "@/lib/liman-anahtari";
 import { limanKonumu } from "@/lib/liman-koordinat";
+import { bookingAdresEki } from "@/lib/siparis-devam";
 
 export type NavlunTeklifi = {
   /** navlun_teklifleri.id (02.12.2026: panelden tutar / free time / transit duzeltmesi icin) */
@@ -79,7 +80,11 @@ export type BekleyenDurum = {
   ana_siparis: { id: string; proforma_no: string } | null;
 };
 
-export type BekleyenAksiyon = { tur: "rezervasyon" | "sevkiyat" | "dosya_ac" | "proforma_yukle"; etiket: string; href: string; aciklama: string };
+export type BekleyenAksiyon = {
+  tur: "rezervasyon" | "sevkiyat" | "dosya_ac" | "proforma_yukle"; etiket: string; href: string; aciklama: string;
+  /** 03.12.2026 "sevkiyat": siparis takibinin proformasi (Excel satirinin proformasi farkli olabilir; eslestirme) */
+  siparisProforma?: string;
+};
 
 export function bekleyenAksiyonu(d: BekleyenDurum | undefined, proformaNo: string | null): BekleyenAksiyon {
   if (d?.dosya) {
@@ -87,8 +92,9 @@ export function bekleyenAksiyonu(d: BekleyenDurum | undefined, proformaNo: strin
       aciklama: `${d.dosya.dosya_no} açık, rezervasyonu yok` };
   }
   if (d?.ana_siparis) {
-    return { tur: "sevkiyat", etiket: "Sevkiyat aç", href: `/ihracatlar?siparis=${encodeURIComponent(d.ana_siparis.proforma_no)}`,
-      aciklama: "Sipariş takibinde; sıradaki sevkiyatın dosyası açılır" };
+    // 03.12.2026: Siparis Listesi'nde acilir (Ihracatlar "Devam Eden Siparisler" kaldirildi; components/siparis/sevkiyat-ac-penceresi.tsx)
+    return { tur: "sevkiyat", etiket: "Sevkiyat aç", href: `/siparisler?sevkiyat=${encodeURIComponent(d.ana_siparis.proforma_no)}`,
+      aciklama: "Sipariş takibinde; sıradaki sevkiyatın dosyası açılır", siparisProforma: d.ana_siparis.proforma_no };
   }
   if (d?.proforma_id) {
     return { tur: "dosya_ac", etiket: "Dosya aç", href: `/yeni-dosya?proforma=${encodeURIComponent(d.proforma_id)}&otomatik=1`,
@@ -96,6 +102,25 @@ export function bekleyenAksiyonu(d: BekleyenDurum | undefined, proformaNo: strin
   }
   return { tur: "proforma_yukle", etiket: "Proforma yükle", href: "/yeni-dosya",
     aciklama: proformaNo ? `${proformaNo} sistemde yok (Excel'den); PDF'i yükleyip dosya açın` : "Proforma PDF'ini yükleyip dosya açın" };
+}
+
+/** Proforma anahtari: bosluk / buyuk-kucuk harf ve revize eki ("R", "R2") yok sayilir (Ihracatlar ?siparis= ile ayni kural). */
+export const sevkiyatProformaAnahtari = (x: string | null | undefined) => (x || "").replace(/\s/g, "").toUpperCase().replace(/(\d)R\d?$/, "$1");
+
+/**
+ * 03.12.2026 Yukleme plani satiri (Excel booking'i, dosyasi acilmamis): booking'in dosyasi Siparis Listesi'nden acilir.
+ * Aksiyon Rezervasyon Bekleyen ile ayni kural; booking no + konteyner adrese eklenir (Ana Panel bookingliAksiyon ile ayni).
+ * Sistemde proformasi olmayan (Excel'den) booking'de aksiyon yok (Ana Panel "Proforma yükle" gosterir).
+ */
+export function planBookingAksiyonu(
+  p: { kaynak: string; booking_no: string | null; konteyner: number | null; dosya_no: string | null; proforma_no: string | null },
+  d: BekleyenDurum | undefined,
+): BekleyenAksiyon | null {
+  if (p.kaynak !== "excel" || !(p.booking_no || "").trim() || p.dosya_no || !p.proforma_no || !d) return null;
+  const a = bekleyenAksiyonu(d, p.proforma_no);
+  if (a.tur === "proforma_yukle") return null;
+  const ek = bookingAdresEki(p.booking_no, p.konteyner);
+  return ek ? { ...a, href: a.href + ek } : a;
 }
 
 const trTarih = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;

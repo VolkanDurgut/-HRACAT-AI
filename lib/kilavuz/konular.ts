@@ -167,12 +167,11 @@ export const KILAVUZ_KONULARI: KilavuzKonusu[] = [
   },
   {
     id: "ihracatlar", baslik: "İhracatlar", evren: "Hafıza Arşivi",
-    hikaye: "Yolculuk tamamlandı, dosya arşivde. Siparişin kalan 250 tonu sırada bekliyor.",
+    hikaye: "Yolculuk tamamlandı, dosya arşivde.",
     renk: ["#EAB308", "#283474"], ekran: "ihracatlar", adres: "/ihracatlar", yetki: "ihracatlar",
     adimlar: [
-      { baslik: "Arşiv ve siparişler", metin: "Kapatılmış dosyalar ve birden fazla sevkiyata bölünen siparişler burada." },
-      { nokta: "siparis", baslik: "Devam eden siparişler", metin: "Her sipariş kalem kalem izlenir: sipariş, sevk edilen, kalan ve dosyası açılmamış miktar (FCL ve çuval)." },
-      { nokta: "devam", baslik: "Siparişe Devam Et", metin: "Kalan miktar için yeni sevkiyat dosyasını birkaç tıkla açar; ambalaj ve marka önerilir." },
+      // 03.12.2026: devam eden siparisler Siparis Listesi'ne tasindi (Sevkiyat aç / Siparişi tamamla)
+      { baslik: "Arşiv", metin: "Kapatılmış dosyalar burada. Birden fazla sevkiyata bölünen siparişin kalanı Sipariş Listesi'nden yönetilir: Sevkiyat aç ile sıradaki dosya açılır, Siparişi tamamla ile kalan kapatılır." },
       { nokta: "arsiv", baslik: "Kapatılmış dosyalar", metin: "Alıcı, proforma, ürün, liman, BL ya da markayla arayın; satıra tıklayınca evraklar ve konteynerler açılır." },
     ],
   },

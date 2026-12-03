@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ClipboardList, Clock, Download, FileSpreadsheet, Hourglass, Link2, Pencil, RefreshCw, Search, Ship, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardList, Clock, Download, FilePlus2, FileSpreadsheet, Hourglass, Link2, Package, Pencil, RefreshCw, Search, Ship, Trash2, Upload } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
@@ -26,7 +26,11 @@ import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzal
 import { EslesmeyenSerit } from "@/components/siparis/eslesmeyen-serit";
 import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekleyen";
 import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
-import { limanNavlunlari, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { limanNavlunlari, planBookingAksiyonu, type BekleyenAksiyon, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { SevkiyatAcPenceresi, type SevkiyatIstegi } from "@/components/siparis/sevkiyat-ac-penceresi";
+import { siparisTamamla } from "@/lib/siparis/sevkiyat-ac";
+import { bookingParametresi } from "@/lib/siparis-devam";
+import { adresiGuncelle, adresParametresi } from "@/lib/url-durumu";
 import { sonNavlunTeklifleriOku } from "@/lib/navlun/veri";
 import { SiparisEslestirFormu } from "@/components/siparis-eslestir";
 import { PlanExcelAktar } from "@/components/plan-excel-aktar";
@@ -138,9 +142,11 @@ const SIPARIS_SUTUNLARI: Array<{ basliklar: string[]; genislik: string; sag?: bo
   { basliklar: ["Ön ödeme", "Kalan ödeme"], genislik: "9%" },
 ];
 
-function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar }: {
+function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla }: {
   satirlar: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
+  /** 03.12.2026: kismi sevkiyatli siparisin kalani (anahtar) -> "Siparişi tamamla" */
+  tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
 }) {
   const alt = { color: TEXT_MUTED };
   const h = "px-2 py-2 align-top break-words";
@@ -196,6 +202,10 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
             </td>
             <td className={h}>
               {s.durum === "onay_bekliyor" ? <span className="text-xs" style={alt} data-durum={s.durum}>—</span> : <DurumRozeti d={s.durum} />}
+              {yetkili && tamamlanabilir.has(s.anahtar) && (
+                <button type="button" onClick={() => onTamamla(s)} disabled={mesgul === s.anahtar} title="Kalan sevk edilmeyecek; sipariş tamamlanır (kayıt silinmez)"
+                  className="mt-1 block text-[11px] underline hover:text-white disabled:opacity-40" style={alt} data-siparis-tamamla>Siparişi tamamla</button>
+              )}
               {s.benzer && s.kaynak === "sistem" && (
                 <span className="mt-1 flex items-start gap-1 text-[11px]" style={{ color: "#FCD34D" }} data-benzer>
                   <AlertTriangle size={12} className="shrink-0 mt-0.5" /> Olası tekrar: {s.benzer}
@@ -218,11 +228,12 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
 }
 
 /** Excel'deki gibi bölümlü sipariş listesi; her bölümde en güncel en altta. */
-function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar }: {
+function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla }: {
   liste: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null;
   /** 16.11.2026 sekmeler: yalniz bu bolumler (sekmenin satirlari zaten suzulmus gelir) */
   goster: SiparisBolumu[]; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
+  tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
 }) {
   const bolumler = useMemo(() => siparisBolumleri(liste).filter((b) => goster.includes(b.bolum)), [liste, goster]);
   return (
@@ -260,7 +271,7 @@ function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, o
                     </tr>
                   </thead>
                   <tbody>
-                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} />
+                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} />
                   </tbody>
                 </table>
               </div>
@@ -481,7 +492,15 @@ const navlunOzeti = (p: PlanSatiri) => [
   p.transit_gun !== null && p.transit_gun !== undefined ? `TT ${p.transit_gun}` : null,
 ].filter(Boolean).join(" · ");
 
-function PlanTablosu({ bloklar, bugun, onDuzenle }: { bloklar: PlanBlogu[]; bugun: string; onDuzenle?: (p: PlanSatiri) => void }) {
+const PLAN_AKSIYON_IKONU: Record<BekleyenAksiyon["tur"], React.ReactNode> = {
+  rezervasyon: <CalendarDays size={11} />, sevkiyat: <Package size={11} />, dosya_ac: <FilePlus2 size={11} />, proforma_yukle: <Upload size={11} />,
+};
+
+function PlanTablosu({ bloklar, bugun, onDuzenle, aksiyonu, onSevkiyatAc }: {
+  bloklar: PlanBlogu[]; bugun: string; onDuzenle?: (p: PlanSatiri) => void;
+  /** 03.12.2026: dosyasi acilmamis Excel booking'inin dosyasi buradan acilir (Sevkiyat aç / Dosya aç / Rezervasyon ekle) */
+  aksiyonu?: (p: PlanSatiri) => BekleyenAksiyon | null; onSevkiyatAc?: (siparisProforma: string, p: PlanSatiri) => void;
+}) {
   const alt = { color: TEXT_MUTED };
   const hucre = "px-2 py-1.5 align-top break-words";
   return (
@@ -530,6 +549,18 @@ function PlanTablosu({ bloklar, bugun, onDuzenle }: { bloklar: PlanBlogu[]; bugu
                       {p.kaynak === "siparis"
                         ? <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300" data-rez-yok>Rezervasyon alınmadı</span>
                         : <span className="block font-mono text-[11px] text-white break-all">{p.booking_no || "—"}</span>}
+                      {(() => {
+                        const a = aksiyonu ? aksiyonu(p) : null;
+                        if (!a) return null;
+                        const sinif = "mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium underline hover:text-white";
+                        return a.tur === "sevkiyat" && onSevkiyatAc && a.siparisProforma ? (
+                          <button type="button" onClick={() => onSevkiyatAc(a.siparisProforma as string, p)} className={sinif} style={{ color: ACCENT }} title={a.aciklama} data-plan-aksiyon={a.tur}>
+                            {PLAN_AKSIYON_IKONU[a.tur]} {a.etiket}
+                          </button>
+                        ) : (
+                          <Link href={a.href} className={sinif} style={{ color: ACCENT }} title={a.aciklama} data-plan-aksiyon={a.tur}>{PLAN_AKSIYON_IKONU[a.tur]} {a.etiket}</Link>
+                        );
+                      })()}
                     </td>
                     <td className={`${hucre} tabular-nums`} style={{ color: "#C9D1DC" }}>{trTarih(p.bos_ekipman_tarihi) || "—"}<span className="block" style={alt}>{trTarih(p.ardiyesiz_giris) || "—"}</span></td>
                     <td className={`${hucre} tabular-nums`} style={{ color: "#C9D1DC" }}>{kisaCutoff(p.talimat_cutoff)}<span className="block" style={alt}>{kisaCutoff(p.beyan_cutoff)}</span></td>
@@ -583,6 +614,10 @@ function SiparisIcerik() {
   const [eslestirilecek, setEslestirilecek] = useState<SiparisSatiri | null>(null);
   // 02.12.2026 Rezervasyon gir / Duzenle penceresi (bekleyen satir ya da plan satiri)
   const [rezPencere, setRezPencere] = useState<PlanSatiri | null>(null);
+  // 03.12.2026 "Sevkiyat aç" (siparis takibinin siradaki sevkiyati) bu sayfada; Ana Panel ?sevkiyat=&booking=&fcl= ile gelir
+  const [sevkiyatIstek, setSevkiyatIstek] = useState<SevkiyatIstegi | null>(null);
+  // 03.12.2026 "Siparişi tamamla" onayi (kismi sevkiyatli siparisin kalani)
+  const [tamamlanacak, setTamamlanacak] = useState<SiparisSatiri | null>(null);
   // "BL eksik" karti seridi acar (bu satirlar Excel'de yesil ama BL'siz; planda eski haftalarda kalir)
   const [eslesmeyenAcik, setEslesmeyenAcik] = useState<boolean | null>(null);
   const bugun = bugunIst();
@@ -601,6 +636,17 @@ function SiparisIcerik() {
     finally { setYukleniyor(false); }
   }, []);
   useEffect(() => { if (yetkili) yukle(); }, [yetkili, yukle]);
+  const sevkiyatParametresiIslendi = useRef(false);
+  useEffect(() => {
+    if (!yetkili || sevkiyatParametresiIslendi.current) return;
+    sevkiyatParametresiIslendi.current = true;
+    const no = (adresParametresi("sevkiyat") || "").trim();
+    if (!no) return;
+    const bk = bookingParametresi(adresParametresi("booking"), adresParametresi("fcl"));
+    adresiGuncelle({ sevkiyat: null, booking: null, fcl: null });
+    // Dosya acma yetkisi (proformalar ya da yeni dosya) yoksa pencere acilmaz
+    if (isaretleyebilir || yetkiler.sayfa_yetkileri.yeni_dosya) setSevkiyatIstek({ proformaNo: no, booking: bk });
+  }, [yetkili, isaretleyebilir, yetkiler]);
 
   // 16.11.2026: "ayni siparis" eslestirmesini geri al (sistem proformasi listede yeniden ayri satir olur)
   const eslesmeAyir = async (s: SiparisSatiri) => {
@@ -636,7 +682,33 @@ function SiparisIcerik() {
     ];
   }, [planAranan, planTum, q, bugun]);
   // Panel verisi: plan yuklenince bir kez (okunamazsa panel navlunsuz / aksiyonsuz gorunur)
-  const bekleyenProformalar = useMemo(() => Array.from(new Set((plan || []).filter((p) => p.kaynak === "siparis" && p.proforma_no).map((p) => p.proforma_no as string))).sort().join("|"), [plan]);
+  // 03.12.2026: + dosyasi acilmamis guncel Excel booking'leri (ETD son 7 gun ve sonrasi; Ana Panel is emirleriyle ayni pencere)
+  const planBookingGuncel = useCallback((p: PlanSatiri) => p.kaynak === "excel" && !!(p.booking_no || "").trim() && !p.dosya_no && !!p.proforma_no
+    && !!p.etd && Date.parse(`${p.etd.slice(0, 10)}T00:00:00Z`) >= Date.parse(`${bugun}T00:00:00Z`) - 7 * 86400000, [bugun]);
+  const bekleyenProformalar = useMemo(() => Array.from(new Set((plan || []).filter((p) => (p.kaynak === "siparis" || planBookingGuncel(p)) && p.proforma_no)
+    .map((p) => p.proforma_no as string))).sort().slice(0, 500).join("|"), [plan, planBookingGuncel]);
+  const planAksiyonu = useCallback((p: PlanSatiri) => (isaretleyebilir && bekleyenDurumlari && planBookingGuncel(p) && p.proforma_no
+    ? planBookingAksiyonu(p, bekleyenDurumlari.get(p.proforma_no)) : null), [isaretleyebilir, bekleyenDurumlari, planBookingGuncel]);
+  // 03.12.2026 "Siparişi tamamla": kismi sevkiyatli siparisin (ayni proformanin sevk edilmis satiri var) acik kalan Excel satiri
+  const tamamlanabilir = useMemo(() => {
+    const l = siparisler || [];
+    const pk = (x: string | null) => (x || "").replace(/\s/g, "").toUpperCase();
+    const sevkli = new Set(l.filter((s) => s.durum === "sevk_edildi" && s.proforma_no).map((s) => pk(s.proforma_no)));
+    // Kalanina booking alinmis / dosyasi acilmis satir haric (siparis_tamamla da reddeder)
+    return new Set(l.filter((s) => s.anahtar.startsWith("excel:") && (s.durum === "on_odeme_alindi" || s.durum === "rezervasyonlu")
+      && !s.booking_no && !s.dosya_no && sevkli.has(pk(s.proforma_no))).map((s) => s.anahtar));
+  }, [siparisler]);
+  const siparisiTamamla = async () => {
+    const s = tamamlanacak;
+    if (!s) return;
+    setBekleyen(s.anahtar); setHata(null); setBilgi(null);
+    try {
+      const r = await siparisTamamla(s.anahtar);
+      setBilgi(`${r.proforma_no || s.proforma_no} (${s.firma || "-"}) tamamlandı; kalan ${r.konteyner ?? s.konteyner ?? "?"} kont. sevk edilmeyecek ve İptal bölümünde görünür.${r.takip_kapandi ? " Sipariş takibi kapatıldı." : ""}`);
+      await yukle();
+    } catch (e) { setHata(e instanceof Error ? e.message : "Sipariş tamamlanamadı."); }
+    finally { setBekleyen(null); setTamamlanacak(null); }
+  };
   useEffect(() => {
     if (!bekleyenProformalar) { setBekleyenDurumlari(new Map()); return; }
     let iptal = false;
@@ -738,6 +810,7 @@ function SiparisIcerik() {
   const digerSonuc = q && sekme !== "plan" && sekme !== "formlar" ? sayilar.rez_bekleyen + sayilar.onay - gorunenSiparis.length : 0;
   return (
     <div className="max-w-[1400px]">
+      <SevkiyatAcPenceresi istek={sevkiyatIstek} onKapat={() => setSevkiyatIstek(null)} />
       <SayfaBasligi
         ikon={<ClipboardList size={20} />}
         baslik="Sipariş Listesi"
@@ -837,6 +910,11 @@ function SiparisIcerik() {
                   : `${silinecek?.firma || "-"} · ${silinecek?.proforma_no || "-"}: satır sipariş listesinden silinir. Proforma ve ihracat dosyaları etkilenmez. Bu işlem geri alınamaz.`}
                 confirmLabel="Sil" cancelLabel="Vazgeç"
                 onConfirm={() => { const s = silinecek; setSilinecek(null); if (s) siparisSil(s); }} />
+              <ConfirmDialog open={!!tamamlanacak} onOpenChange={(a) => { if (!a && !bekleyen) setTamamlanacak(null); }}
+                title={`${tamamlanacak?.proforma_no || "Sipariş"} tamamlansın mı?`}
+                description={`${tamamlanacak?.firma || "-"}: kalan ${tamamlanacak?.konteyner ?? "?"} kont. (${sayiGoster(tamamlanacak?.miktar_mt ?? null, 2)} MT) sevk edilmeyecek. Satır İptal bölümüne geçer, sipariş takibi kapanır. Kayıt silinmez.`}
+                confirmLabel="Evet, tamamla" cancelLabel="Vazgeç" loading={!!tamamlanacak && bekleyen === tamamlanacak.anahtar} loadingLabel="Kaydediliyor..."
+                onConfirm={siparisiTamamla} />
               {eslestirilecek && (
                 <SiparisEslestirFormu s={eslestirilecek} onKapat={() => setEslestirilecek(null)} onEslesti={(m) => { setEslestirilecek(null); setBilgi(m); yukle(); }} />
               )}
@@ -849,7 +927,8 @@ function SiparisIcerik() {
               {gorunenSiparis.length ? (
                 <SiparisBolumleri liste={gorunenSiparis} yetkili={isaretleyebilir} onAc={setOnOdemeSatir} onGeriAl={onOdemeGeriAl} onSil={setSilinecek}
                   onEslestir={setEslestirilecek} onAyir={eslesmeAyir} mesgul={bekleyen}
-                  goster={SEKME_BOLUMLERI[sekme]} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} />
+                  goster={SEKME_BOLUMLERI[sekme]} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar}
+                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} />
               ) : (
                 <EmptyState icon={<ClipboardList size={40} />} title={q ? "Bu sekmede aramayla eşleşen sipariş yok" : "Bu sekmede sipariş yok"}
                   description={digerSonuc ? `Diğer sekmelerde ${digerSonuc} sonuç var; sekme sayılarına bakın.` : undefined} />
@@ -879,8 +958,10 @@ function SiparisIcerik() {
               )}
               <RezervasyonBekleyenPaneli satirlar={bekleyenPlan} siparisler={siparisler} kalanlar={kalanlar} teklifler={navlunTeklifleri}
                 durumlar={bekleyenDurumlari} bugun={bugun} yetkili={isaretleyebilir}
-                onRezervasyonGir={isaretleyebilir ? setRezPencere : undefined} onTeklifDuzelt={isaretleyebilir ? teklifDuzeltFn : undefined} />
-              {planBloklariGorunen.length ? <PlanTablosu bloklar={planBloklariGorunen} bugun={bugun} onDuzenle={isaretleyebilir ? setRezPencere : undefined} /> : !bekleyenPlan.length ? <EmptyState icon={<Ship size={40} />} title="Planlı yükleme yok" /> : null}
+                onRezervasyonGir={isaretleyebilir ? setRezPencere : undefined} onTeklifDuzelt={isaretleyebilir ? teklifDuzeltFn : undefined}
+                onSevkiyatAc={isaretleyebilir ? (no) => setSevkiyatIstek({ proformaNo: no, booking: null }) : undefined} />
+              {planBloklariGorunen.length ? <PlanTablosu bloklar={planBloklariGorunen} bugun={bugun} onDuzenle={isaretleyebilir ? setRezPencere : undefined}
+                aksiyonu={planAksiyonu} onSevkiyatAc={(no, p) => setSevkiyatIstek({ proformaNo: no, booking: bookingParametresi(p.booking_no, p.konteyner === null ? null : String(p.konteyner)) })} /> : !bekleyenPlan.length ? <EmptyState icon={<Ship size={40} />} title="Planlı yükleme yok" /> : null}
               {rezPencere && (
                 <PlanRezervasyonPenceresi satir={rezPencere} onKapat={() => setRezPencere(null)} onKaydedildi={rezKaydedildi}
                   durum={rezPencere.proforma_no && bekleyenDurumlari ? bekleyenDurumlari.get(rezPencere.proforma_no) || null : null}

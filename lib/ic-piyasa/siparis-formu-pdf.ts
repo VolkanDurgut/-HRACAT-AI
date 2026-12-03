@@ -43,6 +43,11 @@ const SOL = 18;
 const SAG = 532.3;
 const SAG_IC = 531.3;
 const ALT_SINIR = 784.5; // imza kutularinin en alti (alt bilgi 790'dan baslar)
+/**
+ * Yatay ortalama (03.12.2026, kullanici: "belge beyaz sayfayi ortalasin"). Excel ciktisinda icerik 18..532,3 pt'de (sol bosluk
+ * 18, sag 63); her sayfanin basinda tum cizim bu kadar saga kaydirilir -> iki yanda 40,5 pt. Olculer sablondaki gibi kalir.
+ */
+export const SF_YATAY_KAYMA = (595.28 - (SAG - SOL)) / 2 - SOL;
 
 // Alici tablosu
 const ALICI_UST = 106.6;
@@ -170,6 +175,12 @@ function secimYaz(doc: jsPDF, metin: string, secili: boolean, x: number, y: numb
   yaz(doc, metin, bas + im, y, tip, boy);
 }
 
+/** Sayfa basi: yatay ortalama (PDF "cm" islemi; tum metin / cizgi / gorsel birlikte kayar) */
+function ortala(doc: jsPDF) {
+  // jsPDF'in tip tanimi internal.write'i gostermiyor (calisma aninda var; VFS / addFont ile ayni ic API)
+  (doc.internal as unknown as { write: (...s: string[]) => void }).write(`1 0 0 1 ${SF_YATAY_KAYMA.toFixed(2)} 0 cm`);
+}
+
 /** Her sayfada: filigran (once - cizgilerin altinda kalir) */
 function filigran(doc: jsPDF) {
   doc.addImage(SF_FILIGRAN_JPG_BASE64, "JPEG", 61.9, 165.6, 471.1, 460.8, "sf-filigran", "MEDIUM");
@@ -194,6 +205,7 @@ export function siparisFormuPdfOlustur(f: PdfVerisi): jsPDF {
     creator: "Unex İhracat Asistanı",
   });
 
+  ortala(doc);
   filigran(doc);
   doc.setFillColor(...SIYAH);
 
@@ -428,6 +440,7 @@ export function siparisFormuPdfOlustur(f: PdfVerisi): jsPDF {
     while (doc.getNumberOfPages() < n) {
       altBilgi(doc);
       doc.addPage();
+      ortala(doc);
       filigran(doc);
       doc.setFillColor(...SIYAH);
     }

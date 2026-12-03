@@ -4,7 +4,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { siparisFormuPdfOlustur } from "@/lib/ic-piyasa/siparis-formu-pdf";
+import { SF_YATAY_KAYMA, siparisFormuPdfOlustur } from "@/lib/ic-piyasa/siparis-formu-pdf";
 import { pdfBilgiMetni, siparisFormunuOku, type MetinParcasi, type SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import {
   VARSAYILAN_KOSULLAR,
@@ -196,15 +196,18 @@ const SABLON_KONUMLARI: [string, number, number][] = [
 ];
 
 describe("Sipariş formu PDF = Excel şablonu (değişmez)", () => {
-  it("tek sayfa; etiketler orijinal konumlarında (±2,5 pt)", async () => {
+  it("tek sayfa; etiketler orijinal konumlarında (±2,5 pt), sayfada yatay ortalı", async () => {
     assert.equal(siparisFormuPdfOlustur(ORNEK).getNumberOfPages(), 1);
     const p = await parcalar(ORNEK);
     const SY = 841.89;
     for (const [metin, x, y] of SABLON_KONUMLARI) {
       const b = p.find((q) => q.metin.trim() === metin);
       assert.ok(b, `"${metin}" yok`);
-      assert.ok(Math.abs(b.x - x) <= 2.5 && Math.abs(SY - b.y - y) <= 2.5, `"${metin}" konumu (${b.x.toFixed(1)}, ${(SY - b.y).toFixed(1)}) ≠ şablon (${x}, ${y})`);
+      const xo = x + SF_YATAY_KAYMA; // 03.12.2026: icerik sayfada ortali (sablon olculeri ayni, butun blok kaydirildi)
+      assert.ok(Math.abs(b.x - xo) <= 2.5 && Math.abs(SY - b.y - y) <= 2.5, `"${metin}" konumu (${b.x.toFixed(1)}, ${(SY - b.y).toFixed(1)}) ≠ şablon (${xo.toFixed(1)}, ${y})`);
     }
+    // Sol ve sag bosluk esit: tablo cercevesi 18..532,3 -> kaydirilmis
+    assert.ok(Math.abs(18 + SF_YATAY_KAYMA - (595.28 - (532.3 + SF_YATAY_KAYMA))) < 0.01);
   });
 
   it("koşullar, kapanış ve özellik değerleri şablon metniyle harfi harfine; sayfada şablon dışı metin yok", async () => {

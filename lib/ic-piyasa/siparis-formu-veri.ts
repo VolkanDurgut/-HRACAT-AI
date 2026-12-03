@@ -5,22 +5,34 @@
 import { supabase, yazmaHatasi } from "@/lib/supabase";
 import { IC_BELGE_BUCKET, hataMesaji, type HedefTur, type IcMusteri } from "./is-emri";
 import { siparisFormuYolu } from "./siparis-formu";
-import type { KayitVerisi, SiparisFormuDurum, SiparisFormuKaydi } from "./siparis-formu-olustur";
+import type { KayitVerisi, OzellikliKayit, SiparisFormuDurum, SiparisFormuKaydi } from "./siparis-formu-olustur";
 
 export type Sonuc<T> = { tamam: true; veri: T } | { tamam: false; hata: string };
 
-/** Formlar (en yeni 500) + is emri numaralari (onayli formlar) + musteri kartlari */
-export async function siparisFormuSayfasiOku(companyId: string): Promise<{ formlar: SiparisFormuKaydi[]; isEmriNo: Record<string, string>; musteriler: IcMusteri[]; hata: string | null }> {
+/**
+ * Formlar (en yeni 500) + is emri numaralari + musteri kartlari + is emirlerindeki urun ozellikleri (03.12.2026: urun
+ * secilince ozellik tablosu ayni urunun son is emrinden dolar; imzali formdan okunmus degerler).
+ */
+export async function siparisFormuSayfasiOku(companyId: string): Promise<{ formlar: SiparisFormuKaydi[]; isEmriNo: Record<string, string>; isEmriOzellikleri: OzellikliKayit[]; musteriler: IcMusteri[]; hata: string | null }> {
   const [f, m, ie] = await Promise.all([
     supabase.from("ic_siparis_formlari").select("*").eq("company_id", companyId).order("olusturma", { ascending: false }).limit(500),
     supabase.from("ic_musteriler").select("*").eq("company_id", companyId).order("unvan"),
-    supabase.from("ic_is_emirleri").select("id, is_emri_no").eq("company_id", companyId).not("siparis_formu_id", "is", null),
+    supabase.from("ic_is_emirleri").select("id, is_emri_no, urun, urun_ozellikleri, siparis_tarihi, olusturma").eq("company_id", companyId)
+      .neq("durum", "iptal").order("olusturma", { ascending: false }).limit(500),
   ]);
   const isEmriNo: Record<string, string> = {};
-  for (const x of (ie.data as { id: string; is_emri_no: string }[]) || []) isEmriNo[x.id] = x.is_emri_no;
+  const isEmriOzellikleri: OzellikliKayit[] = [];
+  type IeSatiri = { id: string; is_emri_no: string; urun: string; urun_ozellikleri: unknown; siparis_tarihi: string | null; olusturma: string };
+  for (const x of (ie.data as IeSatiri[]) || []) {
+    isEmriNo[x.id] = x.is_emri_no;
+    if (Array.isArray(x.urun_ozellikleri) && x.urun_ozellikleri.length) {
+      isEmriOzellikleri.push({ no: x.is_emri_no, urun: x.urun, urun_ozellikleri: x.urun_ozellikleri, tarih: x.siparis_tarihi || x.olusturma.slice(0, 10) });
+    }
+  }
   return {
     formlar: (f.data as SiparisFormuKaydi[]) || [],
     isEmriNo,
+    isEmriOzellikleri,
     musteriler: (m.data as IcMusteri[]) || [],
     hata: f.error ? hataMesaji(f.error) : null,
   };

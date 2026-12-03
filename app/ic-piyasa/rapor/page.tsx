@@ -2,19 +2,19 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
 import { useToast } from "@/lib/toast-context";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { IcPiyasaSekmeler } from "@/components/ic-piyasa-sekmeler";
-import { Sheet, Loader2, AlertCircle, Download, RefreshCw } from "lucide-react";
+import { Sheet, Loader2, AlertCircle, Download, RefreshCw, FileText } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import { tonYazi } from "@/lib/ic-piyasa/is-emri";
 import { PARA_SEMBOL, bugunTRIso, gunTR } from "@/lib/ic-piyasa/alis";
 import {
   RaporAlisGirdi, RaporAlisSatiri, RaporSatisGirdi, RaporSatisSatiri, alisSatirlari, alisToplami, satisSatirlari, satisToplami,
 } from "@/lib/ic-piyasa/siparis-raporu";
-import { raporXlsx } from "@/lib/ic-piyasa/siparis-raporu-xlsx";
+import { raporExcelAdi, raporXlsx } from "@/lib/ic-piyasa/siparis-raporu-xlsx";
+import { siparisRaporuOku } from "@/lib/ic-piyasa/siparis-raporu-veri";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 
 /**
@@ -52,55 +52,11 @@ export default function SiparisRaporuPage() {
   const getir = useCallback(async () => {
     if (!companyId) return;
     setHata(null);
-    // ---- Satis ----
-    const eRes = await supabase.from("ic_is_emirleri")
-      .select("id, is_emri_no, durum, kapanis_zamani, olusturma, siparis_tarihi, musteri_siparis_no, urun, ambalaj, hedef_tur, hedef_kg, hedef_arac, birim_fiyat, vade_gun, teslim, teslim_suresi_gun, devir_kg, ic_musteriler(unvan)")
-      .eq("company_id", companyId).neq("durum", "iptal").order("olusturma").limit(1000);
-    if (eRes.error) { setHata(eRes.error.message); setYukleniyor(false); return; }
-    type E = Omit<RaporSatisGirdi, "musteri" | "sevk_kg" | "sevk_arac" | "dogrudan"> & { ic_musteriler: { unvan: string } | null };
-    const emirler = (eRes.data || []) as unknown as E[];
-    // Yuklenen = arac toplami + siparisler arasi devir (04.11.2026; is emirleri / kantar ile ayni)
-    const sevkKg = new Map<string, number>(emirler.map((e) => [e.id, Number((e as { devir_kg?: number | string | null }).devir_kg || 0)])); const sevkArac = new Map<string, number>(); const sevkEmri = new Map<string, string>();
-    if (emirler.length) {
-      const sRes = await supabase.from("ic_sevkler").select("id, is_emri_id, net_kg").eq("company_id", companyId).in("is_emri_id", emirler.map((e) => e.id));
-      if (sRes.error) { setHata(sRes.error.message); setYukleniyor(false); return; }
-      for (const s of (sRes.data || []) as { id: string; is_emri_id: string; net_kg: number }[]) {
-        sevkKg.set(s.is_emri_id, (sevkKg.get(s.is_emri_id) || 0) + Number(s.net_kg));
-        sevkArac.set(s.is_emri_id, (sevkArac.get(s.is_emri_id) || 0) + 1);
-        sevkEmri.set(s.id, s.is_emri_id);
-      }
-    }
-    // ---- Alis (yalniz yetkili) ----
-    const dogrudanEmir = new Set<string>();
-    let alis: RaporAlisGirdi[] = [];
-    let alisHata = false;
-    if (alisYetki) {
-      const aRes = await supabase.from("ic_alis_siparisleri")
-        .select("id, alis_no, durum, kapanis_zamani, olusturma, siparis_tarihi, depo, tedarikci_siparis_no, urun, urun_kodu, miktar_kg, birim_fiyat, para_birimi, vade_gun, termin, teslim, ic_tedarikciler(unvan)")
-        .eq("company_id", companyId).neq("durum", "iptal").order("siparis_tarihi").limit(1000);
-      if (aRes.error) { alisHata = true; }
-      else {
-        type A = Omit<RaporAlisGirdi, "tedarikci" | "alinan_kg" | "alinan_arac"> & { ic_tedarikciler: { unvan: string } | null };
-        const al = (aRes.data || []) as unknown as A[];
-        const kg = new Map<string, number>(); const arac = new Map<string, number>();
-        if (al.length) {
-          const tRes = await supabase.from("ic_alis_teslimler").select("alis_id, net_kg, gecmis, sevk_id").eq("company_id", companyId).in("alis_id", al.map((a) => a.id));
-          if (tRes.error) alisHata = true;
-          for (const t of (tRes.data || []) as { alis_id: string; net_kg: number; gecmis: boolean; sevk_id: string | null }[]) {
-            kg.set(t.alis_id, (kg.get(t.alis_id) || 0) + Number(t.net_kg));
-            if (!t.gecmis) arac.set(t.alis_id, (arac.get(t.alis_id) || 0) + 1);
-            const emir = t.sevk_id ? sevkEmri.get(t.sevk_id) : undefined;
-            if (emir) dogrudanEmir.add(emir);
-          }
-        }
-        alis = al.map(({ ic_tedarikciler, ...a }) => ({ ...a, tedarikci: ic_tedarikciler?.unvan || "-", alinan_kg: kg.get(a.id) || 0, alinan_arac: arac.get(a.id) || 0 }));
-      }
-    }
-    setSatisGirdi(emirler.map(({ ic_musteriler, ...e }) => ({
-      ...e, musteri: ic_musteriler?.unvan || "-", sevk_kg: sevkKg.get(e.id) || 0, sevk_arac: sevkArac.get(e.id) || 0, dogrudan: dogrudanEmir.has(e.id),
-    })));
-    setAlisGirdi(alis);
-    setAlisOkunamadi(alisHata);
+    const r = await siparisRaporuOku(companyId, alisYetki);
+    if (!r.tamam) { setHata(r.hata); setYukleniyor(false); return; }
+    setSatisGirdi(r.satis);
+    setAlisGirdi(r.alis);
+    setAlisOkunamadi(r.alisOkunamadi);
     setYukleniyor(false);
   }, [companyId, alisYetki]);
 
@@ -111,6 +67,19 @@ export default function SiparisRaporuPage() {
   const st = satisToplami(satis);
   const at = alisToplami(alis);
 
+  // Ozet PDF (03.12.2026): mail ekindeki PDF'in aynisi; ekrandaki "Tamamlanan" secimiyle. Modul yalniz tiklaninca yuklenir.
+  const [ozetHazirlaniyor, setOzetHazirlaniyor] = useState(false);
+  const ozetIndir = async () => {
+    setOzetHazirlaniyor(true);
+    try {
+      const [{ jsPDF }, oz] = await Promise.all([import("jspdf"), import("@/lib/ic-piyasa/siparis-raporu-ozet")]);
+      oz.ozetPdfOlustur(jsPDF, oz.ozetHesapla(bugun, satis, alis, tamamlananGun)).save(oz.ozetPdfAdi(bugun));
+    } catch (e) {
+      showToast(`Özet PDF oluşturulamadı: ${(e as Error).message}`, "error");
+    }
+    setOzetHazirlaniyor(false);
+  };
+
   const indir = async () => {
     setIndiriliyor(true);
     try {
@@ -118,7 +87,7 @@ export default function SiparisRaporuPage() {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       // Dosya adi ASCII: Chromium Turkce harfli download adini reddedip "download" yapabiliyor (30.10.2026 olculdu)
-      a.download = `${gunTR(bugun)}_SIPARIS_ALIM_RAPORU.xlsx`;
+      a.download = raporExcelAdi(bugun);
       document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (e) {
@@ -141,6 +110,10 @@ export default function SiparisRaporuPage() {
                 {TAMAMLANAN_SECENEK.map((s) => <option key={s.gun} value={s.gun}>Tamamlanan: {s.etiket}</option>)}
               </select>
               <button onClick={getir} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}><RefreshCw size={13} /> Yenile</button>
+              <button onClick={ozetIndir} disabled={ozetHazirlaniyor || yukleniyor} data-testid="rapor-ozet-pdf"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm text-white hover:bg-white/5 disabled:opacity-50" style={{ borderColor: CARD_BORDER }}>
+                {ozetHazirlaniyor ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Özet PDF
+              </button>
               <button onClick={indir} disabled={indiriliyor || yukleniyor} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50" style={{ backgroundColor: ACCENT }}>
                 {indiriliyor ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Excel İndir
               </button>

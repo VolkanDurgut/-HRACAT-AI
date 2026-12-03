@@ -319,3 +319,7 @@ ayarlarından çözülür — Claude'un commit yazarlığını değiştirmesiyle
 - `konsimento-hatirlatma` edge'i: index + `_shared/konsimento-hatirlatma.ts`, `ihracat-ortak.ts`,
   `konsimento-hatirlatma-sabitler.ts`, `konsimento-sablon.ts` (06.11.2026; acente → talimat şablonu
   kaydı uygulamayla ORTAK — yeni acente tanıtımı buradan; ayrıntı docs/claude/ihracat.md).
+- `ic-siparis-rapor` edge'i (03.12.2026): `_shared/ic-siparis-raporu.ts` (hesap + birleştirme; uygulamada
+  `lib/ic-piyasa/siparis-raporu.ts`), `ic-siparis-raporu-xlsx.ts`, `ic-siparis-raporu-ozet.ts` (özet PDF),
+  `ic-siparis-raporu-mail.ts`, `inter-tr-base64.ts` (uygulamada `lib/fonts/inter-tr-base64.ts`), `xlsx-yaz.ts`,
+  `operasyon-mail.ts`, `unex-logo-vgm-base64.ts`, `rapor-alici.ts`, `unex-ai.ts`. Sipariş Raporu ekranı = mail.

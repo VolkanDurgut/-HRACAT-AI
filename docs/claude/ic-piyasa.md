@@ -967,3 +967,27 @@ dahil olsun; menüde yalnız İç Piyasa kalsın; gelen form metin de görsel de
 - Veri erişimi: `lib/ic-piyasa/siparis-formu-veri.ts`. Yedeğe `ic_siparis_formlari` eklendi (yedekleme-gonder deploy).
 - Alış · "İrsaliye PDF'lerini ekle": e-postadan elle girilen teslimlere PDF SONRADAN bir kez eklenir
   (`ic_alis_teslim_pdf_ekle`; yalnız yol boşken, satıştan gelmeyen kayıtta; dosya adındaki / metnindeki IRS no ile eşleşir).
+
+## Sipariş formu: özellik kaynağı + ortalama · Sipariş Raporu maili (Excel + özet PDF) (03.12.2026)
+Kullanıcı: "Test ettim ürün özellikleri boş geliyor. Birde belge beyaz sayfayı ortalasın. İç piyasa sipariş raporu exceli ekteki
+Maersk özet raporu gibi Claude Design şeklinde PDF olarak da iletilmeli … 'Sipariş raporu ve özet rapor ektedir.' şeklinde UNEX AI
+mail … ilk olarak test adresine … Volkan Bey'e gönderilen konşimento maili temasında."
+- **Özellikler boş geliyordu**: kod varsayılanı yalnız Razmol'deydi. Artık ürün seçilince `ozellikKaynagi` (saf,
+  `siparis-formu-olustur.ts`): aynı ürünün en yeni sipariş formu → en yeni iş emri (`ic_is_emirleri.urun_ozellikleri`, imzalı
+  formdan okunmuş) → şablon standardı → boş. Değerler KODA YAZILMAZ. Ürün adı büyük/küçük harf duyarsız (KEPEK = Kepek).
+  Elle değiştirilmiş tablo ürün değişince korunur; "Son değerleri getir" düğmesi kaynağı yeniden uygular; toast kaynağı söyler.
+- **Ortalama**: Excel çıktısında içerik 18..532,3 pt (sağ boşluk 63). Her sayfanın başında `1 0 0 1 22,49 0 cm` → iki yanda
+  40,5 pt. Şablon ölçüleri aynı; test konumları `SF_YATAY_KAYMA` ile.
+- **Sipariş Raporu ortak modülde**: hesap / Excel sayfası / ham kayıt birleştirmesi (`raporGirdileri`: sevk + devir, doğrudan
+  sevk) `_shared/ic-siparis-raporu*.ts`; ekran sorguları `lib/ic-piyasa/siparis-raporu-veri.ts`. Ekran = Excel = mail.
+- **Özet PDF** (`_shared/ic-siparis-raporu-ozet.ts`, jsPDF dışarıdan): Maersk özet raporu dili — 1080×675, açık gri-mavi zemin,
+  beyaz kartlar, lacivert dolu ilk KPI. Sayfa 1: bekleyen sevkiyat / sevk edilen (ilerleme yalnız ton hedefli siparişlerden) /
+  alışta teslim alınacak / son 7 günde tamamlanan; ürün dağılımı (yığılı, adlar + ton yazıyla da), müşteri bazında bekleyen, sevk
+  ilerlemesi, tedarikçi bazında teslim alınacak. Sayfa 2: sipariş kartları (tamamlanan yeşil). Ekranda "Özet PDF" düğmesi.
+- **Mail**: edge `ic-siparis-rapor` (migration `20261203100000_ic_siparis_raporu_maili.sql`: rapor_alicilari 'ic_siparis' +
+  `ic_siparis_rapor_gonderimleri`). Ortak operasyon kalıbı (konşimento maili), giriş "Sipariş raporu ve özet rapor ektedir.",
+  ekler `GG.AA.YYYY_SIPARIS_ALIM_RAPORU.xlsx` + `GG.AA.YYYY_IC_PIYASA_OZET_RAPOR.pdf`. Bugün YALNIZ Ayarlar > Rapor Alıcıları >
+  Önizle / Test maili (yönetici; test adresi `IC_SIPARIS_RAPOR_TEST_ALICISI`, yoksa `SIPARIS_RAPOR_TEST_ALICISI`; 24 saatte ≤ 5).
+  Canlı gönderim ve saat (cron) kullanıcı onayıyla ayrıca eklenecek; şu an hiçbir çağrı test adresi dışına gitmez.
+- Deno doğrulaması: `deno check` + Excel / PDF / HTML Deno'da `npm:jspdf@4.2.1` ile üretildi (görsel kontrol). Test:
+  `tests/ic-siparis-raporu-ozet.test.ts` (kurgu veri `tests/fixtures/ic-siparis-raporu-kurgu.ts`).

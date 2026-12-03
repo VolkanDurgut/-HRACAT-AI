@@ -442,3 +442,57 @@ export function formNoBul(metin: string | null | undefined): string | null {
   const m = (metin || "").toUpperCase().match(/\bSF[-\s]?(\d{4})[-\s]?(\d{4})\b/);
   return m ? `SF-${m[1]}-${m[2]}` : null;
 }
+
+// ---------------------------------------------------------------------------
+// Urun ozellikleri kaynagi (03.12.2026). Kullanici: "Test ettim urun ozellikleri bos geliyor." Kod varsayilani yalniz
+// Razmol'de vardi; Bugday / Kepek / Bonkalit secilince tablo bos kaliyordu. Degerler KODA YAZILMAZ, veriden gelir:
+// ayni urunun en yeni sipariş formu -> en yeni is emri (imzali formdan okunan) -> kod varsayilani -> bos.
+// ---------------------------------------------------------------------------
+export type OzellikKaynagi = {
+  ozellikler: { ad: string; deger: string }[];
+  kaynak: "form" | "is_emri" | "standart" | null;
+  /** "SF-2026-0003" / "IE-2026-0026"; standart ve bos icin null */
+  no: string | null;
+  /** YYYY-MM-DD */
+  tarih: string | null;
+};
+export type OzellikliKayit = { no: string; urun: string; urun_ozellikleri: unknown; tarih: string };
+
+const urunAnahtari = (u: string) => u.trim().toLocaleLowerCase("tr-TR");
+function ozellikListesi(x: unknown): { ad: string; deger: string }[] {
+  if (!Array.isArray(x)) return [];
+  return x
+    .map((o) => ({ ad: String((o as { ad?: unknown })?.ad ?? "").trim(), deger: String((o as { deger?: unknown })?.deger ?? "").trim() }))
+    .filter((o) => o.ad && o.deger)
+    .slice(0, OZELLIK_EN_COK);
+}
+
+export function ozellikKaynagi(urun: string, formlar: OzellikliKayit[], isEmirleri: OzellikliKayit[]): OzellikKaynagi {
+  const k = urunAnahtari(urun);
+  if (!k) return { ozellikler: [], kaynak: null, no: null, tarih: null };
+  const enYeni = (l: OzellikliKayit[]) =>
+    l.filter((x) => urunAnahtari(x.urun) === k && ozellikListesi(x.urun_ozellikleri).length)
+      .sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no))[0];
+  const f = enYeni(formlar);
+  if (f) return { ozellikler: ozellikListesi(f.urun_ozellikleri), kaynak: "form", no: f.no, tarih: f.tarih.slice(0, 10) };
+  const ie = enYeni(isEmirleri);
+  if (ie) return { ozellikler: ozellikListesi(ie.urun_ozellikleri), kaynak: "is_emri", no: ie.no, tarih: ie.tarih.slice(0, 10) };
+  const st = Object.entries(VARSAYILAN_OZELLIKLER).find(([u]) => urunAnahtari(u) === k)?.[1];
+  if (st?.length) return { ozellikler: st.map((o) => ({ ...o })), kaynak: "standart", no: null, tarih: null };
+  return { ozellikler: [], kaynak: null, no: null, tarih: null };
+}
+
+/** Iki ozellik listesi ayni mi (bosluk / sira duyarli; elle degistirilmis tabloyu korumak icin) */
+export function ozelliklerAyni(a: { ad: string; deger: string }[], b: { ad: string; deger: string }[]): boolean {
+  const n = (l: { ad: string; deger: string }[]) => l.filter((o) => o.ad.trim() || o.deger.trim()).map((o) => JSON.stringify([o.ad.trim(), o.deger.trim()]));
+  const x = n(a); const y = n(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/** Kaynak aciklamasi: "IE-2026-0026 (26.11.2026) iş emrinden" */
+export function ozellikKaynakYazisi(k: OzellikKaynagi): string {
+  if (k.kaynak === "form") return `${k.no} (${tarihYazi(k.tarih)}) sipariş formundan`;
+  if (k.kaynak === "is_emri") return `${k.no} (${tarihYazi(k.tarih)}) iş emrinden`;
+  if (k.kaynak === "standart") return "şablondaki standart değerlerden";
+  return "";
+}

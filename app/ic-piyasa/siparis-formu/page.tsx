@@ -25,8 +25,8 @@ import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import type { GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
 import {
   AMBALAJ_ONERILERI, DURUM_YAZI, OZELLIK_EN_COK, TESLIM_YERI_ONERILERI, URUN_SECENEKLERI, VADE_ONERILERI, VARSAYILAN_KOSULLAR,
-  VARSAYILAN_OZELLIKLER, bosTaslak, formDosyaAdi, formOzeti, kayittanTaslak, okumayiTaslagaUygula, tarihYazi, taslakKontrol,
-  type KayitVerisi, type SiparisFormuDurum, type SiparisFormuKaydi, type SiparisFormuTaslak,
+  bosTaslak, ozellikKaynagi, ozellikKaynakYazisi, ozelliklerAyni, formDosyaAdi, formOzeti, kayittanTaslak, okumayiTaslagaUygula, tarihYazi, taslakKontrol,
+  type KayitVerisi, type OzellikliKayit, type SiparisFormuDurum, type SiparisFormuKaydi, type SiparisFormuTaslak,
 } from "@/lib/ic-piyasa/siparis-formu-olustur";
 
 /**
@@ -101,6 +101,7 @@ export default function SiparisFormuPage() {
   const [yukleniyor, setYukleniyor] = useState(true);
   const [formlar, setFormlar] = useState<SiparisFormuKaydi[]>([]);
   const [isEmirNo, setIsEmirNo] = useState<Record<string, string>>({});
+  const [ieOzellikleri, setIeOzellikleri] = useState<OzellikliKayit[]>([]);
   const [musteriler, setMusteriler] = useState<IcMusteri[]>([]);
   const [filtre, setFiltre] = useState<"hepsi" | SiparisFormuDurum>("hepsi");
   const [arama, setArama] = useState("");
@@ -126,6 +127,7 @@ export default function SiparisFormuPage() {
     setFormlar(r.formlar);
     setMusteriler(r.musteriler);
     setIsEmirNo(r.isEmriNo);
+    setIeOzellikleri(r.isEmriOzellikleri);
     setYukleniyor(false);
     return r.formlar;
   }, [companyId, showToast]);
@@ -179,14 +181,26 @@ export default function SiparisFormuPage() {
     }));
   };
 
+  // Ozellik kaynagi (03.12.2026): ayni urunun son sipariş formu -> son is emri -> standart. Elle degistirilmis tablo
+  // urun degisince KORUNUR; yalniz bos ya da onceki urunun otomatik degerleri yenilenir.
+  const formOzellikleri = useMemo<OzellikliKayit[]>(() => formlar
+    .filter((f) => f.durum !== "iptal")
+    .map((f) => ({ no: f.form_no, urun: f.urun, urun_ozellikleri: f.urun_ozellikleri, tarih: f.form_tarihi || f.olusturma.slice(0, 10) })), [formlar]);
+  const kaynakBul = useCallback((urun: string) => ozellikKaynagi(urun, formOzellikleri.filter((f) => f.no !== secili?.form_no), ieOzellikleri),
+    [formOzellikleri, ieOzellikleri, secili?.form_no]);
   const urunSec = (urun: string) => {
-    setTaslak((x) => {
-      if (x.ozellikler.length) return { ...x, urun };
-      const onceki = formlar.find((f) => f.urun.toLocaleLowerCase("tr-TR") === urun.toLocaleLowerCase("tr-TR") && Array.isArray(f.urun_ozellikleri) && f.urun_ozellikleri.length);
-      const oz = onceki?.urun_ozellikleri || VARSAYILAN_OZELLIKLER[urun] || [];
-      return { ...x, urun, ozellikler: oz.map((o) => ({ ...o })) };
-    });
+    if (taslak.urun === urun) return;
+    const yeni = kaynakBul(urun);
+    const eski = taslak.urun ? kaynakBul(taslak.urun) : null;
+    const elle = taslak.ozellikler.some((o) => o.ad.trim() || o.deger.trim()) && !(eski && ozelliklerAyni(taslak.ozellikler, eski.ozellikler));
+    if (elle) {
+      setTaslak((x) => ({ ...x, urun }));
+      return;
+    }
+    setTaslak((x) => ({ ...x, urun, ozellikler: yeni.ozellikler.map((o) => ({ ...o })) }));
+    if (yeni.kaynak) showToast(`Ürün özellikleri ${ozellikKaynakYazisi(yeni)} getirildi; kontrol edin.`, "success");
   };
+  const urunKaynagi = taslak.urun ? kaynakBul(taslak.urun) : null;
 
   // ---- Kayit
   const kaydet = async (durum?: "gonderildi"): Promise<SiparisFormuKaydi | null> => {
@@ -565,12 +579,13 @@ export default function SiparisFormuPage() {
                     <span className="text-xs" style={{ color: TEXT_MUTED }}>Ürün özellikleri (formdaki tablo)</span>
                     <button type="button" onClick={() => t("ozellikler", [...taslak.ozellikler, { ad: "", deger: "" }])} disabled={taslak.ozellikler.length >= OZELLIK_EN_COK}
                       className="ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs text-white hover:bg-white/5 disabled:opacity-40" style={{ borderColor: CARD_BORDER }}><ListPlus size={12} /> Satır ekle</button>
-                    {VARSAYILAN_OZELLIKLER[taslak.urun] && (
-                      <button type="button" onClick={() => t("ozellikler", VARSAYILAN_OZELLIKLER[taslak.urun].map((o) => ({ ...o })))} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}><RotateCcw size={12} /> Standart değerler</button>
+                    {urunKaynagi?.kaynak && (
+                      <button type="button" onClick={() => t("ozellikler", urunKaynagi.ozellikler.map((o) => ({ ...o })))} title={`Özellikleri ${ozellikKaynakYazisi(urunKaynagi)} getirir`}
+                        className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}><RotateCcw size={12} /> Son değerleri getir</button>
                     )}
                   </div>
                   {taslak.ozellikler.length === 0 ? (
-                    <p className="rounded-lg border border-dashed px-3 py-3 text-xs" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Özellik yok. Formda tablo boş (—) görünür.</p>
+                    <p className="rounded-lg border border-dashed px-3 py-3 text-xs" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>{taslak.urun && !urunKaynagi?.kaynak ? `${taslak.urun} için önceki form ya da iş emri yok; özellikleri satır ekleyerek girin.` : "Özellik yok. Formda tablo boş görünür."}</p>
                   ) : (
                     <div className="overflow-hidden rounded-lg border" style={{ borderColor: doldurulan.includes("Ürün özellikleri") ? ACCENT : CARD_BORDER }}>
                       <table className="w-full text-sm">

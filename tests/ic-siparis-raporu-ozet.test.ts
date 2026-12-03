@@ -115,7 +115,7 @@ describe("Rapor maili", () => {
   it("konşimento kalıbı: 'Sipariş raporu ve özet rapor ektedir.', test şeridi; konu", () => {
     const v = ozet();
     const html = icSiparisRaporHtml(v, { test: true, canliAlicilar: [], canliCc: [] });
-    for (const m of ["Sipariş raporu ve özet rapor ektedir.", "UNEX GIDA · İÇ PİYASA", "İç Piyasa Sipariş Raporu", "TEST · Bu e-posta yalnızca test adresine gönderildi.",
+    for (const m of ["Sipariş raporu ve özet rapor ektedir.", "UNEX AI · İÇ PİYASA", "İç Piyasa Sipariş Raporu", "TEST · Bu e-posta yalnızca test adresine gönderildi.",
       "Canlı alıcı henüz tanımlı değil", "3 sipariş"]) {
       assert.ok(html.includes(m), m);
     }

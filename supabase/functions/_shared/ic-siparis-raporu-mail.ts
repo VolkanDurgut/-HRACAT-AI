@@ -46,7 +46,7 @@ export function icSiparisRaporHtml(v: OzetVeri, s: IcRaporMailSecenegi): string 
   ];
   return operasyonMailHtml({
     site: IC_RAPOR_SITE,
-    ustEtiket: "UNEX GIDA · İÇ PİYASA",
+    ustEtiket: "UNEX AI · İÇ PİYASA", // 03.12.2026: gonderimde UNEX AI vurgusu (kullanici)
     baslik: "İç Piyasa Sipariş Raporu",
     testMetni,
     girisHtml: "Sipariş raporu ve özet rapor ektedir.",

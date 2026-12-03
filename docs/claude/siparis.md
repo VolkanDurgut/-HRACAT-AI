@@ -886,4 +886,9 @@ yönetebilir hale getirmek". Migration `20261203130000_siparis_listesinden_yonet
   var) açık kalanı; booking'i / dosyası olan satırda görünmez. `siparis_tamamla`: satır `iptal` + açıklama ("Sipariş
   tamamlandı, kalan sevk edilmeyecek (tarih, kişi)"), sipariş takibi `ana_siparisler.tamamlandi`. Kayıt silinmez; Excel
   aktarımı iptal satırı değiştirmez.
+- **Ek (aynı gün, migration `20261203140000_plan_proforma_bl_eslesme.sql`)**: `siparis_id`'si olmayan Excel booking'inde
+  proforma, Excel sipariş listesinde BL NO'su o booking olan satırdan (Ana Panel iş emirleri `liste_pf` ile aynı kural; iptal
+  hariç, sevk edilmemiş önce). Canlı etki: 4 güncel booking aksiyon kazandı; süre 1,28 → 1,33 sn. Senaryo 3b.
+- **Kısmi booking gösterimi**: Sipariş Listesi Dosya / Booking hücresinde "N kont. booking'li · M kont. rezervasyon bekliyor"
+  (`kismiBooking`, `bekleyen_konteyner` artık `SiparisSatiri`'nde).
 - Kılavuz İhracatlar konusu güncellendi; `public/kilavuz/ihracatlar.webp` ekran görüntüsü eski bölümü gösterir (yenilenecek).

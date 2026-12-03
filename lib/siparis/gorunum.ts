@@ -93,3 +93,8 @@ export function pazarBaglantisi(firma: string | null | undefined): string | null
   const f = (firma || "").trim();
   return f ? `/pazar?musteri=${encodeURIComponent(f)}` : null;
 }
+
+/** 03.12.2026: on odeme alindi + booking'i var + rezervasyon bekleyen adet siparis adedinden az (Excel / elle kismi booking) */
+export const kismiBooking = (s: Pick<SiparisSatiri, "durum" | "booking_no" | "konteyner" | "bekleyen_konteyner">) =>
+  s.durum === "on_odeme_alindi" && !!s.booking_no && s.bekleyen_konteyner !== null && s.bekleyen_konteyner !== undefined
+  && s.konteyner !== null && s.bekleyen_konteyner > 0 && s.bekleyen_konteyner < s.konteyner;

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SIPARIS LISTESINDEN YONETIM - CANLI SENARYO TESTI (03.12.2026)
--- Migration: 20261203130000_siparis_listesinden_yonetim.sql (siparis_tamamla + Excel booking'inde kismi booking)
+-- Migration: 20261203130000_siparis_listesinden_yonetim.sql (siparis_tamamla + Excel booking'inde kismi booking) + 20261203140000
 -- NASIL: Supabase SQL Editor'de (postgres) calistirin. Veriye HICBIR SEY BIRAKMAZ (tek islem + sonda bilerek hata = ROLLBACK).
 -- Sonuc hata mesajinda: "SENARYO SONUCU: N gecti / 0 kaldi | ...". Firma / proforma / booking KURGU.
 -- ============================================================================
@@ -48,6 +48,15 @@ begin
   select x.proforma_no into d from yukleme_plani_veri(v_sirket) x where x.booking_no = 'TSTBK000001';
   if d = 'UNEXTST990326' then gecti := gecti + 1; satirlar := satirlar || ' 3:ok';
   else kaldi := kaldi + 1; satirlar := satirlar || ' 3:KALDI(' || coalesce(d, '-') || ')'; end if;
+
+  -- 3b) siparis_id'si olmayan booking'in proformasi Excel siparis satirinin BL NO'sundan (20261203140000)
+  insert into siparis_defteri (company_id, kaynak_anahtar, proforma_no, firma, konteyner, miktar_mt, liman, durum, bl_no)
+  values (v_sirket, 'test:' || gen_random_uuid(), 'UNEXTST990426', 'TEST ALICI DORT LTD', 2, 50, 'TEST PORT', 'rezervasyonlu', 'TSTBK000002, TSTBK000003');
+  insert into sevkiyat_plani (company_id, booking_no, musteri, konteyner, varis_limani, etd, kaynak)
+  values (v_sirket, 'TSTBK000003', 'TEST ALICI DORT LTD', 2, 'TEST PORT', current_date + 20, 'excel');
+  select x.proforma_no into d from yukleme_plani_veri(v_sirket) x where x.booking_no = 'TSTBK000003';
+  if d = 'UNEXTST990426' then gecti := gecti + 1; satirlar := satirlar || ' 3b:ok';
+  else kaldi := kaldi + 1; satirlar := satirlar || ' 3b:KALDI(' || coalesce(d, '-') || ')'; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'email', e, 'role', 'authenticated')::text, true);
   set local role authenticated;

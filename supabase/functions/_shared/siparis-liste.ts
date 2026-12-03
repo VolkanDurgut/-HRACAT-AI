@@ -35,6 +35,8 @@ export type SiparisSatiri = {
   booking_no: string | null;
   etd: string | null;
   benzer: string | null;
+  /** 03.12.2026: on odeme alindi satirinda rezervasyon bekleyen adet (kismi booking'de kalan; yoksa siparisin tamami) */
+  bekleyen_konteyner?: number | null;
 };
 
 export type PlanKalemi = { cinsi: string | null; konteyner: number | null; cuval_markasi: string | null; ambalaj: string | null };
@@ -107,6 +109,7 @@ export function siparisNormalize(r: Record<string, unknown>): SiparisSatiri {
     sira: sayi(r.sira), birim_fiyat: sayi(r.birim_fiyat), miktar_mt: sayi(r.miktar_mt), tutar: sayi(r.tutar), konteyner: sayi(r.konteyner),
     on_odeme: r.on_odeme === true, on_odeme_tutar: sayi(r.on_odeme_tutar), on_odeme_para: typeof r.on_odeme_para === "string" ? r.on_odeme_para : null,
     eslesik_proforma: typeof r.eslesik_proforma === "string" && r.eslesik_proforma ? r.eslesik_proforma : null,
+    bekleyen_konteyner: sayi(r.bekleyen_konteyner),
   };
 }
 

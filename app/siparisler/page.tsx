@@ -14,7 +14,7 @@ import {
   siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
-  aramaNorm, panelBaglantisi, pazarBaglantisi, planAramaMetni, satirSekmesi, sekmeSayilari, sekmeyeAit, siparisAra, siparisSekmesi, tekrarSekmesi, VARSAYILAN_SIPARIS_SEKMESI, type ListeSekmesi, type SiparisSekme,
+  aramaNorm, kismiBooking, panelBaglantisi, pazarBaglantisi, planAramaMetni, satirSekmesi, sekmeSayilari, sekmeyeAit, siparisAra, siparisSekmesi, tekrarSekmesi, VARSAYILAN_SIPARIS_SEKMESI, type ListeSekmesi, type SiparisSekme,
 } from "@/lib/siparis/gorunum";
 import { tutarsizliklariOku, type Tutarsizlik } from "@/lib/veri-tutarsizliklari";
 import { SekmeCubugu, type SekmeOgesi } from "@/components/erp/sekme-cubugu";
@@ -215,7 +215,12 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
             <td className={`${h} text-xs`} style={alt}>
               {panelBaglantisi(s) ? (
                 <Link href={panelBaglantisi(s)!} title="Ana Panel'de dosyayı göster" className="text-white hover:underline decoration-white/40" data-dosya-link>{s.dosya_no}</Link>
-              ) : s.dosya_no || (s.durum === "on_odeme_alindi" ? <span className="text-amber-300">Rezervasyon alınmadı</span> : "—")}
+              ) : s.dosya_no || (s.durum === "on_odeme_alindi"
+                ? (kismiBooking(s)
+                  // 03.12.2026 kismi booking: booking'li adet + rezervasyon bekleyen adet ayri yazilir
+                  ? <span data-kismi-booking><span className="text-white">{(s.konteyner ?? 0) - (s.bekleyen_konteyner ?? 0)} kont. booking&apos;li</span><span className="block text-amber-300">{s.bekleyen_konteyner} kont. rezervasyon bekliyor</span></span>
+                  : <span className="text-amber-300">Rezervasyon alınmadı</span>)
+                : "—")}
               {s.booking_no ? <span className="block break-all">{s.booking_no}</span> : null}
               {s.etd ? <span className="block">ETD {trTarih(s.etd)}</span> : null}
             </td>

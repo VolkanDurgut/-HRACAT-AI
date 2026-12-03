@@ -5,6 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { kismiBooking } from "@/lib/siparis/gorunum";
 import { bekleyenAksiyonu, planBookingAksiyonu, sevkiyatProformaAnahtari, type BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 
 const takipli: BekleyenDurum = { proforma_no: "DEMOSIM061126", proforma_id: "p-1", dosya: null, ana_siparis: { id: "a-1", proforma_no: "DEMOBSC061126" } };
@@ -53,4 +54,12 @@ test("Sevkiyat aç proforma eslesmesi: bosluk / harf / revize eki yok sayilir", 
   assert.equal(sevkiyatProformaAnahtari("DEMOAQI051126R"), "DEMOAQI051126");
   assert.equal(sevkiyatProformaAnahtari("DEMOAQI051126R2"), "DEMOAQI051126");
   assert.equal(sevkiyatProformaAnahtari("DEMOCMP031126-1"), "DEMOCMP031126-1");
+});
+
+test("Kismi booking gosterimi: 3 kont. siparis, 2 kont. booking -> 1 bekliyor", () => {
+  const s = { durum: "on_odeme_alindi" as const, booking_no: "DEMOBK0001", konteyner: 3, bekleyen_konteyner: 1 };
+  assert.equal(kismiBooking(s), true);
+  assert.equal(kismiBooking({ ...s, booking_no: null }), false, "booking yok -> Rezervasyon alinmadi");
+  assert.equal(kismiBooking({ ...s, bekleyen_konteyner: 3 }), false, "tamami bekliyor");
+  assert.equal(kismiBooking({ ...s, durum: "rezervasyonlu" as const }), false);
 });

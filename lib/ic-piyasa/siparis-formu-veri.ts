@@ -97,6 +97,22 @@ export async function siparisFormuIsEmriAc(p: { companyId: string; formId: strin
   return { tamam: true, veri: { isEmriNo: r.is_emri_no, isEmriId: r.is_emri_id } };
 }
 
+/**
+ * Onayli formu SONRADAN ekle (03.12.2026; migration 20261203120000): PDF depoya -> ic_siparis_formu_onayli_ekle (form +
+ * is emri ayni belgeye; bir kez). Hata olursa yuklenen PDF geri silinir.
+ */
+export async function siparisFormuOnayliEkle(p: { companyId: string; formId: string; dosya: File; ad: string }): Promise<string | null> {
+  const yol = siparisFormuYolu(p.companyId);
+  const { error: yHata } = await supabase.storage.from(IC_BELGE_BUCKET).upload(yol, p.dosya, { contentType: "application/pdf", upsert: false });
+  if (yHata) return `Belge yüklenemedi: ${yHata.message}`;
+  const { error } = await supabase.rpc("ic_siparis_formu_onayli_ekle", { p_form_id: p.formId, p_yol: yol, p_ad: p.ad });
+  if (error) {
+    await supabase.storage.from(IC_BELGE_BUCKET).remove([yol]);
+    return hataMesaji(error);
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Satici kase + imza (03.12.2026): imzali kase KODDA / DEPODA YOK (repo herkese acik); `ic_belge_gorselleri` tablosunda,
 // yalniz ic_piyasa yetkilisi kendi sirketininkini okur. Oturum boyunca bir kez okunur.

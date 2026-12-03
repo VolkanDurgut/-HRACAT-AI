@@ -427,3 +427,6 @@
   listeye ve toplama girer (tedarikçi sepetiyle birebir).
 - Edge v62 (`toplu_sun` + sepet, not). Testler `tests/satin-alma-sepet.test.ts` (kurgusal veri).
 - Gerçek ön onay verisiyle mail önizlemesi yapıldı: liste + önceden onaylı − indirim, tedarikçi teklifiyle kuruşu kuruşuna tuttu.
+- 03.12.2026: SA-2026-0025 (ASİSTAN; tahta silgisi + tahta kalemi, AVANSAS) kullanıcı isteğiyle token fonksiyonlarıyla ön
+  onaya gönderildi; katalogda Avansas kodları 135927 ve 20NZFD (fiyat + paket içi) tamamlandı. Avansas sepetiyle
+  (4.881,66 − 500 kupon = 4.381,66) ortak hesapla fark 0 doğrulandı.

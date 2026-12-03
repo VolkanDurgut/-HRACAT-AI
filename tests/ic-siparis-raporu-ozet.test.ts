@@ -15,7 +15,7 @@ import { PARA_SEMBOL, alisUrunYazi, vadeExcelYazi } from "@/lib/ic-piyasa/alis";
 import { ozetHesapla, ozetPdfAdi, ozetPdfOlustur, urunGorunur } from "@/lib/ic-piyasa/siparis-raporu-ozet";
 import { raporExcelAdi } from "@/lib/ic-piyasa/siparis-raporu-xlsx";
 import { icSiparisRaporHtml, icSiparisRaporKonusu } from "@/supabase/functions/_shared/ic-siparis-raporu-mail";
-import { ozellikKaynagi, ozelliklerAyni, ozellikKaynakYazisi } from "@/lib/ic-piyasa/siparis-formu-olustur";
+import { ozellikKaynagi, ozelliklerAyni, ozellikKaynakYazisi, urunKdvDahil } from "@/lib/ic-piyasa/siparis-formu-olustur";
 
 const girdi = () => raporGirdileri({ emirler: KURGU_EMIRLER, sevkler: KURGU_SEVKLER, alislar: KURGU_ALISLAR, teslimler: KURGU_TESLIMLER });
 const ozet = () => {
@@ -162,5 +162,12 @@ describe("Sipariş formu: ürün özelliği kaynağı (boş gelme düzeltmesi)",
     assert.equal(ozelliklerAyni(a, [{ ad: " Rutubet ", deger: "%14 En Çok" }]), true);
     assert.equal(ozelliklerAyni(a, [{ ad: "Rutubet", deger: "%13 En Çok" }]), false);
     assert.equal(ozelliklerAyni([...a, { ad: "", deger: "" }], a), true);
+  });
+});
+
+describe("Sipariş formu: KDV yalnız Kırık Buğday'da dahil (03.12.2026)", () => {
+  it("Kırık Buğday (her yazımıyla) -> KDV dahil; diğer ürünler -> + KDV", () => {
+    for (const u of ["Kırık Buğday", "KIRIK BUĞDAY", " kırık  buğday ", "K.BUĞDAY"]) assert.equal(urunKdvDahil(u), true, u);
+    for (const u of ["Buğday", "Razmol", "Kepek", "Bonkalit", "Kavuz", ""]) assert.equal(urunKdvDahil(u), false, u);
   });
 });

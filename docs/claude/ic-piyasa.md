@@ -1000,3 +1000,12 @@ mail … ilk olarak test adresine … Volkan Bey'e gönderilen konşimento maili
   Görsel repoda YOK (repo herkese açık); canlıya SQL ile yazıldı, md5 doğrulandı. PDF'te şablondaki yerine ve boyutuna
   (x 54,7 / üst 724,6 / 101×45,7 pt). Ekran: okunamazsa form kaşesiz iner + uyarı. "Onay geldi · İş emri aç"ta sistemin
   formu kayıt belgesi olduğundan kaşe yoksa işlem DURUR (imzasız belge kayda geçmez). Kaşe değişirse aynı satır güncellenir.
+- **03.12.2026 KDV kuralı** (kullanıcı: "kırık buğday seçilirse otomatik olarak kdv dahil … sadece kırık buğday ürününde
+  mevcut"): `urunKdvDahil(urun)` (`lib/ic-piyasa/siparis-formu-olustur.ts`); ürün seçilince Kırık Buğday → KDV dahil,
+  diğer ürünler → + KDV. Kullanıcı sonradan elle değiştirebilir. Test: `tests/ic-siparis-raporu-ozet.test.ts`.
+- **03.12.2026 Müşteriden gelen onaylı form**: "Onay geldi" penceresinde en üstte "Müşteriden gelen onaylı form" (eklenmezse
+  sistemin kaşe-imzalı formu iş emrine konur). İş emri onaylı form olmadan açıldıysa formda "Onaylı formu ekle" (bir kez):
+  PDF `<şirket>/siparis/` altına yüklenir → `ic_siparis_formu_onayli_ekle` (migration
+  `20261203120000_ic_siparis_formu_onayli_ekle.sql`; ic_piyasa yetkisi + şirket, durum onaylandi + iş emri var, imzali_form_yolu
+  boş, yol kontrolü) form ve iş emrini aynı belgeye bağlar; RPC hatasında yüklenen dosya silinir. Form kilitli olduğundan
+  farklar yalnız uyarı. Senaryo `supabase/tests/ic_siparis_formu_onayli_ekle_senaryo.sql` canlıda 7/7 (rollback).

@@ -12,10 +12,10 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { MetinListesiEditor } from "@/components/metin-listesi-editor";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { IcGelenFormPaneli } from "@/components/ic-gelen-form-paneli";
-import { IcSiparisFormuOnayPenceresi } from "@/components/ic-siparis-formu-onay";
+import { IcOnayliFormEklePenceresi, IcSiparisFormuOnayPenceresi } from "@/components/ic-siparis-formu-onay";
 import {
   FileSignature, Plus, Save, Download, Eye, Send, ClipboardCheck, Trash2, Ban, RotateCcw, Search, Loader2, ChevronDown, ChevronUp,
-  ArrowUp, ArrowDown, ScanText, ExternalLink, AlertCircle, ListPlus, Share2,
+  ArrowUp, ArrowDown, ScanText, ExternalLink, AlertCircle, ListPlus, Share2, FileText, CheckCircle2,
 } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import { telefonYazi, type IcMusteri } from "@/lib/ic-piyasa/is-emri";
@@ -25,7 +25,7 @@ import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import type { GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
 import {
   AMBALAJ_ONERILERI, DURUM_YAZI, OZELLIK_EN_COK, TESLIM_YERI_ONERILERI, URUN_SECENEKLERI, VADE_ONERILERI, VARSAYILAN_KOSULLAR,
-  bosTaslak, ozellikKaynagi, ozellikKaynakYazisi, ozelliklerAyni, formDosyaAdi, formOzeti, kayittanTaslak, okumayiTaslagaUygula, tarihYazi, taslakKontrol,
+  bosTaslak, ozellikKaynagi, ozellikKaynakYazisi, ozelliklerAyni, urunKdvDahil, formDosyaAdi, formOzeti, kayittanTaslak, okumayiTaslagaUygula, tarihYazi, taslakKontrol,
   type KayitVerisi, type OzellikliKayit, type SiparisFormuDurum, type SiparisFormuKaydi, type SiparisFormuTaslak,
 } from "@/lib/ic-piyasa/siparis-formu-olustur";
 
@@ -114,6 +114,7 @@ export default function SiparisFormuPage() {
   const [gelenAcik, setGelenAcik] = useState(false);
   const [doldurulan, setDoldurulan] = useState<string[]>([]);
   const [onayAcik, setOnayAcik] = useState(false);
+  const [onayliEkleAcik, setOnayliEkleAcik] = useState(false);
   const [onaylanacak, setOnaylanacak] = useState<null | { tur: "iptal" | "sil" | "yeni"; metin: string }>(null);
 
   const bekleyenIs = React.useRef<(() => void) | null>(null);
@@ -193,11 +194,12 @@ export default function SiparisFormuPage() {
     const yeni = kaynakBul(urun);
     const eski = taslak.urun ? kaynakBul(taslak.urun) : null;
     const elle = taslak.ozellikler.some((o) => o.ad.trim() || o.deger.trim()) && !(eski && ozelliklerAyni(taslak.ozellikler, eski.ozellikler));
+    const kdv_dahil = urunKdvDahil(urun); // Kirik Bugday -> KDV dahil, digerleri + KDV (03.12.2026)
     if (elle) {
-      setTaslak((x) => ({ ...x, urun }));
+      setTaslak((x) => ({ ...x, urun, kdv_dahil }));
       return;
     }
-    setTaslak((x) => ({ ...x, urun, ozellikler: yeni.ozellikler.map((o) => ({ ...o })) }));
+    setTaslak((x) => ({ ...x, urun, kdv_dahil, ozellikler: yeni.ozellikler.map((o) => ({ ...o })) }));
     if (yeni.kaynak) showToast(`Ürün özellikleri ${ozellikKaynakYazisi(yeni)} getirildi; kontrol edin.`, "success");
   };
   const urunKaynagi = taslak.urun ? kaynakBul(taslak.urun) : null;
@@ -378,13 +380,25 @@ export default function SiparisFormuPage() {
         }}
       />
 
+      <IcOnayliFormEklePenceresi
+        acik={onayliEkleAcik}
+        kapat={() => setOnayliEkleAcik(false)}
+        form={secili}
+        eklendi={async () => {
+          setOnayliEkleAcik(false);
+          const l = await yukle();
+          const g = l?.find((x) => x.id === secili?.id);
+          if (g) formuAc(g);
+        }}
+      />
+
       <IcSiparisFormuOnayPenceresi
         acik={onayAcik}
         kapat={() => setOnayAcik(false)}
         form={secili}
         musteriler={musteriler}
         musterilerDegisti={async () => { if (companyId) setMusteriler(await icMusterileriOku(companyId)); }}
-        gelenUygula={(o) => { setOnayAcik(false); gelenUygula(o); showToast("İmzalı kopyadaki değerler forma uygulandı; kontrol edip kaydedin, sonra tekrar Onay geldi deyin.", "success"); }}
+        gelenUygula={(o) => { setOnayAcik(false); gelenUygula(o); showToast("Onaylı formdaki değerler forma uygulandı; kontrol edip kaydedin, sonra tekrar Onay geldi deyin.", "success"); }}
         acildi={async (no, id) => {
           setOnayAcik(false);
           showToast(`${no} iş emri açıldı. İş Emirleri'ne yönlendiriliyorsunuz.`, "success");
@@ -483,6 +497,17 @@ export default function SiparisFormuPage() {
               <Link href={`/ic-piyasa/is-emirleri?is_emri=${encodeURIComponent(secili.is_emri_id)}`} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white" style={{ backgroundColor: ACCENT }}>
                 <ExternalLink size={14} /> {ieNo || "İş emri"}
               </Link>
+            )}
+            {secili?.durum === "onaylandi" && secili.is_emri_id && !secili.imzali_form_yolu && (
+              <button onClick={() => setOnayliEkleAcik(true)} data-testid="sf-onayli-ekle-ac"
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm text-white hover:bg-white/5" style={{ borderColor: CARD_BORDER }}>
+                <FileText size={14} /> Onaylı formu ekle
+              </button>
+            )}
+            {secili?.durum === "onaylandi" && secili.imzali_form_yolu && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm" style={{ borderColor: CARD_BORDER, color: "#34D399" }} title={secili.imzali_form_adi || undefined}>
+                <CheckCircle2 size={14} /> Onaylı form eklendi
+              </span>
             )}
             {secili?.durum === "onaylandi" && !secili.is_emri_id && (
               <button onClick={() => setOnayAcik(true)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white" style={{ backgroundColor: ACCENT }} title="İş emri silinmiş; yeniden açılabilir">

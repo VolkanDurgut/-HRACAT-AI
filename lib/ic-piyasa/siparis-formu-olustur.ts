@@ -496,3 +496,12 @@ export function ozellikKaynakYazisi(k: OzellikKaynagi): string {
   if (k.kaynak === "standart") return "şablondaki standart değerlerden";
   return "";
 }
+
+/**
+ * KDV (03.12.2026, kullanici: "Kirik bugday secilirse otomatik olarak KDV dahil secilmeli. Cunku sadece kirik bugday urununde
+ * mevcut."): urun secilince KDV secimi kendiliginden ayarlanir - Kirik Bugday -> KDV DAHIL, diger urunler -> + KDV.
+ * Kullanici sonra elle degistirebilir.
+ */
+export function urunKdvDahil(urun: string): boolean {
+  return urun.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").replace(/^k\.\s*/, "kırık ") === "kırık buğday";
+}

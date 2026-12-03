@@ -6,18 +6,18 @@ import { useToast } from "@/lib/toast-context";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Loader2, UserPlus, Users, X, FileText } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 import { telefonNormallestir, type IcMusteri } from "@/lib/ic-piyasa/is-emri";
-import { icMusteriKartiOlustur, saticiKaseOku, siparisFormuIsEmriAc } from "@/lib/ic-piyasa/siparis-formu-veri";
+import { icMusteriKartiOlustur, saticiKaseOku, siparisFormuIsEmriAc, siparisFormuOnayliEkle } from "@/lib/ic-piyasa/siparis-formu-veri";
+import { musteriEsle, musteriMukerrer } from "@/lib/ic-piyasa/siparis-formu";
+import { formDosyaAdi, formFarklari, formOzeti, type KayitVerisi, type SiparisFormuKaydi } from "@/lib/ic-piyasa/siparis-formu-olustur";
+import { pdfeCevir, type GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
+import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
+import { IcGelenFormPaneli } from "@/components/ic-gelen-form-paneli";
 
 async function saticiKaseZorunlu(companyId: string) {
   const k = await saticiKaseOku(companyId);
   if (!k) throw new Error("Satıcı kaşe-imzası tanımlı değil; form imzasız eklenemez.");
   return k;
 }
-import { musteriEsle, musteriMukerrer } from "@/lib/ic-piyasa/siparis-formu";
-import { formDosyaAdi, formFarklari, formOzeti, type KayitVerisi, type SiparisFormuKaydi } from "@/lib/ic-piyasa/siparis-formu-olustur";
-import { pdfeCevir, type GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
-import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
-import { IcGelenFormPaneli } from "@/components/ic-gelen-form-paneli";
 
 /**
  * "Onay geldi" (02.12.2026): siparis formundan TEK SEFERLIK is emri. Proformada "Onay geldi -> dosya" ile ayni fikir.
@@ -111,7 +111,7 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
 
   const ac = async () => {
     if (!companyId) return;
-    if (farklar.length && !farkOnay) { showToast("İmzalı kopyada farklı değerler var; farkları onaylayın ya da forma uygulayın.", "error"); return; }
+    if (farklar.length && !farkOnay) { showToast("Onaylı formda farklı değerler var; farkları onaylayın ya da forma uygulayın.", "error"); return; }
     setIsleniyor(true);
     try {
       const musteriId = await musteriHazirla();
@@ -159,7 +159,43 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
         </div>
 
         <div className="space-y-5 px-5 py-4">
-          {/* 1) Musteri karti */}
+          {/* 1) Musteriden gelen onayli form (03.12.2026: en uste alindi; "musteriden gelen onayli formu ekleyebilmeliyiz") */}
+          <section>
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white"><FileText size={15} /> Müşteriden gelen onaylı form</h3>
+            {imzali ? (
+              <div className="space-y-2 rounded-lg border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}>
+                <div className="flex items-center gap-2 text-sm text-white">
+                  <CheckCircle2 size={15} style={{ color: ACCENT }} />
+                  <span className="truncate">{imzali.dosya.name}</span>
+                  <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{imzali.okuma.kaynak === "metin" ? "metinden okundu" : "yapay zekâ ile okundu"}{imzali.okuma.imzali === false ? " · imza / kaşe görünmüyor" : ""}</span>
+                  <button onClick={() => { setImzali(null); setFarkOnay(false); }} className="ml-auto rounded p-1 hover:bg-white/10" aria-label="Onaylı formu kaldır"><X size={14} /></button>
+                </div>
+                {formNoUyusmuyor && <p className="text-xs text-amber-400">Belgedeki form numarası {imzali.okuma.formNo}; bu form {form.form_no}. Doğru belgeyi eklediğinizden emin olun.</p>}
+                {farklar.length ? (
+                  <div className="space-y-2">
+                    <p className="flex items-center gap-1.5 text-xs text-amber-400"><AlertTriangle size={13} /> Onaylı formda farklı değerler var:</p>
+                    <table className="w-full text-xs">
+                      <thead><tr style={{ color: TEXT_MUTED }}><th className="py-1 text-left font-medium">Alan</th><th className="py-1 text-left font-medium">Formda</th><th className="py-1 text-left font-medium">Onaylı formda</th></tr></thead>
+                      <tbody>{farklar.map((f) => <tr key={f.alan} className="border-t" style={{ borderColor: CARD_BORDER }}><td className="py-1 text-white">{f.alan}</td><td className="py-1" style={{ color: TEXT_MUTED }}>{f.formda}</td><td className="py-1 font-semibold text-amber-300">{f.gelende}</td></tr>)}</tbody>
+                    </table>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {form.durum !== "onaylandi" && (
+                        <button type="button" onClick={() => gelenUygula(imzali.okuma.okuma)} className="rounded-lg border px-3 py-1.5 text-xs text-white hover:bg-white/5" style={{ borderColor: CARD_BORDER }}>Gelen değerleri forma uygula</button>
+                      )}
+                      <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={farkOnay} onChange={(e) => setFarkOnay(e.target.checked)} /> Farkları gördüm; iş emri formdaki değerlerle açılsın</label>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs" style={{ color: TEXT_MUTED }}>Okunan alanlar formla aynı.</p>
+                )}
+              </div>
+            ) : (
+              <IcGelenFormPaneli dugme="Onaylı formu oku ve ekle"
+                aciklama="PDF ya da fotoğraf. Formla karşılaştırılır ve iş emrine bu belge eklenir; eklenmezse sistemin kaşe-imzalı formu eklenir."
+                okundu={(s, d) => { if (!d) { showToast("Onaylı form için dosya ekleyin (yalnız metin eklenemez).", "error"); return; } setImzali({ dosya: d, okuma: s }); setFarkOnay(false); }} />
+            )}
+          </section>
+          {/* 2) Musteri karti */}
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white"><Users size={15} /> Müşteri kartı</h3>
             <div className="mb-3 flex flex-wrap gap-2">
@@ -189,42 +225,6 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
             )}
           </section>
 
-          {/* 2) Imzali kopya (istege bagli) */}
-          <section>
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white"><FileText size={15} /> İmzalı kopya (isteğe bağlı)</h3>
-            {imzali ? (
-              <div className="space-y-2 rounded-lg border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}>
-                <div className="flex items-center gap-2 text-sm text-white">
-                  <CheckCircle2 size={15} style={{ color: ACCENT }} />
-                  <span className="truncate">{imzali.dosya.name}</span>
-                  <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{imzali.okuma.kaynak === "metin" ? "metinden okundu" : "yapay zekâ ile okundu"}{imzali.okuma.imzali === false ? " · imza / kaşe görünmüyor" : ""}</span>
-                  <button onClick={() => { setImzali(null); setFarkOnay(false); }} className="ml-auto rounded p-1 hover:bg-white/10" aria-label="İmzalı kopyayı kaldır"><X size={14} /></button>
-                </div>
-                {formNoUyusmuyor && <p className="text-xs text-amber-400">Belgedeki form numarası {imzali.okuma.formNo}; bu form {form.form_no}. Doğru belgeyi eklediğinizden emin olun.</p>}
-                {farklar.length ? (
-                  <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-xs text-amber-400"><AlertTriangle size={13} /> İmzalı kopyada formdan farklı değerler var:</p>
-                    <table className="w-full text-xs">
-                      <thead><tr style={{ color: TEXT_MUTED }}><th className="py-1 text-left font-medium">Alan</th><th className="py-1 text-left font-medium">Formda</th><th className="py-1 text-left font-medium">İmzalı kopyada</th></tr></thead>
-                      <tbody>{farklar.map((f) => <tr key={f.alan} className="border-t" style={{ borderColor: CARD_BORDER }}><td className="py-1 text-white">{f.alan}</td><td className="py-1" style={{ color: TEXT_MUTED }}>{f.formda}</td><td className="py-1 font-semibold text-amber-300">{f.gelende}</td></tr>)}</tbody>
-                    </table>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {form.durum !== "onaylandi" && (
-                        <button type="button" onClick={() => gelenUygula(imzali.okuma.okuma)} className="rounded-lg border px-3 py-1.5 text-xs text-white hover:bg-white/5" style={{ borderColor: CARD_BORDER }}>Gelen değerleri forma uygula</button>
-                      )}
-                      <label className="flex items-center gap-2 text-xs text-white"><input type="checkbox" checked={farkOnay} onChange={(e) => setFarkOnay(e.target.checked)} /> Farkları gördüm; iş emri formdaki değerlerle açılsın</label>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs" style={{ color: TEXT_MUTED }}>Okunan alanlar formla aynı.</p>
-                )}
-              </div>
-            ) : (
-              <IcGelenFormPaneli dugme="İmzalı kopyayı oku ve ekle"
-                aciklama="Müşterinin imzaladığı formu ekleyin (PDF ya da fotoğraf). Okunur ve formla karşılaştırılır; iş emrine bu kopya eklenir. Eklemezseniz sistemin ürettiği form eklenir."
-                okundu={(s, d) => { if (!d) { showToast("İmzalı kopya için dosya ekleyin (yalnız metin eklenemez).", "error"); return; } setImzali({ dosya: d, okuma: s }); setFarkOnay(false); }} />
-            )}
-          </section>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3" style={{ borderColor: CARD_BORDER }}>
@@ -233,6 +233,93 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
           <button onClick={ac} disabled={isleniyor || (!yeni && !secili)} data-testid="sf-onay-ac"
             className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: ACCENT }}>
             {isleniyor ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />} {yeni ? "Kartı oluştur ve iş emrini aç" : "İş emrini aç"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Onayli formu SONRADAN ekle (03.12.2026): is emri onayli form olmadan acildiysa musterinin onayli / imzali kopyasi bir kez
+ * eklenir; form ve is emri ayni belgeye baglanir (ic_siparis_formu_onayli_ekle). Form kilitli oldugundan farklar yalniz
+ * uyari olarak gosterilir; is emri degerleri degismez (gerekirse is emrinden duzeltilir).
+ */
+export function IcOnayliFormEklePenceresi({ acik, kapat, form, eklendi }: {
+  acik: boolean;
+  kapat: () => void;
+  form: SiparisFormuKaydi | null;
+  eklendi: () => void;
+}) {
+  const { companyId } = useAuth();
+  const { showToast } = useToast();
+  const [belge, setBelge] = useState<{ dosya: File; okuma: GelenOkuma } | null>(null);
+  const [isleniyor, setIsleniyor] = useState(false);
+  useEffect(() => { if (acik) { setBelge(null); setIsleniyor(false); } }, [acik, form?.id]);
+  const farklar = useMemo(() => (form && belge ? formFarklari(form as unknown as KayitVerisi, belge.okuma.okuma) : []), [form, belge]);
+  if (!acik || !form) return null;
+  const formNoUyusmuyor = !!(belge?.okuma.formNo && belge.okuma.formNo !== form.form_no);
+
+  const ekle = async () => {
+    if (!companyId || !belge) return;
+    setIsleniyor(true);
+    try {
+      const dosya = await pdfeCevir(belge.dosya);
+      const hata = await siparisFormuOnayliEkle({ companyId, formId: form.id, dosya, ad: belge.dosya.name.replace(/\.[^.]+$/, ".pdf").slice(0, 255) });
+      if (hata) { showToast(`Eklenemedi: ${hata}`, "error"); return; }
+      showToast(`${form.form_no} onaylı formu eklendi; iş emrindeki sipariş formu bu belge oldu.`, "success");
+      eklendi();
+    } catch (e) {
+      showToast(`Eklenemedi: ${e instanceof Error ? e.message : String(e)}`, "error");
+    } finally {
+      setIsleniyor(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true"
+      onKeyDown={(e) => { if (e.key === "Escape" && !isleniyor) kapat(); }}>
+      <div className="w-full max-w-2xl rounded-2xl border shadow-2xl" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }} data-testid="sf-onayli-ekle">
+        <div className="flex items-start gap-3 border-b px-5 py-4" style={{ borderColor: CARD_BORDER }}>
+          <FileText size={20} style={{ color: ACCENT }} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold text-white">Onaylı formu ekle · {form.form_no}</h2>
+            <p className="text-xs" style={{ color: TEXT_MUTED }}>{form.alici_unvan} · {formOzeti(form as unknown as KayitVerisi)}</p>
+          </div>
+          <button onClick={kapat} disabled={isleniyor} aria-label="Kapat" className="rounded-lg p-1.5 hover:bg-white/10"><X size={16} /></button>
+        </div>
+        <div className="space-y-3 px-5 py-4">
+          {belge ? (
+            <div className="space-y-2 rounded-lg border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}>
+              <div className="flex items-center gap-2 text-sm text-white">
+                <CheckCircle2 size={15} style={{ color: ACCENT }} />
+                <span className="truncate">{belge.dosya.name}</span>
+                <span className="text-[11px]" style={{ color: TEXT_MUTED }}>{belge.okuma.imzali === false ? "imza / kaşe görünmüyor" : ""}</span>
+                <button onClick={() => setBelge(null)} className="ml-auto rounded p-1 hover:bg-white/10" aria-label="Belgeyi kaldır"><X size={14} /></button>
+              </div>
+              {formNoUyusmuyor && <p className="text-xs text-amber-400">Belgedeki form numarası {belge.okuma.formNo}; bu form {form.form_no}.</p>}
+              {farklar.length ? (
+                <div className="space-y-1">
+                  <p className="flex items-center gap-1.5 text-xs text-amber-400"><AlertTriangle size={13} /> Onaylı formda farklı değerler var (iş emri değişmez; gerekirse iş emrinden düzeltin):</p>
+                  <table className="w-full text-xs">
+                    <thead><tr style={{ color: TEXT_MUTED }}><th className="py-1 text-left font-medium">Alan</th><th className="py-1 text-left font-medium">Formda</th><th className="py-1 text-left font-medium">Onaylı formda</th></tr></thead>
+                    <tbody>{farklar.map((f) => <tr key={f.alan} className="border-t" style={{ borderColor: CARD_BORDER }}><td className="py-1 text-white">{f.alan}</td><td className="py-1" style={{ color: TEXT_MUTED }}>{f.formda}</td><td className="py-1 font-semibold text-amber-300">{f.gelende}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-xs" style={{ color: TEXT_MUTED }}>Okunan alanlar formla aynı.</p>
+              )}
+            </div>
+          ) : (
+            <IcGelenFormPaneli dugme="Onaylı formu oku" aciklama="PDF ya da fotoğraf."
+              okundu={(s, d) => { if (!d) { showToast("Onaylı form için dosya ekleyin (yalnız metin eklenemez).", "error"); return; } setBelge({ dosya: d, okuma: s }); }} />
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t px-5 py-3" style={{ borderColor: CARD_BORDER }}>
+          <button onClick={kapat} disabled={isleniyor} className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Vazgeç</button>
+          <button onClick={ekle} disabled={isleniyor || !belge} data-testid="sf-onayli-ekle-kaydet"
+            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: ACCENT }}>
+            {isleniyor ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Onaylı formu ekle
           </button>
         </div>
       </div>

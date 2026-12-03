@@ -98,6 +98,29 @@ export async function siparisFormuIsEmriAc(p: { companyId: string; formId: strin
 }
 
 // ---------------------------------------------------------------------------
+// Satici kase + imza (03.12.2026): imzali kase KODDA / DEPODA YOK (repo herkese acik); `ic_belge_gorselleri` tablosunda,
+// yalniz ic_piyasa yetkilisi kendi sirketininkini okur. Oturum boyunca bir kez okunur.
+// ---------------------------------------------------------------------------
+export type SaticiKase = { veri: string; mime: "image/png" | "image/jpeg" };
+const kaseOnbellek = new Map<string, Promise<SaticiKase | null>>();
+export function saticiKaseOku(companyId: string): Promise<SaticiKase | null> {
+  let p = kaseOnbellek.get(companyId);
+  if (!p) {
+    p = (async () => {
+      const { data, error } = await supabase.from("ic_belge_gorselleri").select("veri, mime")
+        .eq("company_id", companyId).eq("ad", "satici_kase_imza").maybeSingle();
+      if (error) throw new Error(hataMesaji(error));
+      const r = data as { veri: string; mime: string } | null;
+      return r && (r.mime === "image/png" || r.mime === "image/jpeg") ? { veri: r.veri, mime: r.mime } : null;
+    })();
+    // Hata onbellekte kalmasin (sonraki denemede yeniden okunur)
+    p.catch(() => kaseOnbellek.delete(companyId));
+    kaseOnbellek.set(companyId, p);
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------------------
 // Ana Panel > Ic Piyasa bolumu
 // ---------------------------------------------------------------------------
 export type PanelEmir = {

@@ -27,7 +27,10 @@ import {
  * Condensed, Calibri -> Carlito, Times New Roman Bold -> Liberation Serif Bold, "✔" -> DejaVu Sans.
  *
  * SABLONDA OLMAYAN HICBIR SEY SAYFAYA YAZILMAZ: form numarasi (SF-YYYY-NNNN) yalniz dosya adinda ve PDF bilgisinde
- * (Title / Subject / Keywords) durur; "taslak" damgasi, ambalaj satiri, kase / imza gorseli YOK (kase-imza elle).
+ * (Title / Subject / Keywords) durur; "taslak" damgasi ve ambalaj satiri YOK.
+ * SATICI kase + imzasi (03.12.2026, kullanici: "bizim taraf otomatik olarak imzali eklenmeli"): sablondaki yerine ve boyuna
+ * (x 54,7 / ust 724,6 / 101 x 45,7 pt) basilir. Gorsel KODDA YOK (depo herkese acik): veritabani `ic_belge_gorselleri`
+ * (yalniz ic_piyasa yetkilisi okur) -> cagiran `secenek.kase` ile verir. Verilmezse kutu bos kalir (elle imza).
  * Sablona ancak icerik sigmadiginda dokunulur: 8'den fazla urun ozelligi (sol tablo uzar), cok satirli sevk adresi /
  * ozellik adi (satir buyur), uzun kosullar (kutu uzar; gerekirse 2. sayfa - kapanistaki sayfa sayisi gercek sayi).
  *
@@ -194,7 +197,15 @@ function altBilgi(doc: jsPDF) {
 }
 
 // ---------------------------------------------------------------------------
-export function siparisFormuPdfOlustur(f: PdfVerisi): jsPDF {
+/** Satici kase + imza gorseli (base64, data: oneki yok) */
+export type KaseGorseli = { veri: string; mime: "image/png" | "image/jpeg" };
+/** Sablondaki SATICI kase-imza kutusu: imza kutusu ustune gore (orijinal: kutu ust 694,3 -> gorsel ust 724,6) */
+const KASE_X = 54.7;
+const KASE_UST = 724.6 - 694.3;
+const KASE_EN = 101.0;
+const KASE_BOY = 45.7;
+
+export function siparisFormuPdfOlustur(f: PdfVerisi, secenek: { kase?: KaseGorseli | null } = {}): jsPDF {
   const doc = belgeOlustur();
   doc.setFillColor(...SIYAH);
   const no = f.form_no || "";
@@ -475,11 +486,14 @@ export function siparisFormuPdfOlustur(f: PdfVerisi): jsPDF {
   yaz(doc, "SATICI", (19 + 210.1) / 2, iu + 10.6, "T", 9.12, "center");
   yaz(doc, "ALICI", (352.5 + SAG) / 2 + 0.4, iu + 10.6, "T", 9.12, "center");
   yaz(doc, "UNEX GIDA SAN. VE TİC. LTD. ŞTİ.", (19 + 210.1) / 2, iu + 24.7, "AB", 10.08, "center");
+  if (secenek.kase?.veri) {
+    doc.addImage(secenek.kase.veri, secenek.kase.mime === "image/png" ? "PNG" : "JPEG", KASE_X, iu + KASE_UST, KASE_EN, KASE_BOY, "sf-satici-kase", "MEDIUM");
+  }
   altBilgi(doc);
   return doc;
 }
 
 /** PDF baytlari (depoya yukleme / indirme) */
-export function siparisFormuPdfBlob(f: PdfVerisi): Blob {
-  return siparisFormuPdfOlustur(f).output("blob");
+export function siparisFormuPdfBlob(f: PdfVerisi, secenek: { kase?: KaseGorseli | null } = {}): Blob {
+  return siparisFormuPdfOlustur(f, secenek).output("blob");
 }

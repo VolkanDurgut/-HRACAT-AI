@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import { telefonYazi, type IcMusteri } from "@/lib/ic-piyasa/is-emri";
-import { icMusterileriOku, siparisFormuDurumYaz, siparisFormuKaydet, siparisFormuSayfasiOku, siparisFormuSil } from "@/lib/ic-piyasa/siparis-formu-veri";
+import { icMusterileriOku, saticiKaseOku, siparisFormuDurumYaz, siparisFormuKaydet, siparisFormuSayfasiOku, siparisFormuSil, type SaticiKase } from "@/lib/ic-piyasa/siparis-formu-veri";
 import { musteriEsle } from "@/lib/ic-piyasa/siparis-formu";
 import type { SiparisFormuOkuma } from "@/lib/ic-piyasa/siparis-formu-oku";
 import type { GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
@@ -254,9 +254,17 @@ export default function SiparisFormuPage() {
     pdfModulu.current ??= import("@/lib/ic-piyasa/siparis-formu-pdf");
     pdfModulu.current.catch(() => { pdfModulu.current = null; });
   }, []);
+  // Satici kase + imza (03.12.2026; veritabanindan, oturumda bir kez). Okunamazsa form kasesiz uretilir ve uyarilir.
+  useEffect(() => { if (companyId) saticiKaseOku(companyId).catch(() => undefined); }, [companyId]);
   const pdfUret = async (v: KayitVerisi & { form_no: string | null }) => {
     try {
-      return (await pdfYukle()).siparisFormuPdfOlustur(v);
+      let kase: SaticiKase | null = null;
+      try {
+        kase = companyId ? await saticiKaseOku(companyId) : null;
+      } catch (e) {
+        showToast(`Kaşe-imza okunamadı, form imzasız hazırlandı: ${e instanceof Error ? e.message : String(e)}`, "error");
+      }
+      return (await pdfYukle()).siparisFormuPdfOlustur(v, { kase });
     } catch (e) {
       pdfModulu.current = null;
       showToast(`PDF hazırlanamadı: ${e instanceof Error ? e.message : String(e)}`, "error");

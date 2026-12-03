@@ -8,6 +8,7 @@
  *  - Sayfa 2 (1080 x icerige gore): satis ve alis siparis kartlari (acik + son 7 gunde tamamlanan, yesil).
  * SAF: hesap + cizim. jsPDF sinifi DISARIDAN verilir (uygulama npm "jspdf", edge "npm:jspdf@4.2.1"); fontlar (Inter, OFL)
  * ve logo bu klasorden. Veri ekran / Excel ile AYNI satirlar (ic-siparis-raporu.ts) -> rakamlar birebir.
+ * Aciklama / imza turu dolgu metni ("Tum satirlar ekteki Excel'de ... UNEX-AI tarafindan uretildi") YAZILMAZ (03.12.2026).
  */
 import { INTER_BOLD_BASE64, INTER_REGULAR_BASE64, INTER_SEMIBOLD_BASE64 } from "./inter-tr-base64.ts";
 import { UNEX_LOGO_VGM_BASE64, UNEX_LOGO_VGM_BOY, UNEX_LOGO_VGM_EN } from "./unex-logo-vgm-base64.ts";
@@ -303,7 +304,7 @@ function sayfa1(doc: Belge, v: OzetVeri) {
   if (v.ilerleme.length) {
     y = cubukListesi(doc, sx, y, sw, v.ilerleme.map((s) => ({ ad: `${s.no.replace(/^IE-\d{4}-/, "IE-")} · ${s.cari}`, oran: s.oran, kalin: s.deger, ek: "" })), LACIVERT, ilerlemeEnCok);
     if (v.ilerleme.length > ilerlemeEnCok) {
-      yaz(doc, `+${v.ilerleme.length - ilerlemeEnCok} sipariş daha · tamamı 2. sayfada ve Excel'de`, sx, y + 2, "r", 10, SOLUK);
+      yaz(doc, `+${v.ilerleme.length - ilerlemeEnCok} sipariş daha`, sx, y + 2, "r", 10, SOLUK);
       y += 18;
     }
   } else {
@@ -432,7 +433,6 @@ function sayfa2(doc: Belge, v: OzetVeri) {
     });
     y += Math.ceil(x.kartlar.length / 4) * (KART_H + 14) - 14 + 30;
   }
-  yaz(doc, `Tüm satırlar ekteki Excel'de (SİPARİŞ ALIM RAPORU). Rapor UNEX-AI tarafından sistem kayıtlarından üretildi · ${gunYazi(v.gun)}`, SOL, boy - 24, "r", 9, SOLUK);
 }
 
 /** Ozet PDF'i olusturur (2 sayfa). JsPDF: jsPDF sinifi (uygulama / edge kendi paketini verir). */

@@ -2,7 +2,9 @@
  * Ic Piyasa Siparis Raporu MAILI (03.12.2026) - SAF (Deno / Next bagimliligi yok).
  * Kullanici: "'Siparis raporu ve ozet rapor ektedir.' seklinde UNEX AI mail olarak iletmeli ... Volkan Bey'e gonderilen
  * konsimento maili temasinda." -> ortak operasyon kalibi (operasyon-mail.ts; konsimento hatirlatma tasarimi AYNEN):
- * lacivert bant + seftali cizgi, logo, ust etiket, (test seridi), giris, bilgi tablosu, dugmeler, alt not.
+ * lacivert bant + seftali cizgi, logo, ust etiket, (test seridi), giris, bilgi tablosu.
+ * 03.12.2026 (kullanici): "Ekler kismi kaldirilmali", alt not ("Bu rapor UNEX-AI tarafindan ...") ve "Siparis Raporunu Ac /
+ * Is Emirleri" dugmeleri KALDIRILDI ("bu ve bunun gibi yazilar programin degerini dusuruyor"). GERI EKLENMEZ.
  * Ekler edge'de: Excel (Siparis Alim Raporu, ekrandaki "Excel Indir" ile ayni) + ozet PDF (ic-siparis-raporu-ozet.ts).
  */
 import { operasyonMailHtml, opKacis } from "./operasyon-mail.ts";
@@ -24,8 +26,6 @@ export type IcRaporMailSecenegi = {
   /** Canli alicilar (test seridinde "canlida alici" olarak yazilir) */
   canliAlicilar: string[];
   canliCc: string[];
-  excelAdi: string;
-  pdfAdi: string;
 };
 
 export function icSiparisRaporHtml(v: OzetVeri, s: IcRaporMailSecenegi): string {
@@ -43,19 +43,13 @@ export function icSiparisRaporHtml(v: OzetVeri, s: IcRaporMailSecenegi): string 
       ? `${b(`${v.alisAcik.length} sipariş`)} · ${opKacis(tonSayi(v.alisBekleyenKg))} t teslim alınacak`
       : "Açık alış siparişi yok"],
     [tamamlananEtiketi(v.tamamlananGun), `${v.satisTamam.length} satış · ${v.alisTamam.length} alış`],
-    ["Ekler", `${opKacis(s.excelAdi)}<br>${opKacis(s.pdfAdi)}`],
   ];
   return operasyonMailHtml({
     site: IC_RAPOR_SITE,
     ustEtiket: "UNEX GIDA · İÇ PİYASA",
     baslik: "İç Piyasa Sipariş Raporu",
     testMetni,
-    girisHtml: `Sipariş raporu ve özet rapor ektedir. <span style="color:#64748B;">(${opKacis(gunYazi(v.gun))} itibarıyla)</span>`,
+    girisHtml: "Sipariş raporu ve özet rapor ektedir.",
     bilgiler,
-    dugmeler: [
-      { metin: "Sipariş Raporunu Aç", href: `${IC_RAPOR_SITE}/ic-piyasa/rapor`, birincil: true },
-      { metin: "İş Emirleri", href: `${IC_RAPOR_SITE}/ic-piyasa/is-emirleri` },
-    ],
-    altNotHtml: "Bu rapor UNEX-AI tarafından sistem kayıtlarından hazırlandı; rakamlar Sipariş Raporu ekranıyla aynıdır. Excel tüm satırları, PDF özet ve sipariş kartlarını içerir.",
   });
 }

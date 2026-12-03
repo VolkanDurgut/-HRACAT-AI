@@ -52,8 +52,8 @@ const ORNEK: PdfVerisi = {
   notlar: null,
 };
 
-async function parcalar(veri: PdfVerisi): Promise<MetinParcasi[]> {
-  const doc = siparisFormuPdfOlustur(veri);
+async function parcalar(veri: PdfVerisi, kase?: { veri: string; mime: "image/jpeg" }): Promise<MetinParcasi[]> {
+  const doc = siparisFormuPdfOlustur(veri, { kase });
   const bayt = new Uint8Array(doc.output("arraybuffer"));
   const { getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(bayt);
@@ -195,7 +195,20 @@ const SABLON_KONUMLARI: [string, number, number][] = [
   ["UNEX GIDA SAN VE TIC. LTD. STI.", 21.4, 796.3],
 ];
 
+/** Kurgu kase gorseli (duz renk JPEG; gercek kase repoda YOK) */
+const SAHTE_KASE = { veri: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAANABwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDmKKKK945QooooA//Z", mime: "image/jpeg" as const };
+
 describe("Sipariş formu PDF = Excel şablonu (değişmez)", () => {
+  it("satıcı kaşe-imzası verilince şablondaki yerine basılır; tek sayfa ve okuma değişmez", async () => {
+    const imzasiz = siparisFormuPdfOlustur(ORNEK);
+    const imzali = siparisFormuPdfOlustur(ORNEK, { kase: SAHTE_KASE });
+    assert.equal(imzali.getNumberOfPages(), 1);
+    const ham = (d: typeof imzali) => new TextDecoder("latin1").decode(new Uint8Array(d.output("arraybuffer")));
+    assert.ok(/\/Subtype \/Image/.test(ham(imzali)) && (ham(imzali).match(/\/Subtype \/Image/g) || []).length === (ham(imzasiz).match(/\/Subtype \/Image/g) || []).length + 1, "kaşe görseli eklenmeli");
+    // Metin katmani kaseyle birebir ayni -> okuyucu ayni sonucu verir
+    assert.deepEqual(await parcalar(ORNEK, SAHTE_KASE), await parcalar(ORNEK));
+  });
+
   it("tek sayfa; etiketler orijinal konumlarında (±2,5 pt), sayfada yatay ortalı", async () => {
     assert.equal(siparisFormuPdfOlustur(ORNEK).getNumberOfPages(), 1);
     const p = await parcalar(ORNEK);

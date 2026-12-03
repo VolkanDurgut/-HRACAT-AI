@@ -117,7 +117,11 @@ Rapor gönderim saatlerine yakın (ör. ilk canlı rapordan önceki akşam) çek
   "İç Piyasa" yazısı, Fatura Talimatı görünümü; müşteri mesajlarında bağlantı / düğme;
   Kantar Paneli sekmeleri (tek ekran). Sipariş Formu PDF'i Excel şablonunun BİREBİR çizimidir
   (03.12.2026, "şablon değişmemeli"): kurumsal yeniden tasarım, "TASLAK" damgası, sayfada form no,
-  ambalaj satırı, koşul / kapanış metninde imla "düzeltmesi" GERİ EKLENMEZ.
+  ambalaj satırı, koşul / kapanış metninde imla "düzeltmesi" GERİ EKLENMEZ. SATICI kaşe-imzası
+  veritabanından (`ic_belge_gorselleri`, yalnız okuma); imzalı kaşe KODA / REPOYA KONMAZ (repo herkese açık).
+- Mail ve rapor PDF'lerinde "Bu rapor UNEX-AI tarafından … hazırlandı", "rakamlar ekranla aynıdır", "Ekler: …"
+  listesi gibi açıklama / dolgu metinleri YAZILMAZ (03.12.2026, kullanıcı: "programın değerini düşürüyor").
+  İç Piyasa Sipariş Raporu mailinde "Sipariş Raporunu Aç / İş Emirleri" düğmeleri de YOK.
 - satin-alma: fişte ıslak imza kutuları, talep formunda adın tarayıcıda hatırlanması.
   (Teslim takibi 03.11.2026'da kullanıcı onayıyla GERİ EKLENDİ; kapalı karar değil.)
 

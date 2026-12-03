@@ -112,16 +112,26 @@ describe("Özet PDF", () => {
 });
 
 describe("Rapor maili", () => {
-  it("konşimento kalıbı: 'Sipariş raporu ve özet rapor ektedir.', test şeridi, ekler, düğmeler; konu", () => {
+  it("konşimento kalıbı: 'Sipariş raporu ve özet rapor ektedir.', test şeridi; konu", () => {
     const v = ozet();
-    const html = icSiparisRaporHtml(v, { test: true, canliAlicilar: [], canliCc: [], excelAdi: raporExcelAdi(KURGU_BUGUN), pdfAdi: ozetPdfAdi(KURGU_BUGUN) });
+    const html = icSiparisRaporHtml(v, { test: true, canliAlicilar: [], canliCc: [] });
     for (const m of ["Sipariş raporu ve özet rapor ektedir.", "UNEX GIDA · İÇ PİYASA", "İç Piyasa Sipariş Raporu", "TEST · Bu e-posta yalnızca test adresine gönderildi.",
-      "Canlı alıcı henüz tanımlı değil", "03.12.2026_SIPARIS_ALIM_RAPORU.xlsx", "03.12.2026_IC_PIYASA_OZET_RAPOR.pdf", "/ic-piyasa/rapor", "3 sipariş"]) {
+      "Canlı alıcı henüz tanımlı değil", "3 sipariş"]) {
       assert.ok(html.includes(m), m);
     }
-    const canli = icSiparisRaporHtml(v, { test: true, canliAlicilar: ["lojistik@ornek.test"], canliCc: ["yonetim@ornek.test"], excelAdi: "a.xlsx", pdfAdi: "b.pdf" });
+    const canli = icSiparisRaporHtml(v, { test: true, canliAlicilar: ["lojistik@ornek.test"], canliCc: ["yonetim@ornek.test"] });
     assert.ok(canli.includes("Canlıda alıcı: lojistik@ornek.test · CC: yonetim@ornek.test"));
     assert.equal(icSiparisRaporKonusu(KURGU_BUGUN, true), "[TEST] İç Piyasa Sipariş Raporu · 03.12.2026");
+  });
+  it("03.12.2026 kullanıcı kararı: ekler satırı, düğmeler, açıklama / imza türü alt not YOK", () => {
+    const html = icSiparisRaporHtml(ozet(), { test: false, canliAlicilar: [], canliCc: [] });
+    for (const yok of ["Ekler", ".xlsx", ".pdf", "Sipariş Raporunu Aç", "İş Emirleri", "UNEX-AI tarafından", "itibarıyla", "rakamlar Sipariş Raporu"]) {
+      assert.ok(!html.includes(yok), `olmamalı: ${yok}`);
+    }
+  });
+  it("özet PDF'te dolgu metni yok", async () => {
+    const [s1, s2] = await sayfaMetinleri(ozetPdfOlustur(jsPDF, ozet()));
+    for (const yok of ["UNEX-AI tarafından", "ekteki Excel", "Tüm satırlar"]) assert.ok(!(s1 + s2).includes(yok), yok);
   });
 });
 

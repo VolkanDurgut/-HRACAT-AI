@@ -991,3 +991,12 @@ mail … ilk olarak test adresine … Volkan Bey'e gönderilen konşimento maili
   Canlı gönderim ve saat (cron) kullanıcı onayıyla ayrıca eklenecek; şu an hiçbir çağrı test adresi dışına gitmez.
 - Deno doğrulaması: `deno check` + Excel / PDF / HTML Deno'da `npm:jspdf@4.2.1` ile üretildi (görsel kontrol). Test:
   `tests/ic-siparis-raporu-ozet.test.ts` (kurgu veri `tests/fixtures/ic-siparis-raporu-kurgu.ts`).
+- **03.12.2026 sadeleştirme** (kullanıcı: "Ekler kısmı kaldırılmalı … 'Bu rapor UNEX-AI tarafından …' çok gereksiz … butonlar
+  kaldırılmalı"): mailde yalnız başlık, test şeridi, "Sipariş raporu ve özet rapor ektedir." ve üç satırlık bilgi tablosu;
+  "Ekler" satırı, alt not, düğmeler ve "(tarih itibarıyla)" YOK. Özet PDF'in 2. sayfa altındaki açıklama satırı kaldırıldı.
+- **Satıcı kaşe-imzası** (kullanıcı: "bizim taraf otomatik olarak imzalı eklenmeli; örnek belgeden imzayı al"): örnek formdaki
+  SATICI görseli (280×127, alıcı kaşesi DEĞİL) beyaz zeminli JPEG olarak `ic_belge_gorselleri` ('satici_kase_imza';
+  migration `20261203110000_ic_belge_gorselleri.sql`: yalnız SELECT, ic_piyasa yetkisi + şirket; yazma yalnız yönetici SQL'i).
+  Görsel repoda YOK (repo herkese açık); canlıya SQL ile yazıldı, md5 doğrulandı. PDF'te şablondaki yerine ve boyutuna
+  (x 54,7 / üst 724,6 / 101×45,7 pt). Ekran: okunamazsa form kaşesiz iner + uyarı. "Onay geldi · İş emri aç"ta sistemin
+  formu kayıt belgesi olduğundan kaşe yoksa işlem DURUR (imzasız belge kayda geçmez). Kaşe değişirse aynı satır güncellenir.

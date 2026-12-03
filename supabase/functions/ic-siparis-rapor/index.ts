@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
     const excelAdi = raporExcelAdi(gun);
     const pdfAdi = ozetPdfAdi(gun);
     // Bugun her gonderim test: canli acik olsa da elle cagri YALNIZ test adresine gider
-    const html = icSiparisRaporHtml(v, { test: true, canliAlicilar: ayar.alicilar, canliCc: ayar.cc, excelAdi, pdfAdi });
+    const html = icSiparisRaporHtml(v, { test: true, canliAlicilar: ayar.alicilar, canliCc: ayar.cc });
     const konu = etiketliKonu("Rapor", icSiparisRaporKonusu(gun, true));
     if (deneme) {
       return json({ ok: true, deneme: true, tarih: gun, sonuclar: [{ tarih: gun, konu, alicilar: TEST_ALICISI, cc: [], canli: ayar.canli, ozet, html }] });

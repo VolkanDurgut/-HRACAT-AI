@@ -6,7 +6,13 @@ import { useToast } from "@/lib/toast-context";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Loader2, UserPlus, Users, X, FileText } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 import { telefonNormallestir, type IcMusteri } from "@/lib/ic-piyasa/is-emri";
-import { icMusteriKartiOlustur, siparisFormuIsEmriAc } from "@/lib/ic-piyasa/siparis-formu-veri";
+import { icMusteriKartiOlustur, saticiKaseOku, siparisFormuIsEmriAc } from "@/lib/ic-piyasa/siparis-formu-veri";
+
+async function saticiKaseZorunlu(companyId: string) {
+  const k = await saticiKaseOku(companyId);
+  if (!k) throw new Error("Satıcı kaşe-imzası tanımlı değil; form imzasız eklenemez.");
+  return k;
+}
 import { musteriEsle, musteriMukerrer } from "@/lib/ic-piyasa/siparis-formu";
 import { formDosyaAdi, formFarklari, formOzeti, type KayitVerisi, type SiparisFormuKaydi } from "@/lib/ic-piyasa/siparis-formu-olustur";
 import { pdfeCevir, type GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
@@ -111,9 +117,14 @@ export function IcSiparisFormuOnayPenceresi({ acik, kapat, form, musteriler, mus
       const musteriId = await musteriHazirla();
       if (!musteriId) return;
       const ad = formDosyaAdi(form.form_no, form.alici_unvan, form.urun, form.form_tarihi);
+      // Imzali kopya yoksa sistemin formu iş emrine KAYIT olarak eklenir: satici kase-imzasi olmadan eklenmez
+      // (kase okunamazsa hata verir; imzasiz belge sessizce kayda gecmez).
       const dosya = imzali
         ? await pdfeCevir(imzali.dosya)
-        : new File([(await import("@/lib/ic-piyasa/siparis-formu-pdf")).siparisFormuPdfBlob({ ...(form as unknown as KayitVerisi), form_no: form.form_no })], ad, { type: "application/pdf" });
+        : new File([(await import("@/lib/ic-piyasa/siparis-formu-pdf")).siparisFormuPdfBlob(
+          { ...(form as unknown as KayitVerisi), form_no: form.form_no },
+          { kase: await saticiKaseZorunlu(companyId) },
+        )], ad, { type: "application/pdf" });
       const r = await siparisFormuIsEmriAc({
         companyId, formId: form.id, musteriId, dosya, imzali: !!imzali,
         ad: imzali ? imzali.dosya.name.replace(/\.[^.]+$/, ".pdf") : ad,

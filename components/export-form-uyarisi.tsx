@@ -17,6 +17,27 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
  * Siparisler sayfasinda bant gizlenir (Siparis Formlari sekmesi orada; sayfadan cikinca liste yenilenir).
  */
 const YENILE_MS = 10 * 60_000;
+/**
+ * 04.12.2026 YUK KORUMASI: export_bekleyen her cagrida 180 gunluk tum booking'lerin formunu (siparis_formu_veri)
+ * hesaplar; agir. Eskiden HER sayfa gecisinde cagriliyordu: 16:26-16:35 arasi yogun gezintide veritabani zaman
+ * asimina dustu (Bakebs dosyasi acilamadi). Artik sayfa gecisinde en fazla 5 dakikada bir okunur; arada son
+ * sonuc gosterilir. Ayni anda tek istek (yarisan cagri beklenir). 10 dakikalik duzenli yenileme aynen.
+ */
+const GECIS_ARALIGI_MS = 5 * 60_000;
+let sonOkuma = 0;
+let sonVeri: ExportBekleyen | null = null;
+let sonKullanici: string | null = null;
+let suren: Promise<ExportBekleyen> | null = null;
+async function sinirliOku(kullaniciId: string, zorla: boolean): Promise<ExportBekleyen> {
+  // Kullanici degisince onceki sonuc kullanilmaz
+  if (sonKullanici !== kullaniciId) { sonKullanici = kullaniciId; sonVeri = null; sonOkuma = 0; }
+  if (!zorla && sonVeri && Date.now() - sonOkuma < GECIS_ARALIGI_MS) return sonVeri;
+  if (suren) return suren;
+  suren = exportBekleyenleriOku()
+    .then((v) => { sonVeri = v; sonOkuma = Date.now(); return v; })
+    .finally(() => { suren = null; });
+  return suren;
+}
 const BILDIRIM_ANAHTARI = "unex-export-form-bildirim";
 const trBugun = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
 const trTarih = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : "-");
@@ -25,17 +46,17 @@ export default function ExportFormUyarisi() {
   const { user } = useAuth();
   const pathname = usePathname();
   const gecisliGit = useGecisliYonlendirme();
-  const [veri, setVeri] = useState<ExportBekleyen>({ hedef: false, satirlar: [] });
+  const [veri, setVeri] = useState<ExportBekleyen>(() => (sonVeri && sonKullanici === user?.id ? sonVeri : { hedef: false, satirlar: [] }));
   const [acik, setAcik] = useState(false);
 
-  const yukle = useCallback(async () => {
+  const yukle = useCallback(async (zorla = false) => {
     if (!user) return;
-    setVeri(await exportBekleyenleriOku());
+    setVeri(await sinirliOku(user.id, zorla));
   }, [user]);
 
   useEffect(() => { yukle(); }, [yukle, pathname]);
   useEffect(() => {
-    const z = window.setInterval(yukle, YENILE_MS);
+    const z = window.setInterval(() => yukle(true), YENILE_MS);
     return () => window.clearInterval(z);
   }, [yukle]);
 

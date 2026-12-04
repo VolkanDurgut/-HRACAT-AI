@@ -52,3 +52,11 @@ test("kabuklu yol eslesmesi: dinamik parca, sondaki egik cizgi, sorgu", () => {
   assert.equal(kabukluYol("/ic-piyasa/alis"), true);
   assert.equal(kabukluYol(null), false);
 });
+
+test("04.12.2026 yuk korumasi: export uyarisi her sayfa gecisinde agir okuma yapmaz", () => {
+  const kod = readFileSync(join(process.cwd(), "components/export-form-uyarisi.tsx"), "utf8");
+  const m = /const GECIS_ARALIGI_MS = (\d+) \* 60_000;/.exec(kod);
+  assert.ok(m && Number(m[1]) >= 1, "sayfa gecisinde okuma araligi tanimli olmali");
+  assert.match(kod, /useEffect\(\(\) => \{ yukle\(\); \}, \[yukle, pathname\]\);/);
+  assert.match(kod, /if \(suren\) return suren;/, "ayni anda tek istek");
+});

@@ -461,6 +461,15 @@
   içeriği gösterir (baglam yoksa eski davranış). Liste, `<AppShell>` kullanan sayfalarla BİREBİR aynı
   olmalı: `tests/kalici-kabuk.test.ts` dosya sisteminden doğrular. YENİ KABUKLU SAYFA EKLERKEN listeye de
   ekleyin. Kabuksuz: giriş, token sayfaları, Kantar, Kılavuz, günlük rapor, yönlendirme sayfaları.
+- FAZ 1 ADIM 3 (04.12.2026) — EKRAN BELLEĞİ. `lib/bellek.ts` `useBellekDurumu(anahtar, ilk)` = useState +
+  oturum belleği (yalnız sekme hafızası; diske yazılmaz, yenilemede boşalır). Ekrana dönüşte son veri anında
+  görünür, sayfanın okuma kodu yine çalışıp tazeler. Anahtar `bellekAnahtari(user.id, companyId, "<ekran>:<parça>")`
+  (kimlik yoksa null = düz useState). Çıkışta `bellegiTemizle()` (auth-context: signOut + SIGNED_OUT).
+  Uygulanan: Ana Panel (dosyalar, iş emirleri, ödemeler, kapasite, filo, hat özeti), Sipariş Listesi (liste,
+  plan, uyarılar, bakiye, bekleyen durumları), Proforma Oluştur (müşteri kartları, ürünler, geçmiş dosyalar,
+  şablon, kayıtlı proformalar; doldurulan form BELLEĞE ALINMAZ). KURAL: yalnız "boşsa oku" mantığıyla okunan
+  durum belleğe alınmaz (dönüşte hiç tazelenmez) — örn. Sipariş Listesi navlun teklifleri. Bellek setter'ları
+  sabittir; hook bağımlılık dizilerine eklenir (ESLint).
 
 ## Navlun Bildirimi ayrı sayfa yetkisi "navlun" (16.11.2026)
 - Kullanıcı: "operation hesabı navlun bildirimi sayfasına ulaşamıyor". Kök neden: /navlun menü, sayfa kapısı

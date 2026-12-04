@@ -8,6 +8,7 @@ import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { EmptyState } from "@/components/empty-state";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
   BOLUM_BASLIGI, DURUM_ADI, ON_ODEME_DEGISIR, bugunIst, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
@@ -589,23 +590,25 @@ function PlanTablosu({ bloklar, bugun, onDuzenle, aksiyonu, onSevkiyatAc }: {
 }
 
 function SiparisIcerik() {
-  const { yetkiler } = useAuth();
+  const { yetkiler, user, companyId } = useAuth();
+  // Faz 1 adim 3 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `siparisler:${parca}`);
   const yetkili = !!(yetkiler.sayfa_yetkileri.proformalar || yetkiler.sayfa_yetkileri.analiz);
   const isaretleyebilir = !!yetkiler.sayfa_yetkileri.proformalar;
   const pazarYetkisi = !!yetkiler.sayfa_yetkileri.pazar;
   // ?sekme= (varsayilan Yukleme Plani adreste yazilmaz); degisince adres guncellenir, gecmis kirletilmez - ERP ortak kit
   const [sekme, setSekme] = useUrlSekmesi<SiparisSekme>(siparisSekmesi, VARSAYILAN_SIPARIS_SEKMESI);
   // Kaynak eski uyarisi (Kontrol Merkezi ile ayni kural: plan / siparis listesi 3 gunden eski). Okunamazsa serit gorunmez.
-  const [kaynakUyari, setKaynakUyari] = useState<Tutarsizlik[]>([]);
+  const [kaynakUyari, setKaynakUyari] = useBellekDurumu<Tutarsizlik[]>(bA("kaynakUyari"), []);
   // 21.11.2026 (Faz 4): sistemde karsiligi olmayan aktif Excel satirlari (okunamazsa serit gorunmez)
-  const [eslesmeyen, setEslesmeyen] = useState<EslesmeyenSatir[]>([]);
+  const [eslesmeyen, setEslesmeyen] = useBellekDurumu<EslesmeyenSatir[]>(bA("eslesmeyen"), []);
   // 21.11.2026 kalan odeme girdisi (okunamazsa yalniz sistem on odemesiyle hesaplanir)
-  const [bakiye, setBakiye] = useState<BakiyeBilgisi | undefined>(undefined);
+  const [bakiye, setBakiye] = useBellekDurumu<BakiyeBilgisi | undefined>(bA("bakiye"), undefined);
   // 21.11.2026 Yukleme Plani ustu "Rezervasyon bekleyen" paneli: navlun teklifleri + proforma basina aksiyon
-  const [navlunTeklifleri, setNavlunTeklifleri] = useState<NavlunTeklifi[] | null>(null);
-  const [bekleyenDurumlari, setBekleyenDurumlari] = useState<Map<string, BekleyenDurum> | null>(null);
-  const [siparisler, setSiparisler] = useState<SiparisSatiri[] | null>(null);
-  const [plan, setPlan] = useState<PlanSatiri[] | null>(null);
+  const [navlunTeklifleri, setNavlunTeklifleri] = useState<NavlunTeklifi[] | null>(null); // bellege alinmaz: yalniz bosken okunur
+  const [bekleyenDurumlari, setBekleyenDurumlari] = useBellekDurumu<Map<string, BekleyenDurum> | null>(bA("bekleyenDurumlari"), null);
+  const [siparisler, setSiparisler] = useBellekDurumu<SiparisSatiri[] | null>(bA("liste"), null);
+  const [plan, setPlan] = useBellekDurumu<PlanSatiri[] | null>(bA("plan"), null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [onOdemeSatir, setOnOdemeSatir] = useState<SiparisSatiri | null>(null);
@@ -639,7 +642,7 @@ function SiparisIcerik() {
       bakiyeDurumuOku().then(setBakiye).catch(() => setBakiye(undefined));
     } catch (e) { setHata(e instanceof Error ? e.message : "Veri okunamadı."); }
     finally { setYukleniyor(false); }
-  }, []);
+  }, [setSiparisler, setPlan, setKaynakUyari, setEslesmeyen, setBakiye]);
   useEffect(() => { if (yetkili) yukle(); }, [yetkili, yukle]);
   const sevkiyatParametresiIslendi = useRef(false);
   useEffect(() => {
@@ -719,7 +722,7 @@ function SiparisIcerik() {
     let iptal = false;
     planBekleyenDurumlariOku(bekleyenProformalar.split("|")).then((m) => { if (!iptal) setBekleyenDurumlari(m); }).catch(() => { if (!iptal) setBekleyenDurumlari(null); });
     return () => { iptal = true; };
-  }, [bekleyenProformalar]);
+  }, [bekleyenProformalar, setBekleyenDurumlari]);
   useEffect(() => {
     if (sekme !== "plan" || navlunTeklifleri !== null) return;
     sonNavlunTeklifleriOku().then(setNavlunTeklifleri).catch(() => setNavlunTeklifleri(null));

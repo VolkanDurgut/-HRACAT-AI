@@ -43,6 +43,7 @@ import {
   type ProformaTaslak,
 } from "@/lib/proforma/belge";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { SilinenProformalar } from "@/components/proforma/silinen-proformalar";
 import { proformaGeriYukle, silinenProformalarOku } from "@/lib/proforma/veri";
 import type { SilinenProforma } from "@/lib/proforma/silinen";
@@ -79,12 +80,15 @@ export default function YeniProformaPage() {
   const { showToast } = useToast();
   const yetkili = !!yetkiler.sayfa_yetkileri.proformalar;
 
-  const [yukleniyor, setYukleniyor] = useState(true);
+  // Faz 1 adim 3 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts).
+  // Yalniz okunan listeler; doldurulan proforma formu (t) BELLEGE ALINMAZ.
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `proformalar:${parca}`);
+  const [kartlar, setKartlar, kartlarBellekte] = useBellekDurumu<IhracatMusteri[]>(bA("kartlar"), []);
+  const [yukleniyor, setYukleniyor] = useState(!kartlarBellekte);
   const [okumaHatasi, setOkumaHatasi] = useState<string | null>(null);
-  const [kartlar, setKartlar] = useState<IhracatMusteri[]>([]);
-  const [urunler, setUrunler] = useState<IhracatUrun[]>([]);
-  const [dosyalar, setDosyalar] = useState<GecmisDosya[]>([]);
-  const [sablon, setSablon] = useState<Sablon>({
+  const [urunler, setUrunler] = useBellekDurumu<IhracatUrun[]>(bA("urunler"), []);
+  const [dosyalar, setDosyalar] = useBellekDurumu<GecmisDosya[]>(bA("dosyalar"), []);
+  const [sablon, setSablon] = useBellekDurumu<Sablon>(bA("sablon"), {
     ozelSartlar: VARSAYILAN_OZEL_SARTLAR,
     altBilgi: VARSAYILAN_ALT_BILGI,
     ustBilgi: { ...VARSAYILAN_UST_BILGI },
@@ -99,7 +103,7 @@ export default function YeniProformaPage() {
   // Kayitli proformalar (03.11.2026)
   const [kayitId, setKayitId] = useState<string | null>(null);
   const [kayitBilgi, setKayitBilgi] = useState<ProformaKaydi | null>(null);
-  const [kayitlar, setKayitlar] = useState<ProformaKaydi[]>([]);
+  const [kayitlar, setKayitlar] = useBellekDurumu<ProformaKaydi[]>(bA("kayitlar"), []);
   const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
   const [listeAcik, setListeAcik] = useState(false);
   // 21.11.2026 Silinen proformalar (denetim kaydindan; panel acilinca okunur)
@@ -141,7 +145,7 @@ export default function YeniProformaPage() {
     });
     setT((onceki) => (onceki.musteriAnahtari || onceki.unvan ? onceki : { ...onceki, evraklar: [...evr] }));
     setYukleniyor(false);
-  }, [companyId]);
+  }, [companyId, setKartlar, setUrunler, setDosyalar, setSablon]);
 
   useEffect(() => {
     if (authLoading || !yetkili) return;
@@ -155,7 +159,7 @@ export default function YeniProformaPage() {
     if (error) { setKayitHatasi(kayitHataMesaji(error, "")); return; }
     setKayitHatasi(null);
     setKayitlar((data || []) as ProformaKaydi[]);
-  }, [companyId]);
+  }, [companyId, setKayitlar]);
   useEffect(() => {
     if (authLoading || !yetkili) return;
     kayitlariGetir();

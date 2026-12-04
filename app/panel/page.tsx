@@ -23,6 +23,7 @@ import { SekmeCubugu } from "@/components/erp/sekme-cubugu";
 import { PanelOzetKartlari } from "@/components/panel-ozet-kartlari";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, PAGE_BG, ROW_HEADER_BG } from "@/lib/theme";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { filoDurumuOku, isEmirleriOku, odemeBekleyenleriOku, yuklemeGecmisiOku } from "@/lib/panel/veri";
 import { filoPlaniKur, type FiloVerisi } from "@/lib/panel/filo-plani";
 import { FiloBolumu } from "@/components/panel/filo-bolumu";
@@ -168,8 +169,10 @@ function PanelContent() {
   const gecisliGit = useGecisliYonlendirme(); // 06.11.2026: logolu sayfa gecisi
   const { showToast } = useToast();
   // 16.11.2026: ?filtre= (eski ?filter= baglantilari da) + ?dosya= (satir vurgusu; Kontrol Merkezi / cut-off cubugu)
-  const [dosyalar, setDosyalar] = useState<DosyaWithRelations[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Faz 1 adim 3 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `panel:${parca}`);
+  const [dosyalar, setDosyalar, dosyalarBellekte] = useBellekDurumu<DosyaWithRelations[]>(bA("dosyalar"), []);
+  const [loading, setLoading] = useState(!dosyalarBellekte);
   // 23.11.2026 TEK IS LISTESI: filtre = durum (Tumu / Acik sevkiyat / Cut-off / Rezervasyon bekliyor / Odeme bekliyor)
   const [activeFilter, setActiveFilterDurumu] = useState<ListeFiltresi>(() => listeFiltresi(searchParams.get("filtre"), searchParams.get("filter")));
   const [arama, setArama] = useState("");
@@ -188,16 +191,16 @@ function PanelContent() {
   // 22.11.2026 (kullanici): "On odemesi alinmis proformalar ana panelde gozukmeli; rezervasyonu belliyse rezervasyonlu
   // olarak. Mevcut is emrine hemen ulasabilelim, proforma aramayalim." -> dosyasi acilmamis is emirleri (ust serit).
   // Dosya tablosunu beklemez; okunamazsa serit gizli kalir.
-  const [isEmirleri, setIsEmirleri] = useState<{ rezervasyonlu: IsEmriSatiri[]; onOdeme: IsEmriSatiri[] } | null>(null);
+  const [isEmirleri, setIsEmirleri] = useBellekDurumu<{ rezervasyonlu: IsEmriSatiri[]; onOdeme: IsEmriSatiri[] } | null>(bA("isEmirleri"), null);
   // 23.11.2026: odeme bekleyen siparisler (gri satirlar; panel_odeme_bekleyenleri) - is emirleriyle paralel okunur
-  const [odemeler, setOdemeler] = useState<OdemeBekleyen[] | null>(null);
+  const [odemeler, setOdemeler] = useBellekDurumu<OdemeBekleyen[] | null>(bA("odemeler"), null);
   // 23.11.2026 gunluk yukleme hedefi: kapasite / is gunleri gecmis tartim gunlerinden (lib/panel/gunluk-yukleme.ts)
-  const [kapasite, setKapasite] = useState<Kapasite | null>(null);
-  const [yuklemeGunleri, setYuklemeGunleri] = useState<string[]>([]);
+  const [kapasite, setKapasite] = useBellekDurumu<Kapasite | null>(bA("kapasite"), null);
+  const [yuklemeGunleri, setYuklemeGunleri] = useBellekDurumu<string[]>(bA("yuklemeGunleri"), []);
   // 23.11.2026 aksam: filo ve bugday denklemi (panel_filo_durumu; okunamazsa / yetki yoksa bolum gizli)
-  const [filoVerisi, setFiloVerisi] = useState<FiloVerisi | null>(null);
+  const [filoVerisi, setFiloVerisi] = useBellekDurumu<FiloVerisi | null>(bA("filo"), null);
   // 28.11.2026 Hat Takip Asama 2: hat ETA ozeti (yalniz "etd_eta" yetkisi olana; okunamazsa serit gizli)
-  const [hatOzetleri, setHatOzetleri] = useState<HatEtaOzeti[]>([]);
+  const [hatOzetleri, setHatOzetleri] = useBellekDurumu<HatEtaOzeti[]>(bA("hatOzetleri"), []);
   const etdYetkisi = !!yetkiler.sayfa_yetkileri.etd_eta;
   // 30.11.2026: arsiv mail betikleri (navlun / Pazar / etiket) durursa Ana Panel'de serit; Navlun ya da Pazar yetkisi olana
   const betikSagligi = useBetikSagligi(!!user?.id && !!companyId && (!!yetkiler.sayfa_yetkileri.navlun || !!yetkiler.sayfa_yetkileri.pazar));
@@ -209,7 +212,7 @@ function PanelContent() {
     if (od.status === "fulfilled") setOdemeler(od.value);
     if (gc.status === "fulfilled") { setKapasite(kapasiteHesapla(gc.value)); setYuklemeGunleri(gc.value); }
     if (fl.status === "fulfilled") setFiloVerisi(fl.value);
-  }, [user?.id, companyId]);
+  }, [user?.id, companyId, setIsEmirleri, setOdemeler, setKapasite, setYuklemeGunleri, setFiloVerisi]);
   // Hat ozeti ayri okunur: mevcut panel sorgulari etkilenmez; ayni yenileme araligi (sekme gorunurken)
   useEffect(() => {
     if (!user?.id || !companyId || !etdYetkisi) { setHatOzetleri([]); return; }
@@ -220,7 +223,7 @@ function PanelContent() {
     const zamanlayici = window.setInterval(yenile, IS_EMRI_YENILEME_MS);
     document.addEventListener("visibilitychange", yenile);
     return () => { iptal = true; window.clearInterval(zamanlayici); document.removeEventListener("visibilitychange", yenile); };
-  }, [user?.id, companyId, etdYetkisi]);
+  }, [user?.id, companyId, etdYetkisi, setHatOzetleri]);
   const hatEtaFarklari = useMemo(() => etaFarkiOlanlar(hatOzetleri), [hatOzetleri]);
   useEffect(() => {
     isEmirleriniGetir();
@@ -274,7 +277,7 @@ function PanelContent() {
     setDosyalar(enriched);
     setYenileme((n) => n + 1);
     setLoading(false);
-  }, [user?.id, companyId]);
+  }, [user?.id, companyId, setDosyalar]);
 
   useEffect(() => { fetchDosyalar(); }, [fetchDosyalar]);
 

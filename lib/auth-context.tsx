@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Session, User } from "@supabase/supabase-js";
+import { bellegiTemizle } from "@/lib/bellek";
 
 type Rol = "admin" | "ihracat" | "sevkiyat" | "muhasebe" | "kantar" | "uretim" | null;
 
@@ -196,6 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user) {
           await fetchRolVeYetkiler(session.user.id); // artık BEKLENİYOR
         } else {
+          bellegiTemizle(); // Faz 1 adim 3: ekran bellegi (lib/bellek.ts) cikista silinir
           setRol(null);
           setCompanyId(null); // Çıkış yapıldığında şirket bilgisi de sıfırlandı
           setYetkiler(VARSAYILAN_YETKILER);
@@ -230,6 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
+      bellegiTemizle();
       setRol(null);
       setYetkiler(VARSAYILAN_YETKILER);
       

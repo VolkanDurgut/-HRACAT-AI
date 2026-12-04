@@ -4,6 +4,20 @@ html, body {
 }
 
 /* -----------------------------------------------------------------------------
+   Tema renkleri (Faz 0, 04.12.2026). lib/theme.ts sabitleri bu degiskenleri okur.
+   Degerler "R G B" kanallaridir: rgb(var(--ua-vurgu)) ve rgb(var(--ua-vurgu) / 0.2)
+   ikisi de calisir. Bugunku koyu temanin birebir karsiligi; gorunum degismez.
+   ----------------------------------------------------------------------------- */
+:root {
+  --ua-sayfa: 11 15 20;         /* #0B0F14 */
+  --ua-kart: 18 22 31;          /* #12161F */
+  --ua-cizgi: 30 37 48;         /* #1E2530 */
+  --ua-satir-baslik: 15 19 26;  /* #0F131A */
+  --ua-soluk: 139 149 165;      /* #8B95A5 */
+  --ua-vurgu: 16 185 129;       /* #10B981 */
+}
+
+/* -----------------------------------------------------------------------------
    Mobil kaydirma / ekran sabitligi (24.10.2026). Ayrinti: CLAUDE.md "Mobil".
    ----------------------------------------------------------------------------- */
 html {

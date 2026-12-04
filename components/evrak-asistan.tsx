@@ -17,7 +17,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Sparkles, FileUp, Lock } from "lucide-react";
-import { CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { YaziAnimasyonu } from "@/components/yazi-animasyonu";
 
 export type AsistanYetenegi = { ikon: React.ReactNode; metin: string };
@@ -28,7 +28,7 @@ function AsistanSatiri({ durum, belge, hazirYazisi }: { durum: "hazir" | "calisi
   return (
     <div className="flex items-center gap-2.5">
       <span className={`relative w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${durum === "calisiyor" ? "evrak-ai-nabiz" : ""}`}
-        style={{ background: `linear-gradient(135deg, ${ACCENT}33, ${ACCENT}0D)`, border: `1px solid ${ACCENT}59` }}>
+        style={{ background: `linear-gradient(135deg, ${alfa(ACCENT, "33")}, ${alfa(ACCENT, "0D")})`, border: `1px solid ${alfa(ACCENT, "59")}` }}>
         <Sparkles size={15} style={{ color: ACCENT }} />
       </span>
       <div className="min-w-0">
@@ -129,12 +129,12 @@ export function EvrakAsistanYukleme({
         className={`mt-3.5 rounded-xl border-2 border-dashed px-4 py-5 text-center cursor-pointer transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${surukleniyor ? "evrak-ai-surukle" : ""}`}
         style={{
           borderColor: surukleniyor ? ACCENT : CARD_BORDER,
-          backgroundColor: surukleniyor ? `${ACCENT}14` : "rgba(255,255,255,0.015)",
-          boxShadow: surukleniyor ? `0 0 0 4px ${ACCENT}1A, 0 0 28px -6px ${ACCENT}` : undefined,
+          backgroundColor: surukleniyor ? `${alfa(ACCENT, "14")}` : "rgba(255,255,255,0.015)",
+          boxShadow: surukleniyor ? `0 0 0 4px ${alfa(ACCENT, "1A")}, 0 0 28px -6px ${ACCENT}` : undefined,
         }}
       >
         <div className="mx-auto w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200"
-          style={{ backgroundColor: `${ACCENT}1A`, transform: surukleniyor ? "scale(1.1)" : undefined }}>
+          style={{ backgroundColor: `${alfa(ACCENT, "1A")}`, transform: surukleniyor ? "scale(1.1)" : undefined }}>
           <FileUp size={19} style={{ color: ACCENT }} />
         </div>
         <p className="mt-2 text-[13px] font-semibold text-white">
@@ -175,7 +175,7 @@ export function EvrakAsistanIsleniyor({ belge, mesaj, kontroller, durumYazisi }:
   return (
     <div data-sg-haric aria-live="polite">
       <AsistanSatiri durum="calisiyor" belge={belge} hazirYazisi={durumYazisi} />
-      <div className="mt-3 rounded-xl border px-3.5 py-3" style={{ backgroundColor: ROW_HEADER_BG, borderColor: `${ACCENT}40` }}>
+      <div className="mt-3 rounded-xl border px-3.5 py-3" style={{ backgroundColor: ROW_HEADER_BG, borderColor: `${alfa(ACCENT, "40")}` }}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-[13px] text-white">{mesaj}</p>
           <span className="text-[11px] tabular-nums shrink-0" style={{ color: TEXT_MUTED }}>{sn} sn</span>

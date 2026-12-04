@@ -11,7 +11,7 @@
 
 import React from "react";
 import { X, Mail, Copy, Check, History, AlertTriangle, Loader2, Send } from "lucide-react";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { formatDateTR } from "@/lib/cutoff-utils";
 import {
   SABLON_BILGI, hatirlatmaKonusu, hatirlatmaMetni, mailtoAdresi, epostaListesi, gecersizEpostalar,
@@ -165,10 +165,10 @@ export function OdemeHatirlatmaPenceresi({
                   return (
                     <button key={s} type="button" onClick={() => sablonSec(s)} aria-pressed={secili} data-testid={`sablon-${s}`}
                       className="text-left rounded-lg border px-3 py-2.5 transition-colors"
-                      style={{ borderColor: secili ? ACCENT : CARD_BORDER, backgroundColor: secili ? `${ACCENT}14` : ROW_HEADER_BG }}>
+                      style={{ borderColor: secili ? ACCENT : CARD_BORDER, backgroundColor: secili ? `${alfa(ACCENT, "14")}` : ROW_HEADER_BG }}>
                       <span className="flex items-center justify-between gap-2">
                         <span className="text-[13px] font-semibold text-white">{s}. {SABLON_BILGI[s].ad}</span>
-                        {s === onerilen && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${ACCENT}26`, color: ACCENT }}>Sıradaki</span>}
+                        {s === onerilen && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${alfa(ACCENT, "26")}`, color: ACCENT }}>Sıradaki</span>}
                       </span>
                       <span className="block text-[11px] mt-0.5" style={{ color: TEXT_MUTED }}>{SABLON_BILGI[s].aciklama}</span>
                     </button>
@@ -222,7 +222,7 @@ export function OdemeHatirlatmaPenceresi({
           </div>
         ) : (
           <div className="px-5 py-5 space-y-4" aria-live="polite">
-            <div className="rounded-lg border px-4 py-3" style={{ borderColor: `${ACCENT}55`, backgroundColor: `${ACCENT}10` }}>
+            <div className="rounded-lg border px-4 py-3" style={{ borderColor: `${alfa(ACCENT, "55")}`, backgroundColor: `${alfa(ACCENT, "10")}` }}>
               <p className="text-sm font-semibold text-white">Mail Outlook&apos;ta hazırlandı. Gönderdiniz mi?</p>
               <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>
                 &quot;Evet&quot; derseniz hatırlatma takip kaydına geçer: {alicilar.join(", ")} · {SABLON_BILGI[sablon].ad} · bugün.

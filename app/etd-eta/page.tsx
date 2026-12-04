@@ -10,7 +10,7 @@ import { SayfaBasligi } from "@/components/sayfa-basligi";
 import AppShell from "@/components/app-shell";
 import { Ship, Search, Loader2, AlertCircle, Bell, FileSpreadsheet, Wallet, CheckCircle2, X as Kapat, Send } from "lucide-react";
 import { formatDateTR } from "@/lib/cutoff-utils";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import {
   KONSIMENTO_DURUMLARI, KONSIMENTO_ETIKETI, KONSIMENTO_ACIKLAMA, konsimentoDurumuMu, odemeAlindiMi, odemeBekliyorMu, konteynerTipiYazimi,
   SABLON_BILGI, siradakiSablon, buTurGonderildiMi, type HatirlatmaSablonu,
@@ -413,7 +413,7 @@ export default function EtdEtaPage() {
 
       {yuklemeSonucu && (
         <div className="mb-5 rounded-xl border px-4 py-3 animate-fade-up" role="status" data-testid="yukleme-sonucu"
-          style={{ backgroundColor: CARD_BG, borderColor: `${ACCENT}55` }}>
+          style={{ backgroundColor: CARD_BG, borderColor: `${alfa(ACCENT, "55")}` }}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 text-xs space-y-1">
               <p className="text-sm font-semibold text-white flex items-center gap-1.5"><CheckCircle2 size={15} style={{ color: ACCENT }} /> Excel yüklendi{yuklemeSonucu.dosya_adi ? ` · ${yuklemeSonucu.dosya_adi}` : ""}</p>

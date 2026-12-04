@@ -62,13 +62,13 @@ function Egilim({ seri, etiket }: { seri: number[]; etiket: string }) {
     <svg viewBox={`0 0 ${G} ${Y}`} preserveAspectRatio="none" className="w-full h-7 mt-2" role="img" aria-label={`${etiket} aylık eğilim`}>
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={ACCENT} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
+          <stop offset="0%" style={{ stopColor: ACCENT }} stopOpacity="0.28" />
+          <stop offset="100%" style={{ stopColor: ACCENT }} stopOpacity="0" />
         </linearGradient>
       </defs>
       <polygon points={`${P},${Y} ${cizgi} ${G - P},${Y}`} fill={`url(#${id})`} />
-      <polyline points={cizgi} fill="none" stroke={ACCENT} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={son[0]} cy={son[1]} r="2.2" fill={ACCENT} />
+      <polyline points={cizgi} fill="none" style={{ stroke: ACCENT }} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={son[0]} cy={son[1]} r="2.2" style={{ fill: ACCENT }} />
     </svg>
   );
 }

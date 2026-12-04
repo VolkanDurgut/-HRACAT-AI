@@ -13,7 +13,7 @@ import AppShell from "@/components/app-shell";
 import AcenteTeklifSection from "@/components/acente-teklif-section";
 import { Check, Loader2, Package, AlertCircle, FileUp } from "lucide-react";
 import { ProformaAsistanYukleme, ProformaAsistanIlerleme, ProformaOkumaOzeti, AsistanAsamasi } from "@/components/proforma-asistan";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { kalemMiktari } from "@/lib/sayi-oku";
 import { siparisIlerlemesiHesapla, type SiparisKalemDurumu } from "@/lib/siparis-takip";
 import { SiparisDevamPenceresi, type DevamOnayi } from "@/components/siparis-devam-penceresi";
@@ -756,7 +756,7 @@ export default function YeniDosyaPage() {
 
         {step === "success" && (
           <div className="rounded-xl border shadow-sm p-10 sm:p-12 text-center animate-fade-up" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
-            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center" style={{ backgroundColor: `${ACCENT}1F`, boxShadow: `0 0 0 6px ${ACCENT}0F` }}>
+            <div className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center" style={{ backgroundColor: `${alfa(ACCENT, "1F")}`, boxShadow: `0 0 0 6px ${alfa(ACCENT, "0F")}` }}>
               <Check size={28} style={{ color: ACCENT }} />
             </div>
             <p className="text-white font-semibold">İhracat dosyası oluşturuldu{dosyaNo ? ` · ${dosyaNo}` : ""}</p>
@@ -766,7 +766,7 @@ export default function YeniDosyaPage() {
 
         {step === "reservation_choice" && (
           <div className="space-y-4 animate-fade-up">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ backgroundColor: `${ACCENT}0F`, borderColor: `${ACCENT}4D` }}>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ backgroundColor: `${alfa(ACCENT, "0F")}`, borderColor: `${alfa(ACCENT, "4D")}` }}>
               <div className="flex items-center gap-2.5 min-w-0">
                 <Check size={18} className="shrink-0" style={{ color: ACCENT }} />
                 <p className="text-sm text-white">
@@ -779,7 +779,7 @@ export default function YeniDosyaPage() {
                   onClick={yeniProformaBaslat}
                   data-yeni-proforma=""
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 transition-colors text-white"
-                  style={{ borderColor: `${ACCENT}66` }}
+                  style={{ borderColor: `${alfa(ACCENT, "66")}` }}
                 >
                   <FileUp size={13} style={{ color: ACCENT }} />
                   Yeni Proforma Ekle

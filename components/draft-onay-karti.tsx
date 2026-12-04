@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { CheckCircle2, Mail, FileType2, FileCheck2, Ship, AlertTriangle, ThumbsUp, FileArchive, Loader2, ShieldCheck, MessageSquareWarning, Clock, X, Archive, Send } from "lucide-react";
 import { draftSetiPlani, draftSetiUret } from "@/lib/draft-evrak-seti";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { formatDateTR } from "@/lib/cutoff-utils";
 import { indirTaslakOnayPaketi } from "@/lib/taslak-onay-paketi";
 import { draftOnayAliciEmailAl, buildDraftHatirlatmaMailtoUrl } from "@/lib/draft-onay-mail";
@@ -537,7 +537,7 @@ export default function DraftOnayKarti({ dosya, rezervasyonlar, konteynerler, co
           ) : mailGonderildi ? (
             <span className={`${ROZET} text-amber-400 bg-amber-500/10`}><Clock size={11} /> Yanıt Bekleniyor</span>
           ) : onaylandi ? (
-            <span className={ROZET} style={{ color: ACCENT, backgroundColor: `${ACCENT}1A` }}><ThumbsUp size={11} /> Gönderime Hazır</span>
+            <span className={ROZET} style={{ color: ACCENT, backgroundColor: `${alfa(ACCENT, "1A")}` }}><ThumbsUp size={11} /> Gönderime Hazır</span>
           ) : (
             <span className={ROZET} style={{ color: TEXT_MUTED, backgroundColor: "rgba(255,255,255,0.06)" }}>Bekliyor</span>
           )}

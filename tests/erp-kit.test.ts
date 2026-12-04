@@ -1,4 +1,5 @@
 /**
+ * 04.12.2026 Faz 0: vurgu rengi artik CSS degiskeni (rgb(var(--ua-vurgu)) = #10B981); gorunum ayni.
  * ERP ortak kit (16.11.2026): saf yardimcilar + bilesenlerin urettigi HTML, sayfalardaki ESKI sinif dizileriyle ayni mi.
  * Amac: kite gecis gorunumu degistirmesin. Veriler kurgusaldir.
  */
@@ -51,7 +52,7 @@ test("SekmeCubugu hap: Pazar / Ana Panel / Siparis siniflari aynen", () => {
   const siparis = html(h(SekmeCubugu<string>, { sayiBicimi: "rozet", className: "lg:w-auto lg:inline-flex", dugmeBosluk: "px-3", secili: "b", onSec: () => {},
     ogeler: [{ deger: "a", etiket: "Bekleyen", sayi: 2, vurgu: true }, { deger: "b", etiket: "Plan", sayi: null }] }));
   assert.ok(siparis.includes('class="inline-flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-md'));
-  assert.ok(siparis.includes('data-sekme-sayi') && siparis.includes("background-color:#10B981;color:#FFFFFF"));
+  assert.ok(siparis.includes('data-sekme-sayi') && siparis.includes("background-color:rgb(var(--ua-vurgu));color:#FFFFFF"));
   assert.equal((siparis.match(/data-sekme-sayi/g) || []).length, 1, "sayisi null olan sekmede rozet yok");
 });
 
@@ -78,5 +79,5 @@ test("Ozet kartlari: tiklanabilir / duz / secilebilir", () => {
   const tik = html(h(OzetKarti, { ikon: null, etiket: "Toplam", deger: 5, testId: "t", onClick: () => {} }));
   assert.ok(tik.startsWith('<button type="button" class="rounded-xl border px-4 py-3 text-left transition-colors hover:border-emerald-500/50 hover:bg-white/[0.02]"'));
   const sec = html(h(SecilebilirOzetKarti, { etiket: "Rez", deger: 2, testId: "s", secili: true, renk: "#F4A07C" }));
-  assert.ok(sec.includes("disabled") && sec.includes("border-color:#10B981") && sec.includes("color:#F4A07C"));
+  assert.ok(sec.includes("disabled") && sec.includes("border-color:rgb(var(--ua-vurgu))") && sec.includes("color:#F4A07C"));
 });

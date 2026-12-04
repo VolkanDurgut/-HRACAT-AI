@@ -8,7 +8,7 @@ import { ArkaPlanGorseli } from "@/components/arka-plan-gorseli";
 import { UlkeBayrak } from "@/components/ulke-bayrak";
 import { gorevBilgisi, gorevIsle, type GorevBilgisi, type GorevIslemi, type GorevNeden } from "@/lib/pazar/gorev-api";
 import { CC_ADRESLERI, mailtoAdresi, sablonlar, whatsappAdresi, whatsappPaylasAdresi } from "@/lib/pazar/sablonlar";
-import { ACCENT, CARD_BORDER, PAGE_BG, TEXT_MUTED } from "@/lib/theme";
+import { ACCENT, CARD_BORDER, HAM, PAGE_BG, TEXT_MUTED } from "@/lib/theme";
 
 /**
  * PAZAR 3.3 / 3.4 - "Bugunku musteriniz" gorev sayfasi (10.11.2026). GIRISSIZ (gunluk maildeki token, 3 gun).
@@ -171,7 +171,7 @@ export default function GorevSayfasi() {
     <div className="fixed inset-0 overflow-y-auto isolate text-white" style={{ backgroundColor: PAGE_BG }}>
       <ArkaPlanGorseli tur="uygulama" />
       <div className="fixed inset-0 -z-10 pointer-events-none" aria-hidden style={{ background: "radial-gradient(60% 50% at 70% 10%, rgba(16,185,129,0.16), transparent 70%), radial-gradient(50% 45% at 10% 90%, rgba(96,165,250,0.14), transparent 70%)" }} />
-      <div className="fixed inset-0 -z-10"><YildizAlani renk={n?.renk || ACCENT} warpRef={warpRef} /></div>
+      <div className="fixed inset-0 -z-10"><YildizAlani renk={n?.renk || HAM.ACCENT} warpRef={warpRef} /></div>
 
       <header className="relative z-10 flex items-center justify-between gap-3 px-4 md:px-8 h-16 max-w-3xl mx-auto">
         <div className="flex items-center gap-2.5 min-w-0">

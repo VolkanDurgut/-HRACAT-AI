@@ -172,7 +172,7 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
                 const aktif = aktifLimanlar.has(h.liman);
                 return (
                   <g key={`${h.cikis.ad}-${h.liman}`} opacity={vurgu ? (aktif || secili === h.liman ? 1 : 0.55) : 0.15} data-hat={h.liman} data-rota={r.temsili ? "temsili" : "deniz"} data-aktif={aktif ? "" : undefined}>
-                    <path d={r.d} stroke={aktif ? ACCENT : PASIF} strokeOpacity={secili === h.liman ? 0.4 : aktif ? 0.22 : 0.18} strokeWidth={2 + 4 * Math.sqrt(h.konteyner / maxHat)} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                    <path d={r.d} style={{ stroke: aktif ? ACCENT : PASIF }} strokeOpacity={secili === h.liman ? 0.4 : aktif ? 0.22 : 0.18} strokeWidth={2 + 4 * Math.sqrt(h.konteyner / maxHat)} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                     <path d={r.d} stroke={aktif ? "#6EE7B7" : "#94A3B8"} strokeOpacity={aktif ? 0.9 : 0.45} strokeWidth="1.2" strokeDasharray={r.temsili ? "2 6" : "4 6"} strokeLinejoin="round" className={aktif ? "analiz-harita-akis" : undefined} vectorEffect="non-scaling-stroke" />
                   </g>
                 );

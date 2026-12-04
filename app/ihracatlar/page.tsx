@@ -19,7 +19,7 @@ import { aramaTerimi, konteynerNolariMetni } from "@/lib/arsiv-arama";
 import { elleTartimMi } from "@/lib/elle-tartim";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import EvrakOlusturButtons from "@/components/evrak-olustur-buttons";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { kalemMiktari } from "@/lib/sayi-oku";
 import { useSayfaYukleniyor } from "@/components/sayfa-yukleniyor";
 
@@ -478,7 +478,7 @@ export default function IhracatlarPage() {
                       onClick={() => konteynerNolariniKopyala(konteynerNolariMetni(selectedDosya.konteynerler))}
                       title="Konteyner numaralarını virgülle yan yana kopyala"
                       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                      style={{ borderColor: `${ACCENT}55`, color: ACCENT }}>
+                      style={{ borderColor: `${alfa(ACCENT, "55")}`, color: ACCENT }}>
                       {konteynerKopyalandi ? <Check size={13} /> : <Copy size={13} />}
                       {konteynerKopyalandi ? "Kopyalandı" : "Numaraları Kopyala"}
                     </button>
@@ -516,7 +516,7 @@ export default function IhracatlarPage() {
                                   <a href={k.dba_dosya_url} target="_blank" rel="noopener noreferrer" data-testid="vgm-gor"
                                     title={`${k.konteyner_no} DBA belgesini aç`} aria-label={`${k.konteyner_no} için VGM gör`}
                                     className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                                    style={{ borderColor: `${ACCENT}55`, color: ACCENT }}>
+                                    style={{ borderColor: `${alfa(ACCENT, "55")}`, color: ACCENT }}>
                                     <Eye size={13} /> VGM Gör
                                   </a>
                                 </span>

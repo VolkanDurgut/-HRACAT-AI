@@ -7,7 +7,7 @@ import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
 import { girisSonrasiAl } from "@/lib/giris-donus";
 import { Loader2, Mail, Lock, AlertCircle, ShieldCheck } from "lucide-react";
 import { ArkaPlanGorseli } from "@/components/arka-plan-gorseli";
-import { PAGE_BG, CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { PAGE_BG, CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { sayfaGecisiBaslat } from "@/components/sayfa-gecisi";
 
@@ -84,7 +84,7 @@ export default function GirisSayfasi() {
         </div>
 
         {/* Giris karti */}
-        <div className="rounded-xl border p-6 sm:p-8 shadow-2xl backdrop-blur-md" style={{ backgroundColor: `${CARD_BG}E6`, borderColor: CARD_BORDER }}>
+        <div className="rounded-xl border p-6 sm:p-8 shadow-2xl backdrop-blur-md" style={{ backgroundColor: `${alfa(CARD_BG, "E6")}`, borderColor: CARD_BORDER }}>
           <h1 className="text-xl font-bold text-white">Giriş Yap</h1>
           <p className="text-sm mt-1 mb-6" style={{ color: TEXT_MUTED }}>Kurumsal e-posta adresiniz ve şifrenizle oturum açın.</p>
 

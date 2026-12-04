@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import { X, Loader2, Paperclip, Send, CheckCircle2, AlertTriangle, Lightbulb, Frown, Trash2 } from "lucide-react";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, alfa } from "@/lib/theme";
 import { kullaniciHitabi } from "@/lib/kullanici-hitap";
 
 type GeriBildirimTuru = "sorun" | "oneri" | "sikayet";
@@ -113,7 +113,7 @@ export default function DestekWidget() {
         <button
           onClick={() => setAcik(true)}
           className="fixed bottom-5 right-5 z-[70] flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full shadow-xl border transition-transform hover:scale-105"
-          style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER, boxShadow: `0 6px 24px -4px ${ACCENT}66` }}
+          style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER, boxShadow: `0 6px 24px -4px ${alfa(ACCENT, "66")}` }}
         >
           <span className="relative shrink-0 w-10 h-10">
             <img

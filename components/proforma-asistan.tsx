@@ -19,7 +19,7 @@ import { useAuth } from "@/lib/auth-context";
 import { kullaniciHitabi } from "@/lib/kullanici-hitap";
 import { formatCurrency } from "@/lib/cutoff-utils";
 import { sayiOku } from "@/lib/sayi-oku";
-import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
+import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { YaziAnimasyonu } from "@/components/yazi-animasyonu";
 
 export type AsistanAsamasi = "okuma" | "liman" | "siparis" | "dosya";
@@ -44,7 +44,7 @@ function AsistanBasligi({ durum }: { durum: "hazir" | "calisiyor" }) {
     <div className="flex items-center gap-3">
       <div
         className="relative w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: `linear-gradient(135deg, ${ACCENT}33, ${ACCENT}0D)`, border: `1px solid ${ACCENT}59` }}
+        style={{ background: `linear-gradient(135deg, ${alfa(ACCENT, "33")}, ${alfa(ACCENT, "0D")})`, border: `1px solid ${alfa(ACCENT, "59")}` }}
       >
         <Sparkles size={19} style={{ color: ACCENT }} />
       </div>
@@ -65,7 +65,7 @@ function AsistanKarti({ children }: { children: React.ReactNode }) {
   return (
     <div data-sg-haric className="relative overflow-hidden rounded-2xl border shadow-sm animate-fade-up" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
       <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full"
-        style={{ background: `radial-gradient(circle, ${ACCENT}1F 0%, transparent 70%)` }} />
+        style={{ background: `radial-gradient(circle, ${alfa(ACCENT, "1F")} 0%, transparent 70%)` }} />
       <div className="relative p-5 sm:p-7">{children}</div>
     </div>
   );
@@ -141,12 +141,12 @@ export function ProformaAsistanYukleme({
         className="mt-5 rounded-2xl border-2 border-dashed px-4 py-8 sm:py-10 text-center cursor-pointer transition-all duration-200 outline-none focus-visible:ring-2"
         style={{
           borderColor: surukleniyor || dosya ? ACCENT : CARD_BORDER,
-          backgroundColor: surukleniyor ? `${ACCENT}14` : dosya ? `${ACCENT}08` : "rgba(255,255,255,0.015)",
-          boxShadow: surukleniyor ? `0 0 0 4px ${ACCENT}1A` : undefined,
+          backgroundColor: surukleniyor ? `${alfa(ACCENT, "14")}` : dosya ? `${alfa(ACCENT, "08")}` : "rgba(255,255,255,0.015)",
+          boxShadow: surukleniyor ? `0 0 0 4px ${alfa(ACCENT, "1A")}` : undefined,
         }}
       >
         <div className="mx-auto w-12 h-12 rounded-full flex items-center justify-center transition-transform duration-200"
-          style={{ backgroundColor: `${ACCENT}1A`, transform: surukleniyor ? "scale(1.08)" : undefined }}>
+          style={{ backgroundColor: `${alfa(ACCENT, "1A")}`, transform: surukleniyor ? "scale(1.08)" : undefined }}>
           <FileUp size={22} style={{ color: ACCENT }} />
         </div>
         <p className="mt-3 text-sm font-semibold text-white">
@@ -230,12 +230,12 @@ export function ProformaAsistanIlerleme({ dosyaAdi, asama }: { dosyaAdi: string;
             <li key={a.anahtar} className="relative flex gap-3 pb-4 last:pb-0" aria-current={durum === "aktif" ? "step" : undefined}>
               {!son && (
                 <span aria-hidden="true" className="absolute left-[13px] top-7 bottom-0 w-px"
-                  style={{ backgroundColor: durum === "tamam" ? `${ACCENT}80` : CARD_BORDER }} />
+                  style={{ backgroundColor: durum === "tamam" ? `${alfa(ACCENT, "80")}` : CARD_BORDER }} />
               )}
               <span className="relative z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 border"
                 style={{
                   borderColor: durum === "bekliyor" ? CARD_BORDER : ACCENT,
-                  backgroundColor: durum === "tamam" ? ACCENT : durum === "aktif" ? `${ACCENT}1A` : CARD_BG,
+                  backgroundColor: durum === "tamam" ? ACCENT : durum === "aktif" ? `${alfa(ACCENT, "1A")}` : CARD_BG,
                 }}>
                 {durum === "tamam" ? <Check size={14} className="text-white" />
                   : durum === "aktif" ? <Loader2 size={14} className="animate-spin" style={{ color: ACCENT }} />
@@ -299,7 +299,7 @@ export function ProformaOkumaOzeti({ veri, toplamMts, uyari }: { veri: any; topl
           <p className="text-sm font-semibold text-white truncate">Proformadan okunanlar</p>
         </div>
         <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0"
-          style={{ color: ACCENT, backgroundColor: `${ACCENT}14`, border: `1px solid ${ACCENT}40` }}>
+          style={{ color: ACCENT, backgroundColor: `${alfa(ACCENT, "14")}`, border: `1px solid ${alfa(ACCENT, "40")}` }}>
           <Check size={11} /> Okundu
         </span>
       </div>

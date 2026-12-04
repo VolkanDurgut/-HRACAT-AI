@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth-context";
 import { ToastProvider } from "@/lib/toast-context";
 import ProgressBar from "@/components/progress-bar";
 import SayfaGecisi from "@/components/sayfa-gecisi";
+import KaliciKabuk from "@/components/kalici-kabuk";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -26,7 +27,7 @@ export default function RootLayout({
           <ToastProvider>
             <ProgressBar />
             <SayfaGecisi />
-            {children}
+            <KaliciKabuk>{children}</KaliciKabuk>
           </ToastProvider>
         </AuthProvider>
       </body>

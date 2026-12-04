@@ -454,6 +454,13 @@
   hareketi azalt açıkken yok). Logolu perde YALNIZ adı verilen geçişte: giriş → "Hoş geldiniz".
   `SayfaYukleniyor` gecikmesi 450 → 250 ms. Dışarıya açık API (sayfaGecisiBaslat, useGecisliYonlendirme,
   SAYFA_GECISI_BITTI, data-sg-faz) değişmedi.
+- FAZ 1 ADIM 2 (04.12.2026) — KALICI KABUK. Eskiden 31 sayfa kendi `<AppShell>`'ini çizdiği için menü,
+  arka plan, cut-off / export uyarıları ve yetki kapısı her geçişte sıfırdan kuruluyordu. Artık
+  `components/kalici-kabuk.tsx` (`app/layout.tsx`) `lib/kabuk-yollari.ts` `KABUKLU_SAYFALAR` yollarında
+  `KabukCercevesi`'ni bir kez kurar ve `KabukBaglami`=true verir; sayfadaki `<AppShell>` o zaman yalnız
+  içeriği gösterir (baglam yoksa eski davranış). Liste, `<AppShell>` kullanan sayfalarla BİREBİR aynı
+  olmalı: `tests/kalici-kabuk.test.ts` dosya sisteminden doğrular. YENİ KABUKLU SAYFA EKLERKEN listeye de
+  ekleyin. Kabuksuz: giriş, token sayfaları, Kantar, Kılavuz, günlük rapor, yönlendirme sayfaları.
 
 ## Navlun Bildirimi ayrı sayfa yetkisi "navlun" (16.11.2026)
 - Kullanıcı: "operation hesabı navlun bildirimi sayfasına ulaşamıyor". Kök neden: /navlun menü, sayfa kapısı

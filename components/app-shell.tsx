@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -44,7 +44,20 @@ const SAYFA_YETKI_MAP: Record<string, keyof import("@/lib/auth-context").SayfaYe
 // kontrol ediliyor — aşağıdaki isAyarlarPath + isSuperAdmin kontrolüne bakın.
 const AYARLAR_PREFIX = "/ayarlar";
 
+/**
+ * KALICI KABUK (Faz 1 adim 2, 04.12.2026). Kok layout'taki <KaliciKabuk> bu baglami true verir: sayfanin
+ * kendi <AppShell>'i o zaman yalniz icerigi gosterir; menu, arka plan, uyarilar ve yetki kapisi kok
+ * layout'ta bir kez kurulur ve sayfa gecislerinde yerinde kalir. Baglam yoksa eski davranis.
+ */
+export const KabukBaglami = createContext(false);
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  if (useContext(KabukBaglami)) return <>{children}</>;
+  return <KabukCercevesi>{children}</KabukCercevesi>;
+}
+
+/** Menu + arka plan + yetki kapisi. Kalici kabukta kok layout'tan, degilse sayfadan bir kez cizilir. */
+export function KabukCercevesi({ children }: { children: React.ReactNode }) {
   const { user, loading, yetkiler, isSuperAdmin, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname() || "";

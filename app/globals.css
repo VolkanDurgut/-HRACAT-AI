@@ -17,6 +17,12 @@ html, body {
   --ua-vurgu: 16 185 129;       /* #10B981 */
 }
 
+/* Hafif sayfa gecisi (Faz 1, 04.12.2026; components/sayfa-gecisi.tsx). Yalniz opaklik: transform
+   main icindeki sabit konumlu pencereleri kaydirirdi. "Hareketi azalt" acikken hic calismaz. */
+@keyframes ua-sayfa-gir { from { opacity: 0.001; } to { opacity: 1; } }
+main.ua-sayfa-gir { animation: ua-sayfa-gir 180ms cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { main.ua-sayfa-gir { animation: none; } }
+
 /* -----------------------------------------------------------------------------
    Mobil kaydirma / ekran sabitligi (24.10.2026). Ayrinti: CLAUDE.md "Mobil".
    ----------------------------------------------------------------------------- */

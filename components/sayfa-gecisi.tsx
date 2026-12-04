@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SAYFA_GECISI_BITTI, SG_FAZ_OZNITELIGI, sayfaBekleyenSayisi } from "@/lib/sayfa-gecisi-olay";
 
@@ -35,6 +35,13 @@ import { SAYFA_GECISI_BITTI, SG_FAZ_OZNITELIGI, sayfaBekleyenSayisi } from "@/li
  */
 
 export const SAYFA_GECISI_OLAYI = "ihracatai:sayfa-gecisi";
+
+/* FAZ 1 (04.12.2026). Kullanici: "Bir program gibi olmali... hizli olmasi. Akmali." Karar: "Logolu sayfa
+ * gecisi kalksin, logo yalniz acilista" -> Onaylandi. Artik:
+ * - Sayfa ici gecislerde (baglanti, useGecisliYonlendirme) perde YOK; icerik 180 ms'de solarak gelir.
+ * - Logolu perde yalniz adi verilen gecislerde kalir: giris ekrani -> "Hoş geldiniz" (app/page.tsx).
+ * - Disariya acilan API ayni: sayfaGecisiBaslat, useGecisliYonlendirme, SAYFA_GECISI_BITTI. */
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const CIKIS_MS = 540;   // perde + logo gelis + sayfa adi (en az bu kadar beklenir)
 const GIRIS_MS = 560;   // logo gecis + perde kalkis
@@ -134,6 +141,20 @@ function metinleriGetir(tabanGecikme: number) {
   });
 }
 
+/**
+ * HAFIF GECIS (Faz 1, 04.12.2026). Kullanici: "Tarayici ama sanki bir program gibi hizli olmasi. Akmali."
+ * Logolu perde (~1,1 sn) yerine yeni sayfanin icerigi 180 ms'de yumusakca belirir. Yalniz opaklik:
+ * transform kullanilmaz (main icindeki sabit konumlu pencereler kaymasin). Bekleme yok, tiklama engellenmez.
+ */
+function hafifGecis() {
+  const main = document.querySelector("main");
+  if (!main) return;
+  main.classList.remove("ua-sayfa-gir");
+  void main.offsetWidth; // animasyonu yeniden baslat
+  main.classList.add("ua-sayfa-gir");
+  setTimeout(() => main.classList.remove("ua-sayfa-gir"), 260);
+}
+
 function htmlFaz(f: Faz) {
   const d = document.documentElement.dataset;
   if (f) d[SG_FAZ_OZNITELIGI] = f; else delete d[SG_FAZ_OZNITELIGI];
@@ -165,28 +186,26 @@ export default function SayfaGecisi() {
     zamanlayicilar.current.push(setTimeout(bitir, EMNIYET_MS));
   }, [bitir]);
 
-  // (1) Sayfa ici baglanti tiklamalari (yakalama asamasi; yalniz gozlenir)
+  // (1) Ozel gecis olayi. Faz 1 (04.12.2026): sayfa ici baglanti tiklamalarinda perde YOK (asagidaki hafif gecis).
   useEffect(() => {
-    const tik = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.target && a.target !== "_self" || a.hasAttribute("download") || a.dataset.gecisYok !== undefined) return;
-      let url: URL;
-      try { url = new URL(a.href, window.location.href); } catch { return; }
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
-      baslat(url.pathname + url.search);
-    };
     const ozel = (e: Event) => {
       const d = (e as CustomEvent<string | { hedef: string; ad: string }>).detail;
-      if (typeof d === "string") baslat(d);
-      else if (d && typeof d.hedef === "string") baslat(d.hedef, d.ad);
+      // Faz 1 (04.12.2026): logolu perde yalniz adi verilen gecislerde (giris: "Hoş geldiniz").
+      // Programatik sayfa gecisleri (useGecisliYonlendirme) perdesiz, hafif gecisle olur.
+      if (d && typeof d !== "string" && typeof d.hedef === "string") baslat(d.hedef, d.ad);
     };
-    document.addEventListener("click", tik, true);
     window.addEventListener(SAYFA_GECISI_OLAYI, ozel);
-    return () => { document.removeEventListener("click", tik, true); window.removeEventListener(SAYFA_GECISI_OLAYI, ozel); };
+    return () => window.removeEventListener(SAYFA_GECISI_OLAYI, ozel);
   }, [baslat]);
 
   // (2) Yol degisti: cikis (sayfa adi tamamlanana kadar) en az CIKIS_MS, sonra giris fazi
+  // Perde yoksa: yeni sayfa boyanmadan once (layout effect) hafif solma baslar; titreme olmaz.
+  const ilkYol = useRef(true);
+  useIsoLayoutEffect(() => {
+    if (ilkYol.current) { ilkYol.current = false; return; }
+    if (!bas.current && !azalt) hafifGecis();
+  }, [pathname, azalt]);
+
   useEffect(() => {
     const b = bas.current;
     if (!b || pathname === b.yol) return;

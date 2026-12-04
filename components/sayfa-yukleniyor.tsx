@@ -15,7 +15,7 @@ import { sayfaBeklemeEkle, sayfaGecisiSuruyor } from "@/lib/sayfa-gecisi-olay";
  *   yavas baglantida kullanici bos ekrana bakmaz.
  * - Butonlardaki kucuk islem simgelerine (Kaydet, Gonder...) DOKUNULMAZ; yalniz sayfa acilis yuklemesi.
  */
-const GECIKME_MS = 450;
+const GECIKME_MS = 250; // Faz 1 (04.12.2026): perde kalkti; yavas yuklemede bos ekran daha kisa (eski 450)
 
 /** aktif iken perdeyi bekletir; yukleme animasyonunun gosterilip gosterilmeyecegini dondurur. */
 export function useSayfaYukleniyor(aktif: boolean): boolean {

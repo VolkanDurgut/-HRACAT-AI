@@ -447,6 +447,13 @@
   simgelerine ve müşteriye açık token sayfalarına (takip / talep / çek / çıkış / rapor) DOKUNULMADI.
   Giriş başarılı olunca da logolu geçiş ("Hoş geldiniz"; hedef yetkiye göre değişebildiği için genel
   ad — `sayfaGecisiBaslat(hedef, ad)`). testid `sayfa-yukleniyor`.
+- FAZ 1 (04.12.2026, sadeleştirme planı) — LOGOLU PERDE SAYFA GEÇİŞLERİNDEN KALDIRILDI. Kullanıcı kararı:
+  "Logolu sayfa geçişi kalksın, logo yalnız açılışta" → onaylandı. Bağlantı tıklaması ve
+  `useGecisliYonlendirme()` artık perdesiz: yol değişince yeni sayfa boyanmadan (layout effect) `<main>`
+  `.ua-sayfa-gir` ile 180 ms'de solarak gelir (yalnız opaklık; transform yok, sabit pencereler kaymaz;
+  hareketi azalt açıkken yok). Logolu perde YALNIZ adı verilen geçişte: giriş → "Hoş geldiniz".
+  `SayfaYukleniyor` gecikmesi 450 → 250 ms. Dışarıya açık API (sayfaGecisiBaslat, useGecisliYonlendirme,
+  SAYFA_GECISI_BITTI, data-sg-faz) değişmedi.
 
 ## Navlun Bildirimi ayrı sayfa yetkisi "navlun" (16.11.2026)
 - Kullanıcı: "operation hesabı navlun bildirimi sayfasına ulaşamıyor". Kök neden: /navlun menü, sayfa kapısı

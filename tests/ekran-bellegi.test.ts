@@ -51,3 +51,20 @@ test("auth-context cikista bellegi temizler", async () => {
   const kod = readFileSync("lib/auth-context.tsx", "utf8");
   assert.ok((kod.match(/bellegiTemizle\(\)/g) || []).length >= 2, "signOut ve SIGNED_OUT akisinda temizlenmeli");
 });
+
+test("adim 4: bellek kullanan ekranlar ve korunan kurallar", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ekranlar = ["app/panel/page.tsx", "app/siparisler/page.tsx", "app/proformalar/page.tsx", "app/ihracatlar/page.tsx",
+    "app/draft-onay/page.tsx", "app/etd-eta/page.tsx", "app/satin-alma/page.tsx", "app/ic-piyasa/page.tsx", "app/ic-piyasa/is-emirleri/page.tsx"];
+  for (const e of ekranlar) {
+    const kod = readFileSync(e, "utf8");
+    assert.ok(kod.includes("useBellekDurumu"), `${e} ekran bellegi kullanmali`);
+    const parcalar = Array.from(kod.matchAll(/bA\("([a-zA-Z]+)"\)/g), (m) => m[1]);
+    assert.equal(new Set(parcalar).size, parcalar.length, `${e}: bellek parca adlari tekil olmali`);
+  }
+  // Duzenlenen veriler bellege ALINMAZ: proforma formu, ic piyasa fiyat tablosu
+  assert.match(readFileSync("app/proformalar/page.tsx", "utf8"), /const \[t, setT\] = useState<ProformaTaslak>/);
+  assert.match(readFileSync("app/ic-piyasa/page.tsx", "utf8"), /const \[satirlar, setSatirlar\] = useState<Satir\[\]>/);
+  // Yalniz bosken okunan durum bellege alinmaz (donuste tazelenmezdi)
+  assert.match(readFileSync("app/siparisler/page.tsx", "utf8"), /const \[navlunTeklifleri, setNavlunTeklifleri\] = useState</);
+});

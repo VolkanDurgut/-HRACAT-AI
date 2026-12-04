@@ -11,6 +11,7 @@ import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useToast } from "@/lib/toast-context";
 import { supabase } from "@/lib/supabase";
 import { miktarOku, satinAlmaCagir } from "@/lib/satin-alma/api";
@@ -136,12 +137,14 @@ function SatinAlmaIcerik() {
   const hedefListe = params?.get("liste") || null;
   const hedefToplu = params?.get("toplu") || null;
 
-  const [departmanlar, setDepartmanlar] = useState<Departman[]>([]);
-  const [listeler, setListeler] = useState<Liste[]>([]);
-  const [toplular, setToplular] = useState<TopluSatiri[]>([]);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `satin-alma:${parca}`);
+  const [departmanlar, setDepartmanlar] = useBellekDurumu<Departman[]>(bA("departmanlar"), []);
+  const [listeler, setListeler, listelerBellekte] = useBellekDurumu<Liste[]>(bA("listeler"), []);
+  const [toplular, setToplular] = useBellekDurumu<TopluSatiri[]>(bA("toplular"), []);
   // 29.11.2026: tedarikci urun kodlari (ad_norm -> kod/ad/fiyat); okunamazsa bos
-  const [kodlar, setKodlar] = useState<Map<string, TedarikciUrunu>>(new Map());
-  const [yukleniyor, setYukleniyor] = useState(true);
+  const [kodlar, setKodlar] = useBellekDurumu<Map<string, TedarikciUrunu>>(bA("kodlar"), () => new Map());
+  const [yukleniyor, setYukleniyor] = useState(!listelerBellekte);
   const [yenileniyor, setYenileniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [sekme, setSekme] = useState<Sekme>("bekleyen");
@@ -180,7 +183,7 @@ function SatinAlmaIcerik() {
     }
     setYukleniyor(false);
     setYenileniyor(false);
-  }, [companyId]);
+  }, [companyId, setKodlar, setToplular, setDepartmanlar, setListeler]);
 
   useEffect(() => { if (!authLoading && yetkili) getir(); }, [authLoading, yetkili, getir]);
 

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils"; 
 import { supabase, yazmaHatasi } from "@/lib/supabase";
 import { useToast } from "@/lib/toast-context";
@@ -85,21 +86,23 @@ export default function EtdEtaPage() {
   const { user, companyId, yetkiler, loading: authLoading } = useAuth(); // Global context'ten companyId alındı
   const router = useRouter();
   const { showToast } = useToast();
-  const [satirlar, setSatirlar] = useState<SevkiyatSatir[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son liste aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `etd-eta:${parca}`);
+  const [satirlar, setSatirlar, satirlarBellekte] = useBellekDurumu<SevkiyatSatir[]>(bA("satirlar"), []);
+  const [loading, setLoading] = useState(!satirlarBellekte);
   const [search, setSearch] = useState("");
   const [etaFilter, setEtaFilter] = useState<EtaFiltre>("hepsi");
   const [odemeDestek, setOdemeDestek] = useState(true);
-  const [hatirlatmalar, setHatirlatmalar] = useState<HatirlatmaKaydi[]>([]);
+  const [hatirlatmalar, setHatirlatmalar] = useBellekDurumu<HatirlatmaKaydi[]>(bA("hatirlatmalar"), []);
   const [hatirlatmaAcik, setHatirlatmaAcik] = useState<SevkiyatSatir | null>(null);
   const [excelAcik, setExcelAcik] = useState(false);
   const [durumKaydediliyor, setDurumKaydediliyor] = useState<string | null>(null);
-  const [yuklemeler, setYuklemeler] = useState<ExcelYukleme[]>([]);
+  const [yuklemeler, setYuklemeler] = useBellekDurumu<ExcelYukleme[]>(bA("yuklemeler"), []);
   const [yuklemeSonucu, setYuklemeSonucu] = useState<ExcelYukleme | null>(null);
   const [editingEta, setEditingEta] = useState<{ id: string; value: string } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   // Hat Takip ozeti (rezervasyon_id -> ozet). Okunamazsa / yetki yoksa bos kalir; sayfa etkilenmez.
-  const [hatOzetleri, setHatOzetleri] = useState<Record<string, HatEtaOzeti>>({});
+  const [hatOzetleri, setHatOzetleri] = useBellekDurumu<Record<string, HatEtaOzeti>>(bA("hatOzetleri"), {});
 
   const fetchData = useCallback(async () => {
     if (!user?.id || !companyId) return; // companyId kontrolü eklendi
@@ -193,7 +196,7 @@ export default function EtdEtaPage() {
 
     setSatirlar(rows);
     setLoading(false);
-  }, [user?.id, companyId]);
+  }, [user?.id, companyId, setSatirlar, setHatirlatmalar, setYuklemeler]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -204,7 +207,7 @@ export default function EtdEtaPage() {
       .then((liste) => { if (!iptal) setHatOzetleri(Object.fromEntries(liste.map((o) => [o.rezervasyon_id, o]))); })
       .catch(() => { /* hat bilgisi ek bilgidir; okunamazsa rozet gosterilmez */ });
     return () => { iptal = true; };
-  }, [user?.id, companyId, yetkiler.sayfa_yetkileri.etd_eta]);
+  }, [user?.id, companyId, yetkiler.sayfa_yetkileri.etd_eta, setHatOzetleri]);
 
   // Ekranda gorunen ETA ile (elle duzeltilince hemen) hat ETA'si karsilastirmasi
   const hatUyarilari = useMemo(() => {

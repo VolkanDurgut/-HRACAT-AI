@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { supabase, yazmaHatasi } from "@/lib/supabase";
 import { useToast } from "@/lib/toast-context";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
@@ -174,10 +175,14 @@ export default function IcPiyasaPage() {
   const { user, companyId, yetkiler, loading: authLoading } = useAuth();
   const { showToast } = useToast();
 
-  const [dbSatirlar, setDbSatirlar] = useState<IcFiyatKalemi[]>([]);
-  const [satirlar, setSatirlar] = useState<Satir[]>([]);
-  const [formlar, setFormlar] = useState<IcFiyatFormu[]>([]);
-  const [yukleniyor, setYukleniyor] = useState(true);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts).
+  // Bellege yalniz VERITABANINDAN okunan hal alinir; ekranda duzenlenen fiyat tablosu (satirlar) bellege
+  // alinmaz, donuste kayitli halden baslar (kaydedilmemis duzenleme eskisi gibi geri gelmez).
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `ic-piyasa:${parca}`);
+  const [dbSatirlar, setDbSatirlar, dbBellekte] = useBellekDurumu<IcFiyatKalemi[]>(bA("kalemler"), []);
+  const [satirlar, setSatirlar] = useState<Satir[]>(() => dbSatirlar.map(dbdenSatir));
+  const [formlar, setFormlar] = useBellekDurumu<IcFiyatFormu[]>(bA("formlar"), []);
+  const [yukleniyor, setYukleniyor] = useState(!dbBellekte);
   const [okumaHatasi, setOkumaHatasi] = useState<string | null>(null);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [alici, setAlici] = useState("");
@@ -185,19 +190,19 @@ export default function IcPiyasaPage() {
   const [olusturuluyor, setOlusturuluyor] = useState(false);
   const [geriAlAcik, setGeriAlAcik] = useState(false);
   // Formdaki iletisim bilgisi (ic_piyasa_ayarlari.form_iletisim_*, 14.10.2026)
-  const [iletisim, setIletisim] = useState<FormIletisim>(VARSAYILAN_ILETISIM);
+  const [iletisim, setIletisim] = useBellekDurumu<FormIletisim>(bA("iletisim"), VARSAYILAN_ILETISIM);
   const [iletisimOkunamadi, setIletisimOkunamadi] = useState(false);
   const [iletisimDuzenle, setIletisimDuzenle] = useState(false);
   const [iletisimTaslak, setIletisimTaslak] = useState({ ad: "", telefon: "", whatsapp: true, eposta: "" });
   const [iletisimKaydediliyor, setIletisimKaydediliyor] = useState(false);
   // Bilgilendirme ve sevkiyat sartlari (ic_piyasa_ayarlari.form_sartlari, 14.10.2026; null = varsayilan)
-  const [sartSablonu, setSartSablonu] = useState<string[] | null>(null);
+  const [sartSablonu, setSartSablonu] = useBellekDurumu<string[] | null>(bA("sartSablonu"), null);
   const [sartDuzenle, setSartDuzenle] = useState(false);
   const [sartTaslak, setSartTaslak] = useState<string[]>([]);
   const [sartKaydediliyor, setSartKaydediliyor] = useState(false);
   // Sutun duzeni (ic_piyasa_ayarlari.form_sutunlari, 15.10.2026): kayitli + taslak
-  const [sutunAyar, setSutunAyar] = useState<SutunAyari>(VARSAYILAN_SUTUNLAR);
-  const [sutunTaslak, setSutunTaslak] = useState<SutunAyari>(VARSAYILAN_SUTUNLAR);
+  const [sutunAyar, setSutunAyar] = useBellekDurumu<SutunAyari>(bA("sutunAyar"), VARSAYILAN_SUTUNLAR);
+  const [sutunTaslak, setSutunTaslak] = useState<SutunAyari>(sutunAyar);
 
   const yetkili = !!yetkiler.sayfa_yetkileri.ic_piyasa;
 
@@ -235,7 +240,7 @@ export default function IcPiyasaPage() {
     setSatirlar(k.map(dbdenSatir));
     setFormlar((fRes.data || []) as IcFiyatFormu[]);
     setYukleniyor(false);
-  }, [companyId]);
+  }, [companyId, setSartSablonu, setSutunAyar, setIletisim, setDbSatirlar, setFormlar]);
 
   useEffect(() => {
     if (authLoading || !yetkili) return;

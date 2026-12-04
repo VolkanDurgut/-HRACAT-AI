@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { supabase, Dosya, Rezervasyon, Konteyner, isDosyaAcik } from "@/lib/supabase";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import AppShell from "@/components/app-shell";
@@ -100,19 +101,21 @@ type Sekme = "aktif" | "kapali";
 
 export default function DraftOnayPage() {
   const { user, companyId } = useAuth();
-  const [dosyalar, setDosyalar] = useState<DosyaWithRelations[]>([]);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son liste aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `draft-onay:${parca}`);
+  const [dosyalar, setDosyalar, dosyalarBellekte] = useBellekDurumu<DosyaWithRelations[]>(bA("dosyalar"), []);
   // Kapanan dosyalar (16.10.2026): salt goruntuleme, evraklar indirilebilir
-  const [kapalilar, setKapalilar] = useState<DosyaWithRelations[]>([]);
+  const [kapalilar, setKapalilar] = useBellekDurumu<DosyaWithRelations[]>(bA("kapalilar"), []);
   const [sekme, setSekme] = useState<Sekme>("aktif");
   const [arama, setArama] = useState("");
   // Quality / Fumigation belgeleri musteriye ozel ayarlarla uretilir (bkz.
   // lib/musteri-evrak-ayarlari.ts) - tum listedeki musteriler icin tek seferde.
-  const [ayarlar, setAyarlar] = useState<Record<string, MusteriEvrakAyarlari>>({});
-  const [loading, setLoading] = useState(true);
+  const [ayarlar, setAyarlar] = useBellekDurumu<Record<string, MusteriEvrakAyarlari>>(bA("ayarlar"), {});
+  const [loading, setLoading] = useState(!dosyalarBellekte);
 
   const fetchDosyalar = useCallback(async () => {
     if (!user?.id || !companyId) return;
-    setLoading(true);
+    if (!dosyalarBellekte) setLoading(true); // bellekteki liste ekranda kalir, arkada tazelenir
 
     // Aktif liste (28.09.2026 karari degismedi): SADECE ACIK ve tam evrak
     // setli dosyalar. 16.10.2026: Kapanan dosyalar AYRI sekmede, salt
@@ -179,7 +182,7 @@ export default function DraftOnayPage() {
     setDosyalar(hazirOlanlar);
     setKapalilar(kapananlar);
     setLoading(false);
-  }, [user?.id, companyId]);
+  }, [user?.id, companyId, dosyalarBellekte, setAyarlar, setDosyalar, setKapalilar]);
 
   useEffect(() => {
     fetchDosyalar();

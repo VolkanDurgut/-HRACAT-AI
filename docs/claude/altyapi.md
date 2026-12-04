@@ -470,6 +470,14 @@
   şablon, kayıtlı proformalar; doldurulan form BELLEĞE ALINMAZ). KURAL: yalnız "boşsa oku" mantığıyla okunan
   durum belleğe alınmaz (dönüşte hiç tazelenmez) — örn. Sipariş Listesi navlun teklifleri. Bellek setter'ları
   sabittir; hook bağımlılık dizilerine eklenir (ESLint).
+- FAZ 1 ADIM 4 (04.12.2026) — ekran belleği yayıldı: İhracatlar (liste), İhracat Evrakları (aktif / kapanan /
+  müşteri ayarları), ETD/ETA (satırlar, hatırlatmalar, Excel yüklemeleri, hat özeti), Satın Alma (departmanlar,
+  listeler, toplu listeler, tedarikçi kodları), İç Piyasa İş Emirleri (menünün açtığı ekran: emirler, sevkler,
+  bildirimler, müşteriler, devirler, gemi adları, kantar bekleyen), İç Piyasa fiyat formu (veritabanı kalemleri,
+  formlar, iletişim, şartlar, sütun ayarı). KURAL: ekranda DÜZENLENEN veri belleğe alınmaz — İç Piyasa fiyat
+  tablosu (`satirlar`) dönüşte kayıtlı halden (`dbSatirlar`) başlar. Okuma başında `setLoading(true)` olan
+  ekranlarda bu yalnız bellekte veri yokken yapılır (bellekteki liste ekranda kalır, arkada tazelenir).
+  `tests/ekran-bellegi.test.ts` ekran listesini, parça adlarının tekilliğini ve bu kuralları korur.
 
 ## Navlun Bildirimi ayrı sayfa yetkisi "navlun" (16.11.2026)
 - Kullanıcı: "operation hesabı navlun bildirimi sayfasına ulaşamıyor". Kök neden: /navlun menü, sayfa kapısı

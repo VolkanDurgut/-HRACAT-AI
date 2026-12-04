@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { adresParametresi } from "@/lib/url-durumu";
 import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
 import { supabase, Dosya, Rezervasyon, Konteyner, DOSYA_LISTE_KOLONLARI, dosyaninStorageUrlleriniTopla, depoDosyalariniTopluSil, yazmaHatasi } from "@/lib/supabase";
 import { formatCurrency, formatDateTR } from "@/lib/cutoff-utils";
@@ -40,8 +41,9 @@ export default function IhracatlarPage() {
       showToast("Kopyalanamadı. Tarayıcı panoya erişime izin vermedi.", "error");
     }
   }, [showToast]);
-  const [dosyalar, setDosyalar] = useState<DosyaWithRelations[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son liste aninda, okuma arkada tazeler (lib/bellek.ts)
+  const [dosyalar, setDosyalar, dosyalarBellekte] = useBellekDurumu<DosyaWithRelations[]>(bellekAnahtari(user?.id, companyId, "ihracatlar:dosyalar"), []);
+  const [loading, setLoading] = useState(!dosyalarBellekte);
   // Ilk yukleme perde arkasinda beklenir; iskelet yalniz yavas yuklemede / aramada gorunur (06.11.2026)
   const iskeletGoster = useSayfaYukleniyor(loading);
   const [search, setSearch] = useState("");
@@ -77,7 +79,7 @@ export default function IhracatlarPage() {
   // daraltmaz.
   const fetchDosyalar = useCallback(async () => {
     if (!user?.id || !companyId) return;
-    setLoading(true);
+    if (!dosyalarBellekte) setLoading(true); // bellekteki liste ekranda kalir, arkada tazelenir
     const { data: dosyaData } = await supabase
       .from("ihracat_dosyalari")
       .select(DOSYA_LISTE_KOLONLARI)
@@ -93,7 +95,7 @@ export default function IhracatlarPage() {
     const enriched = await zenginlestir(dosyaData);
     setDosyalar(enriched);
     setLoading(false);
-  }, [user?.id, companyId, zenginlestir]);
+  }, [user?.id, companyId, zenginlestir, dosyalarBellekte, setDosyalar]);
 
   const dahaFazlaYukle = useCallback(async () => {
     if (!companyId || dahaFazlaYukleniyor || !dahaFazlaVar) return;
@@ -113,7 +115,7 @@ export default function IhracatlarPage() {
     const enriched = await zenginlestir(dosyaData);
     setDosyalar((prev) => [...prev, ...enriched]);
     setDahaFazlaYukleniyor(false);
-  }, [companyId, dosyalar.length, dahaFazlaVar, dahaFazlaYukleniyor, zenginlestir]);
+  }, [companyId, dosyalar.length, dahaFazlaVar, dahaFazlaYukleniyor, zenginlestir, setDosyalar]);
 
   // Arama: varsayilan sayfali listeyi degil, TUM kapali arsivi sunucu
   // tarafinda tarar. Boylece kullanici henuz yuklenmemis eski bir dosyayi

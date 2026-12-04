@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { supabase, yazmaHatasi } from "@/lib/supabase";
 import { useToast } from "@/lib/toast-context";
 import AppShell from "@/components/app-shell";
@@ -52,16 +53,18 @@ const DURUM_RENK: Record<IsEmriDurum, string> = {
 };
 
 export default function IsEmirleriPage() {
-  const { companyId, yetkiler, loading: authLoading } = useAuth();
+  const { companyId, yetkiler, loading: authLoading, user } = useAuth();
   const { showToast } = useToast();
   const yetkili = !!yetkiler.sayfa_yetkileri.ic_piyasa;
 
-  const [emirler, setEmirler] = useState<EmirSatiri[]>([]);
-  const [sevkler, setSevkler] = useState<IcSevk[]>([]);
+  // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son veri aninda, okuma arkada tazeler (lib/bellek.ts)
+  const bA = (parca: string) => bellekAnahtari(user?.id, companyId, `ic-is-emirleri:${parca}`);
+  const [emirler, setEmirler, emirlerBellekte] = useBellekDurumu<EmirSatiri[]>(bA("emirler"), []);
+  const [sevkler, setSevkler] = useBellekDurumu<IcSevk[]>(bA("sevkler"), []);
   // Is emri basina musteri bildirimi durumu (durum adimlari satiri icin; okunamazsa adim gri kalir)
-  const [bildirimler, setBildirimler] = useState<{ is_emri_id: string; sablon: string; durum: string; kanal: string; alici: string }[]>([]);
-  const [musteriler, setMusteriler] = useState<IcMusteri[]>([]);
-  const [yukleniyor, setYukleniyor] = useState(true);
+  const [bildirimler, setBildirimler] = useBellekDurumu<{ is_emri_id: string; sablon: string; durum: string; kanal: string; alici: string }[]>(bA("bildirimler"), []);
+  const [musteriler, setMusteriler] = useBellekDurumu<IcMusteri[]>(bA("musteriler"), []);
+  const [yukleniyor, setYukleniyor] = useState(!emirlerBellekte);
   const [okumaHatasi, setOkumaHatasi] = useState<string | null>(null);
   const [filtre, setFiltre] = useState<Filtre>("acik");
   const [arama, setArama] = useState("");
@@ -80,11 +83,13 @@ export default function IsEmirleriPage() {
   const [gecmisEmir, setGecmisEmir] = useState<GecmisSevkEmri | null>(null);
   const [isleniyor, setIsleniyor] = useState(false);
   // Siparisler arasi tonaj devri (04.11.2026)
-  const [devirler, setDevirler] = useState<IcDevir[]>([]);
+  const [devirler, setDevirler] = useBellekDurumu<IcDevir[]>(bA("devirler"), []);
+  // 24.11.2026 kantarda tartilip irsaliyesi bekleyen araclar (getir'den once tanimli: setter getir icinde kullanilir)
+  const [kantarBekleyen, setKantarBekleyen] = useBellekDurumu<Map<string, KantarBekleyenIs> | null>(bA("kantarBekleyen"), null);
   const [devirKaynak, setDevirKaynak] = useState<EmirSatiri | null>(null);
   const [geriAlinacak, setGeriAlinacak] = useState<IcDevir | null>(null);
   /** Gemiden satis rozeti: gemi_id -> gemi adi (ayri sorgu; okunamazsa rozet "Gemi" yazar, liste bozulmaz) */
-  const [gemiAdlari, setGemiAdlari] = useState<Record<string, string>>({});
+  const [gemiAdlari, setGemiAdlari] = useBellekDurumu<Record<string, string>>(bA("gemiAdlari"), {});
 
   const getir = useCallback(async () => {
     if (!companyId) return;
@@ -118,7 +123,7 @@ export default function IsEmirleriPage() {
     // 24.11.2026: kantarda tartilip irsaliyesi bekleyen araclar (okunamazsa bos; sayfa bozulmaz)
     kantarCanliOku().then((k) => setKantarBekleyen(k?.isEmirleri ?? null)).catch(() => setKantarBekleyen(null));
     bildirimSayaciniYenile();
-  }, [companyId]);
+  }, [companyId, setBildirimler, setDevirler, setGemiAdlari, setEmirler, setSevkler, setMusteriler, setKantarBekleyen]);
 
   useEffect(() => {
     if (authLoading || !yetkili) return;
@@ -158,7 +163,6 @@ export default function IsEmirleriPage() {
     return () => window.clearInterval(z);
   }, [yetkili, getir]);
 
-  const [kantarBekleyen, setKantarBekleyen] = useState<Map<string, KantarBekleyenIs> | null>(null);
 
   const sevkMap = useMemo(() => {
     const m = new Map<string, IcSevk[]>();

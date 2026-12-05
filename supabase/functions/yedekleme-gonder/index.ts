@@ -197,6 +197,42 @@ const YEDEKLENECEK_TABLOLAR = [
   "vgm_rapor_gonderimleri",
   "siparis_rapor_gonderimleri",
   "navlun_tablosu_gonderimleri",
+  // 05.12.2026 kontrol: canlida olup yedekte OLMAYAN is tablolari (kullanici onayi: "Gece yedeginde eksik tablolar... Onaylidir").
+  // Arac Atama + ekipman bildirimi (02-04.12.2026)
+  "arac_atamalari",
+  "arac_filosu",
+  "ekipman_bildirimleri",
+  // Ic piyasa siparis formu rapor gonderimleri (04.12.2026)
+  "ic_siparis_rapor_gonderimleri",
+  // Satin alma toplu onay (TSA) + sepet mutabakati (01.12.2026)
+  "satin_alma_toplu",
+  // Ihracat siparis formu (spek onayi, gonderimler, secimler) + siparis eslesmeleri / siparissiz rapor
+  "siparis_formlari",
+  "siparis_formu_gonderimleri",
+  "siparis_formu_secimleri",
+  "siparis_formu_spek_onaylari",
+  "siparis_eslesmeleri",
+  "siparissiz_rapor_gonderimleri",
+  // Fatura gruplari, ETD degisim gecmisi, ad esleri (musteri / liman eslestirme sozlugu)
+  "fatura_gruplari",
+  "etd_degisimleri",
+  "ad_esleri",
+  // Navlun karsilastirma hafizasi / kurallari / kontrol islemleri, operasyon ajani acenteleri
+  "navlun_acente_hafizasi",
+  "navlun_liman_kurallari",
+  "navlun_kontrol_islemleri",
+  "operasyon_acenteler",
+  // Hat Takip (27-28.11.2026): takip edilen booking'ler, olaylar, ETA guncellemeleri
+  "hat_takip_kayitlari",
+  "hat_olaylari",
+  "hat_eta_guncellemeleri",
+  // Asistan isaretleri + ozet gonderimleri
+  "asistan_isaretleri",
+  "asistan_ozet_gonderimleri",
+  // Yedege ALINMAYANLAR (bilerek): hat_takip_cagrilari (API cagri izi), hat_sefer_aramalari (onbellek),
+  // operasyon_mailleri / operasyon_imap_durum (posta kutusundan yeniden okunur), navlun_yeniden_okuma (kuyruk),
+  // betik_* (betik nabzi / hata izi), kantar_bekleyenler (anlik liste), yedek_* (yedegin kendi kaydi),
+  // depositors / contact_messages (baska proje).
 ];
 
 // "id" kolonu OLMAYAN ayar tablolari: pakete "_" onekiyle girer
@@ -211,6 +247,13 @@ const AYAR_TABLOLARI: Record<string, string> = {
   rapor_adres_defteri: "company_id.asc,eposta.asc",
   // Gemiye ait olmadigi isaretlenen tartimlar (PK tartim_id, id kolonu yok) - 01.12.2026
   ic_gemi_haric_tartimlar: "tartim_id.asc",
+  // 05.12.2026: id kolonu OLMAYAN eksik tablolar
+  arac_atama_depolari: "company_id.asc,booking_anahtar.asc",
+  ic_belge_gorselleri: "company_id.asc,ad.asc",
+  fatura_grubu_dosyalari: "grup_id.asc,dosya_id.asc",
+  navlun_gerceklesen_kontrol: "sevkiyat_id.asc",
+  navlun_teklif_degerlendirme: "teklif_id.asc",
+  doviz_kurlari: "tarih.asc",
 };
 
 // Denetim kayitlari: sadece son N gun (kayan pencere).
@@ -456,6 +499,12 @@ const GERI_YUKLEME_DISI = new Set<string>([
   // 01.12.2026: kantar ajani tartimlari surekli gunceller (son_gorulme); test yedek alindiktan saniyeler sonra canliyla
   // karsilastirdigi icin her gece sahte "fark_var" uretirdi. Yedege girer, teste girmez.
   "kantar_tartimlari",
+  // 05.12.2026: kantar ajani son_sinyal'i birkac saniyede bir yazar (03.12 gecesi ve 05.12 denemesinde sahte fark_var).
+  "kantar_cihazlari",
+  // 05.12.2026: hat-takip-yenile cron'u (*/15) gece yedegiyle AYNI dakikada (00:00 UTC) bu tablolari gunceller -> sahte fark_var.
+  "hat_takip_kayitlari",
+  "hat_olaylari",
+  "hat_eta_guncellemeleri",
 ]);
 /** Testin toplam sure siniri (edge 150 sn; oncesinde okuma + zip + yukleme + mail var). */
 const GERI_YUKLEME_SURE_MS = 100_000;

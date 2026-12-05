@@ -1009,3 +1009,19 @@ mail … ilk olarak test adresine … Volkan Bey'e gönderilen konşimento maili
   `20261203120000_ic_siparis_formu_onayli_ekle.sql`; ic_piyasa yetkisi + şirket, durum onaylandi + iş emri var, imzali_form_yolu
   boş, yol kontrolü) form ve iş emrini aynı belgeye bağlar; RPC hatasında yüklenen dosya silinir. Form kilitli olduğundan
   farklar yalnız uyarı. Senaryo `supabase/tests/ic_siparis_formu_onayli_ekle_senaryo.sql` canlıda 7/7 (rollback).
+
+## İrsaliye görüntüsünden okuma (05.12.2026)
+
+Sorun: Logo'nun tarayıcı sürümü (GoWings) e-İrsaliye PDF'ini **metinsiz, tek resim** olarak üretiyor (FlateDecode ham RGB, 858×1044, ~140 dpi). Metin okuyucu hiçbir alanı bulamıyordu; ayrıca ekran ve depo (`ic-piyasa-belgeler`, yalnız `application/pdf`) yalnız PDF kabul ediyordu. Canlı veride 01.12.2026'dan beri kantarda dosyalı sevk girilememişti, hepsi elle girilmişti.
+
+Çözüm (yalnız tarayıcı; migration / edge function yok):
+- `lib/ic-piyasa/irsaliye-dosya-oku.ts`: PDF metinliyse eski okuyucu (değişmedi). Metinsizse `irsaliye-gorsel.ts` `pdfGorseliCikar` (pdf-lib, `DecompressionStream`) ile resim çıkarılır. PNG / JPG de kabul edilir ve depoya tek sayfalık PDF'e çevrilip yüklenir.
+- OCR öncesi işleme: resim gri tona çevrilir, **tablo çizgileri silinir** (`cizgileriSil`), ardından ~2600 px genişliğe büyütülür. Çizgiler silinmeden net kg satırı okunmuyordu.
+- OCR motoru: Tesseract (tarayıcıda, ücretsiz, çuval OCR'i ile aynı motor), dil `eng`, `PSM.AUTO`.
+- Ayrıştırma `irsaliye-ocr-ayristir.ts`: "1RS" → IRS, plakada O↔0 ve 4↔A düzeltmesi (zaten geçerli plakaya dokunulmaz). Kalem satırından net kg okunur.
+- **ETTN görüntüden ALINMAZ:** OCR 9/S/5 harflerini karıştırıyor ve düzeltme geçerli görünen ama yanlış bir ETTN üretiyordu. ETTN tekil indeksli resmi kimlik olduğu için doğrulanmamış değer yazılmaz. TCKN okunmaz.
+- Ekran (Kantar › Yurt İçi ve Gelen Araç): görüntüden okunan irsaliye no ve tarih/saat `okuma`ya yazılmaz, **düzenlenebilir alanlara doldurulur** ("görüntüden okundu · kontrol edin"). Plaka, dorse ve net kg da düzenlenebilir. Mevcut doğrulamalar ve sunucu kuru kontrolü aynen çalışır.
+  - `okunan` kaydına `kaynak: "goruntu"` ile OCR'ın ilk okuduğu irsaliye no ve tarih yazılır.
+  - Kantarcı irsaliye no değerini değiştirirse `elle_duzeltildi` olur.
+- Doğrulama: 16 gerçek Logo irsaliyesinde denendi (repoya konmadı). Karekodu okunabilen 8 örnekte irsaliye no, tarih/saat ve plaka karekodla aynı. Canlıda kayıtlı 13 irsaliyede net kg kilogramına kadar aynı. Testler kurgusal veriyle: `tests/irsaliye-ocr.test.ts`.
+- İlk kullanımda OCR motoru ve dil verisi jsdelivr'dan iner; sonraki okumalar tarayıcı önbelleğinden çalışır.

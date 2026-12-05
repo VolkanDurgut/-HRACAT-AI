@@ -14,7 +14,8 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/t
 import {
   IC_BELGE_BUCKET, KantarIsEmri, KantarSonSevk, cikisEtiketi, hataMesaji, hedefTamam, hedefYazi, ilerlemeOrani, ilerlemeYazi, kgYazi, tarihSaatYazi,
 } from "@/lib/ic-piyasa/is-emri";
-import { IrsaliyeOkuma, irsaliyePdfOku, plakaBicimle, plakaGecerli, plakaYazarken, trSayiOku, urunUyusuyor } from "@/lib/ic-piyasa/irsaliye-oku";
+import { IrsaliyeOkuma, plakaBicimle, plakaGecerli, plakaYazarken, trSayiOku, urunUyusuyor } from "@/lib/ic-piyasa/irsaliye-oku";
+import { IRSALIYE_AZAMI_BAYT, IRSALIYE_DOSYA_KABUL, irsaliyeDosyaTuru, irsaliyeDosyasiniOku, type IrsaliyeDosyaSonucu } from "@/lib/ic-piyasa/irsaliye-dosya-oku";
 import { elleTarihIso, okunamayanAlanlar, trTarihSaatGirdisi } from "@/lib/ic-piyasa/irsaliye-elle";
 
 /** Elle yazilan irsaliye no: okuyucuyla ayni kural (A-Z0-9, 3-20). */
@@ -100,13 +101,19 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
   const [hata, setHata] = useState<string | null>(null);
   // 26.11.2026: irsaliyesiz elle giris (gemiden satis vb.): PDF yok, plaka + net kg yazilir
   const [elle, setElle] = useState(false);
+  // 05.12.2026: Logo GoWings irsaliyesi resim -> OCR. Goruntuden okunan irsaliye no / tarih kesin sayilmaz:
+  // duzenlenebilir alanlara doldurulur (goruntuIlk = OCR'in ilk okudugu, "elle duzeltildi" karsilastirmasi icin).
+  const [kaynak, setKaynak] = useState<IrsaliyeDosyaSonucu["kaynak"] | null>(null);
+  const [goruntuIlk, setGoruntuIlk] = useState<{ irsaliyeNo: string | null; tarih: string | null } | null>(null);
+  const [ilerleme, setIlerleme] = useState("");
   const kontrolSira = useRef(0);
 
   const pencereAc = (e: KantarIsEmri) => {
     setSecili(e); setAdim("dosya"); setDosya(null); setOkuma(null); setPlaka(""); setDorse(""); setNet(""); setIrsNoElle(""); setTarihElle(""); setUyarilar(null); setHata(null); setElle(false);
+    setKaynak(null); setGoruntuIlk(null);
   };
   const elleBasla = () => {
-    setHata(null); setDosya(null); setOkuma(null); setElle(true);
+    setHata(null); setDosya(null); setOkuma(null); setElle(true); setKaynak(null); setGoruntuIlk(null);
     setIrsNoElle(""); setTarihElle(trTarihSaatGirdisi()); setPlaka(""); setDorse(""); setNet("");
     dosyaYolu.current = "";
     setAdim("kontrol");
@@ -115,23 +122,35 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
 
   const dosyaSec = async (f: File) => {
     setHata(null);
-    if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") { setHata("Lütfen irsaliyenin PDF dosyasını seçin."); return; }
-    if (f.size > 10 * 1024 * 1024) { setHata("Dosya 10 MB'tan büyük olamaz."); return; }
+    const tur = irsaliyeDosyaTuru(f);
+    if (!tur) { setHata("Lütfen irsaliyenin PDF, PNG ya da JPG dosyasını seçin."); return; }
+    if (f.size > IRSALIYE_AZAMI_BAYT) { setHata("Dosya 10 MB'tan büyük olamaz."); return; }
     setDosya(f);
+    setIlerleme("İrsaliye okunuyor…");
     setAdim("okunuyor");
-    let o: IrsaliyeOkuma | null = null;
+    let s: IrsaliyeDosyaSonucu | null = null;
     try {
-      o = await irsaliyePdfOku(f);
+      s = await irsaliyeDosyasiniOku(f, setIlerleme);
     } catch (err) {
       console.error("İrsaliye okunamadı:", err);
-      o = null;
     }
-    setOkuma(o);
-    setIrsNoElle("");
-    setTarihElle(o?.tarih ? "" : trTarihSaatGirdisi());
-    setPlaka(o?.plaka || "");
-    setDorse(o?.dorsePlaka || "");
-    setNet(o?.netKg ? o.netKg.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) : "");
+    if (!s) {
+      // Resim PDF'e cevrilemediyse yuklenemez; PDF ise elle giris (eski davranis)
+      if (tur !== "pdf") { setDosya(null); setHata("Görsel açılamadı. Logo'dan PDF olarak indirip tekrar deneyin."); setAdim("dosya"); return; }
+      s = { okuma: { irsaliyeNo: null, tarih: null, ettn: null, plaka: null, dorsePlaka: null, soforAd: null, aliciVkn: null, aliciUnvan: null, kalemler: [], netKg: null, urun: null }, kaynak: "okunamadi", yuklenecek: f };
+    }
+    const o = s.okuma;
+    const goruntu = s.kaynak === "goruntu";
+    setDosya(s.yuklenecek);
+    setKaynak(s.kaynak);
+    setGoruntuIlk(goruntu ? { irsaliyeNo: o.irsaliyeNo, tarih: o.tarih } : null);
+    // Goruntude irsaliye no / tarih / ETTN kesin degil: okuma'ya yazilmaz, duzenlenebilir alana doldurulur
+    setOkuma(goruntu ? { ...o, irsaliyeNo: null, tarih: null, ettn: null } : o);
+    setIrsNoElle(goruntu ? o.irsaliyeNo || "" : "");
+    setTarihElle(goruntu ? (o.tarih ? o.tarih.slice(0, 16) : trTarihSaatGirdisi()) : o.tarih ? "" : trTarihSaatGirdisi());
+    setPlaka(o.plaka || "");
+    setDorse(o.dorsePlaka || "");
+    setNet(o.netKg ? o.netKg.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) : "");
     setAdim("kontrol");
   };
 
@@ -141,7 +160,9 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
     return trSayiOku(s);
   })();
   const plakaSon = plakaBicimle(plaka);
-  const elleDuzeltildi = !!okuma && ((!!okuma.plaka && okuma.plaka !== plakaSon) || (okuma.netKg !== null && netSayi !== null && Math.abs(okuma.netKg - netSayi) > 0.001));
+  const irsNoSonHam = irsNoElle.trim().toUpperCase();
+  const elleDuzeltildi = !!okuma && ((!!okuma.plaka && okuma.plaka !== plakaSon) || (okuma.netKg !== null && netSayi !== null && Math.abs(okuma.netKg - netSayi) > 0.001)
+    || (!!goruntuIlk?.irsaliyeNo && goruntuIlk.irsaliyeNo !== irsNoSonHam));
   const urunFarkli = secili && okuma ? urunUyusuyor(secili.urun, okuma.urun) === false : false;
   const irsNoOkundu = !!okuma?.irsaliyeNo;
   const irsNoSon = irsNoElle.trim().toUpperCase();
@@ -149,7 +170,7 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
   // e-Irsaliye dosyalari cogu zaman ETTN adini tasir (ör. 8BDBB562-....pdf)
   const ettnDosyaAdindan = dosya ? (dosya.name.match(ETTN_DOSYA_RE)?.[1]?.toUpperCase() || null) : null;
   const elleTarih = okuma?.tarih ? { iso: null, hata: null } : elleTarihIso(tarihElle);
-  const eksikAlanlar = okunamayanAlanlar(okuma, !!ettnDosyaAdindan);
+  const eksikAlanlar = okunamayanAlanlar(goruntuIlk && okuma ? { ...okuma, ...goruntuIlk } : okuma, !!ettnDosyaAdindan);
   const kismenOkundu = !!okuma && (!!okuma.plaka || !!okuma.netKg);
   const girdiGecerli = plakaGecerli(plakaSon) && netSayi !== null && netSayi > 0 && netSayi <= 60000 && (irsNoOkundu || irsNoGecerli) && !elleTarih.hata;
 
@@ -173,8 +194,9 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
     okunan: okuma ? {
       irsaliye_no: okuma.irsaliyeNo, tarih: okuma.tarih, plaka: okuma.plaka, dorse: okuma.dorsePlaka,
       net_kg: okuma.netKg, urun: okuma.urun, alici_unvan: okuma.aliciUnvan, kalemler: okuma.kalemler,
+      ...(goruntuIlk ? { kaynak: "goruntu", irsaliye_no: goruntuIlk.irsaliyeNo, tarih: goruntuIlk.tarih } : kaynak ? { kaynak } : {}),
     } : null,
-  }), [secili, plakaSon, dorse, netSayi, okuma, irsNoSon, ettnDosyaAdindan, dosya, elleDuzeltildi, urunFarkli, elleTarih.iso, elle]);
+  }), [secili, plakaSon, dorse, netSayi, okuma, irsNoSon, ettnDosyaAdindan, dosya, elleDuzeltildi, urunFarkli, elleTarih.iso, elle, goruntuIlk, kaynak]);
 
   // Girdi degistikce sunucuda KURU kontrol (kaydetmeden uyarilari getirir)
   useEffect(() => {
@@ -358,40 +380,45 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
               {adim === "dosya" && (
                 <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 cursor-pointer hover:bg-white/[0.03] text-center" style={{ borderColor: CARD_BORDER }}>
                   <Upload size={28} style={{ color: ACCENT }} />
-                  <span className="text-sm font-semibold text-white">İrsaliye PDF&apos;ini seçin</span>
-                  <span className="text-xs" style={{ color: TEXT_MUTED }}>Plaka ve net ağırlık irsaliyeden otomatik okunur.</span>
-                  <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) dosyaSec(f); ev.target.value = ""; }} />
+                  <span className="text-sm font-semibold text-white">İrsaliye PDF&apos;ini ya da görüntüsünü seçin</span>
+                  <span className="text-xs" style={{ color: TEXT_MUTED }}>Plaka ve net ağırlık irsaliyeden otomatik okunur. Logo&apos;dan resim olarak inen PDF, PNG ve JPG de okunur.</span>
+                  <input type="file" accept={IRSALIYE_DOSYA_KABUL} className="hidden" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) dosyaSec(f); ev.target.value = ""; }} />
                 </label>
               )}
               {adim === "dosya" && (
                 <button type="button" onClick={elleBasla} data-testid="irsaliyesiz-elle"
                   className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-                  <PencilLine size={13} /> İrsaliye PDF&apos;i yok · plaka ve tonajı elle gir
+                  <PencilLine size={13} /> İrsaliye yok · plaka ve tonajı elle gir
                 </button>
               )}
 
               {adim === "okunuyor" && (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm" style={{ color: TEXT_MUTED }}>
-                  <Loader2 size={18} className="animate-spin" style={{ color: ACCENT }} /> İrsaliye okunuyor...
+                  <Loader2 size={18} className="animate-spin" style={{ color: ACCENT }} /> <span aria-live="polite">{ilerleme || "İrsaliye okunuyor…"}</span>
                 </div>
               )}
 
               {(adim === "kontrol" || adim === "kaydediliyor") && (
                 <>
-                  <div className="rounded-lg border px-3 py-2.5 text-xs flex items-start gap-2" style={{ borderColor: CARD_BORDER, backgroundColor: "#0F131A" }}>
-                    {kismenOkundu ? <ScanText size={14} className="mt-0.5 text-emerald-400 shrink-0" /> : <PencilLine size={14} className="mt-0.5 text-amber-400 shrink-0" />}
+                  <div className="rounded-lg border px-3 py-2.5 text-xs flex items-start gap-2" style={{ borderColor: kaynak === "goruntu" ? "rgba(245,158,11,0.45)" : CARD_BORDER, backgroundColor: "#0F131A" }}>
+                    {kaynak === "goruntu" ? <ScanText size={14} className="mt-0.5 text-amber-400 shrink-0" /> : kismenOkundu ? <ScanText size={14} className="mt-0.5 text-emerald-400 shrink-0" /> : <PencilLine size={14} className="mt-0.5 text-amber-400 shrink-0" />}
                     <div className="min-w-0">
                       <p className="text-white truncate">{elle ? "İrsaliyesiz elle giriş" : dosya?.name}</p>
-                      {elle ? (
+                      {!elle && kaynak === "goruntu" ? (
+                        <div data-testid="irsaliye-goruntu">
+                          <p style={{ color: TEXT_MUTED }}>Görüntüden okundu{okuma?.urun ? ` · ${okuma.urun}` : ""}{okuma?.soforAd ? ` · Şoför: ${okuma.soforAd}` : ""}</p>
+                          <p className="text-amber-300 font-medium">İrsaliye resim olduğu için bilgiler görüntüden okundu. Plaka, net ağırlık, irsaliye no ve tarihi irsaliyeyle karşılaştırın; yanlışsa düzeltin.</p>
+                        </div>
+                      ) : elle ? (
                         <p style={{ color: TEXT_MUTED }}>Plaka ve net tonajı yazın; irsaliye no biliniyorsa ekleyin. Kayıt &quot;Elle giriş&quot; olarak işaretlenir, yetkili listede görür.</p>
                       ) : kismenOkundu ? (
                         <p style={{ color: TEXT_MUTED }}>
                           İrsaliyeden okundu{okuma!.irsaliyeNo ? ` · ${okuma!.irsaliyeNo}` : ""}{okuma!.tarih ? ` · ${tarihSaatYazi(okuma!.tarih)}` : ""}{okuma!.urun ? ` · ${okuma!.urun}` : ""}{okuma!.soforAd ? ` · Şoför: ${okuma!.soforAd}` : ""}
                         </p>
                       ) : (
-                        <p className="text-amber-400">İrsaliye okunamadı (PDF metin değil, görüntü / taranmış). Bilgileri irsaliyeye bakarak elle yazın.</p>
+                        <p className="text-amber-400">İrsaliye okunamadı (görüntü net değil ya da irsaliye değil). Bilgileri irsaliyeye bakarak elle yazın.</p>
                       )}
-                      {kismenOkundu && eksikAlanlar.length > 0 && (
+                      {(kismenOkundu || kaynak === "goruntu") && eksikAlanlar.length > 0 && (
                         <p className="text-amber-400" data-testid="irsaliye-eksik-alan">Okunamadı: {eksikAlanlar.join(", ")} — irsaliyeye bakarak elle yazın.</p>
                       )}
                     </div>
@@ -413,7 +440,7 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
                     </label>
                     {!irsNoOkundu && (
                       <label className="block col-span-2">
-                        <span className="block text-xs mb-1" style={{ color: TEXT_MUTED }}>İrsaliye no (irsaliyenin üstünde yazar)</span>
+                        <span className="block text-xs mb-1" style={{ color: TEXT_MUTED }}>İrsaliye no {goruntuIlk?.irsaliyeNo ? <span className="text-amber-300">(görüntüden okundu · kontrol edin)</span> : "(irsaliyenin üstünde yazar)"}</span>
                         <input value={irsNoElle} onChange={(ev) => setIrsNoElle(ev.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20))}
                           placeholder="IRS2026000001234" autoCapitalize="characters" spellCheck={false} aria-label="İrsaliye no"
                           className="w-full px-3 py-2 rounded-lg border text-sm font-semibold tracking-wide text-white uppercase placeholder:text-slate-600 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
@@ -424,7 +451,7 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
                     )}
                     {!okuma?.tarih && (
                       <label className="block col-span-2">
-                        <span className="block text-xs mb-1" style={{ color: TEXT_MUTED }}>İrsaliye tarihi ve saati (irsaliyenin üstünde yazar)</span>
+                        <span className="block text-xs mb-1" style={{ color: TEXT_MUTED }}>İrsaliye tarihi ve saati {goruntuIlk?.tarih ? <span className="text-amber-300">(görüntüden okundu · kontrol edin)</span> : "(irsaliyenin üstünde yazar)"}</span>
                         <input type="datetime-local" value={tarihElle} onChange={(ev) => setTarihElle(ev.target.value)} aria-label="İrsaliye tarihi"
                           className="w-full px-3 py-2 rounded-lg border text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 [color-scheme:dark]"
                           style={{ backgroundColor: "#0F131A", borderColor: elleTarih.hata ? "#F87171" : CARD_BORDER }} />
@@ -459,7 +486,7 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
 
             {(adim === "kontrol" || adim === "kaydediliyor") && (
               <div className="flex justify-between gap-2 px-5 py-4 border-t" style={{ borderColor: CARD_BORDER }}>
-                <button onClick={() => { setAdim("dosya"); setDosya(null); setOkuma(null); setUyarilar(null); setHata(null); setElle(false); dosyaYolu.current = ""; }} disabled={adim === "kaydediliyor"}
+                <button onClick={() => { setAdim("dosya"); setDosya(null); setOkuma(null); setUyarilar(null); setHata(null); setElle(false); setKaynak(null); setGoruntuIlk(null); dosyaYolu.current = ""; }} disabled={adim === "kaydediliyor"}
                   className="px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>{elle ? "Geri" : "Başka dosya"}</button>
                 <button onClick={kaydet} disabled={adim === "kaydediliyor" || !girdiGecerli || uyarilar === null}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-sm font-bold text-white hover:brightness-110 disabled:opacity-50"

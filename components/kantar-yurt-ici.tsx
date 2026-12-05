@@ -192,9 +192,11 @@ export function KantarYurtIci({ yenileTetik = 0, acikSayiBildir, kantarBekleyen 
     elle_duzeltildi: elleDuzeltildi,
     urun_uyusmuyor: urunFarkli,
     okunan: okuma ? {
-      irsaliye_no: okuma.irsaliyeNo, tarih: okuma.tarih, plaka: okuma.plaka, dorse: okuma.dorsePlaka,
+      // Goruntude irsaliye no / tarih OCR'in ilk okudugu (okuma'da bilerek bos); kaynak: metin | goruntu | okunamadi
+      irsaliye_no: goruntuIlk ? goruntuIlk.irsaliyeNo : okuma.irsaliyeNo, tarih: goruntuIlk ? goruntuIlk.tarih : okuma.tarih,
+      plaka: okuma.plaka, dorse: okuma.dorsePlaka,
       net_kg: okuma.netKg, urun: okuma.urun, alici_unvan: okuma.aliciUnvan, kalemler: okuma.kalemler,
-      ...(goruntuIlk ? { kaynak: "goruntu", irsaliye_no: goruntuIlk.irsaliyeNo, tarih: goruntuIlk.tarih } : kaynak ? { kaynak } : {}),
+      kaynak: kaynak ?? undefined,
     } : null,
   }), [secili, plakaSon, dorse, netSayi, okuma, irsNoSon, ettnDosyaAdindan, dosya, elleDuzeltildi, urunFarkli, elleTarih.iso, elle, goruntuIlk, kaynak]);
 

@@ -82,8 +82,9 @@ async function ocrMetni(girdi: Blob, ilerleme?: (m: string) => void): Promise<st
   ilerleme?.("OCR hazırlanıyor… (ilk kullanımda birkaç saniye sürer)");
   const isci = await Tesseract.createWorker("eng");
   try {
-    // Otomatik sayfa yerlesimi (3): tek blok (6) modunda plakalar daha bozuk okundu (denendi)
-    await isci.setParameters({ tessedit_pageseg_mode: (Tesseract.PSM?.AUTO ?? "3") as typeof Tesseract.PSM.AUTO });
+    // Otomatik sayfa yerlesimi ("3" = PSM.AUTO): tek blok (6) modunda plakalar daha bozuk okundu (denendi).
+    // PSM enum'una DEGERLE erisilmez (ambient enum + isolatedModules derleme riski); yalniz tip donusumu.
+    await isci.setParameters({ tessedit_pageseg_mode: "3" } as unknown as Parameters<typeof isci.setParameters>[0]);
     ilerleme?.("İrsaliye görüntüsü okunuyor…");
     const { data } = await isci.recognize(girdi);
     return data.text || "";

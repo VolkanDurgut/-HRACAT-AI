@@ -446,3 +446,15 @@
 - Canlı doğrulama (geri alınan deneme): SA-2026-0006 nevresim iptal → fiş tamamlandi; iptalli kalem teslim reddi;
   geri al → aktif; teslimli kalem iptal reddi; nedensiz iptal reddi. Testler `tests/satin-alma-iptal.test.ts`.
 - Aynı gün: SA-2026-0018 yumuşatma tuzu onay miktarı 3.000 → 2.500 kg (`onay_miktar` + not; talep 3.000 kayıtta).
+
+## Sade onay ekranı (05.12.2026)
+
+Kullanıcı: "Ürün ismi, departman birleşimi, miktar, fiyat gibi sadece ve öz, kolay okunabilir ve onaylanabilir olmalı." Örnek tasarım onaylandı, ardından uygulandı.
+
+- `KararKarti` satırı: **Ürün | Departman | Miktar | Tutar | Karar**. Karar düğmeleri yalnız simge (✓ onayla, kalem değiştir, ✕ reddet); `aria-label` ve `aria-pressed` korunur. Sıra numarası sütunu kaldırıldı.
+- Ayrıntılar (kategori, açıklama, talep eden, tedarikçi kodu, birim fiyat, son sipariş, departman payları, kalem notları) ürün adına tıklayınca açılır. Notlu kalemde "Not" rozeti, acilde "ACİL", geçen haftaya göre rozet satırda kalır.
+- **Fiyat her zaman girilmiyor:** kodlu ürün ya da fiyat yoksa tutar "—". Grup toplamı yalnız fiyatlı kalemlerden; fiyatsız kalem sayısı altta yazılır. Hiç fiyat yoksa tutar bloğu gösterilmez.
+- Tedarikçi başlığı: ad · kalem (satır) sayısı · tahmini / ödenecek tutar + dolu **Tümünü onayla** düğmesi (`kalanlariOnayla(g.kalemler)`; mantık aynı).
+- "Sepette, önceden onaylı" kalemler tek kapalı satır (tutarıyla); tıklayınca liste açılır (`SepetEkSatirlari baslik={false}`).
+- Grup altı hesap: `ozetSatirlari` → Bu listedeki kalemler / Sepette önceden onaylı / İndirim / Ödenecek (indirim yoksa "Toplam", yalnız liste varsa "Tahmini toplam"). İndirim düzenleme ve teklif rozeti aynı blokta.
+- Saf yardımcılar: `lib/satin-alma/onay-gorunum.ts` (`satirTutari`, `departmanlarYazi`, `ozetSatirlari`), testler `tests/satin-alma-onay-gorunum.test.ts`. Karar kaydı, e-posta ve veritabanı değişmedi.

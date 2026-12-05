@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  AlertTriangle, Check, CheckCircle2, ChevronDown, Clock, Copy, ExternalLink, History, Inbox, Layers, Link2, Loader2, Mail,
+  AlertTriangle, Ban, Check, CheckCircle2, ChevronDown, Clock, Copy, ExternalLink, History, Inbox, Layers, Link2, Loader2, Mail,
   CalendarDays, CheckCheck, FileText, FlaskConical, PackageCheck, Pencil, Plus, RefreshCw, RotateCcw, Send, ShoppingCart, Tag, Trash2, Undo2, X, XCircle, Zap,
 } from "lucide-react";
 import AppShell from "@/components/app-shell";
@@ -26,7 +26,8 @@ import {
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
 import { bekleyenleriAyir, satinAlmaGunuMu, topluSanalListe, varsayilanDahil } from "@/lib/satin-alma/toplu";
-import { tedarikciKodlariOku, topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
+import { kalemIptalEt, tedarikciKodlariOku, topluListeleriOku, type TopluSatiri } from "@/lib/satin-alma/veri";
+import { IPTAL_NEDENLERI, iptalMi, iptalNedeniDuzelt, teslimBekliyor, teslimDurumuHesapla, teslimOzeti, type IptalAlanlari } from "@/lib/satin-alma/iptal";
 import {
   birimFiyatYazi, indirimBul, indirimleriTopla, indirimMetniOku, sepetBul, sepetEkKaynagi, sepetEkSatirlari, sepetEkToplami, tahminiToplam, tedarikciKatalogu, tedarikciSiparisHesabi,
   tedarikciUrunHaritasi, tedarikciUrunuBul, teklifKarsilastir, teklifYazi, tlYaz, tutarlariTopla, tutarOzeti,
@@ -114,7 +115,7 @@ function kalemNotlariHesapla(bekleyenler: Liste[], sonuclananlar: Liste[]): Map<
   return sonuc;
 }
 
-const LISTE_KOLONLARI = "id, liste_no, durum, departman_id, toplu_id, on_onay_email, onaya_sunma_zamani, gonderen_ad, gonderim_zamani, karar_veren_email, karar_zamani, karar_notu, gonderim_maili, gonderim_maili_hata, sonuc_maili, sonuc_maili_hata, cek_durumu, cek_tamamlanma, cek_token, test, satin_alma_kalemleri(id, kategori, urun, miktar, birim, aciliyet, aciklama, talep_eden, karar, red_nedeni, olusturma, alindi, alinma_zamani, alan_ad, tedarikci, onay_miktar, onay_notu)";
+const LISTE_KOLONLARI = "id, liste_no, durum, departman_id, toplu_id, on_onay_email, onaya_sunma_zamani, gonderen_ad, gonderim_zamani, karar_veren_email, karar_zamani, karar_notu, gonderim_maili, gonderim_maili_hata, sonuc_maili, sonuc_maili_hata, cek_durumu, cek_tamamlanma, cek_token, test, satin_alma_kalemleri(id, kategori, urun, miktar, birim, aciliyet, aciklama, talep_eden, karar, red_nedeni, olusturma, alindi, alinma_zamani, alan_ad, tedarikci, onay_miktar, onay_notu, iptal_zamani, iptal_eden, iptal_nedeni)";
 
 const kartStil = { backgroundColor: CARD_BG, borderColor: CARD_BORDER } as React.CSSProperties;
 const girdiSinifi = "w-full px-3 py-2 border rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40";
@@ -198,7 +199,7 @@ function SatinAlmaIcerik() {
   const sonSiparisler = useMemo(() => sonSiparisHaritasi(sonuclananlar), [sonuclananlar]);
   // 01.12.2026 sepet mutabakati: onaylanmis ama henuz alinmamis kalemler (tedarikci sepetinde olabilir)
   const alinmamislar = useMemo<OnayliKalem[]>(() => sonuclananlar
-    .flatMap((l) => l.kalemler.filter((k) => k.karar === "onaylandi" && !k.alindi).map((k) => ({ k, l })))
+    .flatMap((l) => l.kalemler.filter(teslimBekliyor).map((k) => ({ k, l })))
     .sort((a, b) => (b.l.karar_zamani || "").localeCompare(a.l.karar_zamani || "")), [sonuclananlar]);
 
   // Mail'deki "Listeyi incele" baglantisi: ?liste=<id> / ?toplu=<id> -> ilgili sekme + kaydir.
@@ -1609,17 +1610,16 @@ function KalemBilgisi({ k }: { k: SaKalem }) {
 // ---------------------------------------------------------------------------
 /** Fisin teslim durumu (kalemlerden; cek_durumu ile ayni sonuc). */
 function teslimDurumu(l: Liste): "red" | "bekliyor" | "tamamlandi" {
-  const o = listeOzeti(l);
-  if (!o.onay) return "red";
-  return o.alinan >= o.onay ? "tamamlandi" : "bekliyor";
+  // 05.12.2026: iptal edilen kalem teslim beklemez (lib/satin-alma/iptal.ts)
+  return teslimDurumuHesapla(l.kalemler);
 }
 
 function CekRozeti({ l }: { l: Liste }) {
-  const o = listeOzeti(l);
+  const o = teslimOzeti(l.kalemler);
   const d = teslimDurumu(l);
   if (d === "red") return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-red-500/10 text-red-400">Tamamı reddedildi</span>;
-  if (d === "tamamlandi") return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-emerald-500/10 text-emerald-400" data-testid="teslim-rozet">Teslim tamamlandı · {o.onay} kalem</span>;
-  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-amber-500/10 text-amber-400" data-testid="teslim-rozet">Teslim bekliyor · {o.alinan}/{o.onay}</span>;
+  if (d === "tamamlandi") return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-emerald-500/10 text-emerald-400" data-testid="teslim-rozet">Teslim tamamlandı · {o.onay} kalem{o.iptal ? ` · ${o.iptal} iptal` : ""}</span>;
+  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap bg-amber-500/10 text-amber-400" data-testid="teslim-rozet">Teslim bekliyor · {o.kapanan}/{o.onay}</span>;
 }
 
 function CekListeleri({ listeler, departmanlar, hedef, onMailTekrar, onDegisti }: {
@@ -1720,7 +1720,12 @@ function TeslimPaneli({ l, onDegisti }: { l: Liste; onDegisti: () => void }) {
   const [ad, setAd] = useState("");
   const [isleniyor, setIsleniyor] = useState<string | null>(null);
   const [geriAlinacak, setGeriAlinacak] = useState<SaKalem | null>(null);
-  const bekleyen = l.kalemler.filter((k) => k.karar === "onaylandi" && !k.alindi);
+  // 05.12.2026 iptal: neden secimi penceresi + iptali geri al onayi
+  const [iptalEdilecek, setIptalEdilecek] = useState<SaKalem | null>(null);
+  const [iptalNedeni, setIptalNedeni] = useState(IPTAL_NEDENLERI[0]);
+  const [iptalGeriAlinacak, setIptalGeriAlinacak] = useState<SaKalem | null>(null);
+  const bekleyen = l.kalemler.filter(teslimBekliyor);
+  const iptalBilgi = (k: SaKalem) => k as SaKalem & IptalAlanlari;
 
   const cagir = async (k: SaKalem, alindi: boolean) => {
     if (!l.cek_token) { showToast("Bu fişin bağlantısı yok; teslim işaretlenemez.", "error"); return false; }
@@ -1748,6 +1753,22 @@ function TeslimPaneli({ l, onDegisti }: { l: Liste; onDegisti: () => void }) {
     if (n) showToast(`${l.liste_no}: ${n} kalem teslim edildi olarak işaretlendi.`, "success");
     setIsleniyor(null); onDegisti();
   };
+  const iptalEt = async () => {
+    if (!iptalEdilecek) return;
+    const neden = iptalNedeniDuzelt(iptalNedeni);
+    if (!neden) { showToast("İptal nedenini yazın.", "error"); return; }
+    setIsleniyor(iptalEdilecek.id);
+    const hata = await kalemIptalEt(iptalEdilecek.id, true, neden);
+    if (hata) showToast(hata, "error"); else showToast(`${iptalEdilecek.urun} iptal edildi (${neden}).`, "success");
+    setIsleniyor(null); setIptalEdilecek(null); onDegisti();
+  };
+  const iptaliGeriAl = async () => {
+    if (!iptalGeriAlinacak) return;
+    setIsleniyor(iptalGeriAlinacak.id);
+    const hata = await kalemIptalEt(iptalGeriAlinacak.id, false);
+    if (hata) showToast(hata, "error"); else showToast(`${iptalGeriAlinacak.urun} iptali geri alındı; yeniden teslim bekliyor.`, "success");
+    setIsleniyor(null); setIptalGeriAlinacak(null); onDegisti();
+  };
   const geriAl = async () => {
     if (!geriAlinacak) return;
     setIsleniyor(geriAlinacak.id);
@@ -1774,7 +1795,9 @@ function TeslimPaneli({ l, onDegisti }: { l: Liste; onDegisti: () => void }) {
         {l.kalemler.map((k) => (
           <li key={k.id} className="px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-start gap-3" style={{ borderColor: CARD_BORDER }} data-testid="teslim-kalem">
             {k.karar === "onaylandi"
-              ? (k.alindi ? <PackageCheck size={18} className="shrink-0 mt-0.5 text-emerald-400" aria-label="Teslim edildi" /> : <Clock size={18} className="shrink-0 mt-0.5 text-amber-400" aria-label="Teslim bekliyor" />)
+              ? (k.alindi ? <PackageCheck size={18} className="shrink-0 mt-0.5 text-emerald-400" aria-label="Teslim edildi" />
+                : iptalMi(iptalBilgi(k)) ? <Ban size={18} className="shrink-0 mt-0.5" style={{ color: TEXT_MUTED }} aria-label="İptal edildi" />
+                : <Clock size={18} className="shrink-0 mt-0.5 text-amber-400" aria-label="Teslim bekliyor" />)
               : <XCircle size={18} className="shrink-0 mt-0.5 text-red-400" aria-label="Reddedildi" />}
             <KalemBilgisi k={k} />
             <div className="shrink-0 w-full sm:w-auto pl-[30px] sm:pl-0 sm:text-right">
@@ -1790,12 +1813,29 @@ function TeslimPaneli({ l, onDegisti }: { l: Liste; onDegisti: () => void }) {
                     </button>
                   )}
                 </>
-              ) : l.cek_token ? (
-                <button onClick={() => isaretle(k)} disabled={isleniyor !== null} data-testid="teslim-isaretle"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border hover:bg-emerald-500/10 disabled:opacity-60 whitespace-nowrap" style={{ borderColor: "rgba(16,185,129,0.4)", color: "#34D399" }}>
-                  {isleniyor === k.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Teslim edildi
-                </button>
-              ) : <span className="text-xs font-semibold text-amber-400">Teslim bekliyor</span>}
+              ) : iptalMi(iptalBilgi(k)) ? (
+                <>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: TEXT_MUTED }} data-testid="teslim-iptal"><Ban size={13} /> İptal edildi</span>
+                  <p className="text-[11px] mt-0.5 max-w-[240px]" style={{ color: TEXT_MUTED }}>{iptalBilgi(k).iptal_nedeni}{iptalBilgi(k).iptal_zamani ? ` · ${saTarih(iptalBilgi(k).iptal_zamani)}` : ""}</p>
+                  <button onClick={() => setIptalGeriAlinacak(k)} disabled={isleniyor !== null} className="mt-1 inline-flex items-center gap-1 text-[11px] hover:text-white disabled:opacity-60" style={{ color: TEXT_MUTED }} aria-label={`${k.urun} iptalini geri al`}>
+                    <Undo2 size={11} /> İptali geri al
+                  </button>
+                </>
+              ) : (
+                <div className="inline-flex flex-wrap items-center gap-1.5 sm:justify-end">
+                  {l.cek_token ? (
+                    <button onClick={() => isaretle(k)} disabled={isleniyor !== null} data-testid="teslim-isaretle"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border hover:bg-emerald-500/10 disabled:opacity-60 whitespace-nowrap" style={{ borderColor: "rgba(16,185,129,0.4)", color: "#34D399" }}>
+                      {isleniyor === k.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Teslim edildi
+                    </button>
+                  ) : <span className="text-xs font-semibold text-amber-400">Teslim bekliyor</span>}
+                  <button onClick={() => { setIptalNedeni(IPTAL_NEDENLERI[0]); setIptalEdilecek(k); }} disabled={isleniyor !== null} data-testid="teslim-iptal-et"
+                    title="Gerek kalmadıysa kalemi iptal edin; teslim beklemez, fiş tamamlanabilir."
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5 disabled:opacity-60 whitespace-nowrap" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+                    <Ban size={12} /> İptal
+                  </button>
+                </div>
+              )}
             </div>
           </li>
         ))}
@@ -1807,6 +1847,33 @@ function TeslimPaneli({ l, onDegisti }: { l: Liste; onDegisti: () => void }) {
         description={geriAlinacak ? `${geriAlinacak.urun} (${onayliMiktarBirim(geriAlinacak)}) yeniden "Teslim bekliyor" olur; teslim alan bilgisi (${geriAlinacak.alan_ad || "-"}) silinir.` : ""}
         confirmLabel="Evet, geri al" cancelLabel="Vazgeç" destructive
         onConfirm={geriAl} loading={isleniyor !== null} loadingLabel="Geri alınıyor..."
+      />
+      <ConfirmDialog
+        open={!!iptalEdilecek}
+        onOpenChange={(a) => { if (!a && isleniyor === null) setIptalEdilecek(null); }}
+        title="Kalem iptal edilsin mi?"
+        description={iptalEdilecek ? `${iptalEdilecek.urun} (${onayliMiktarBirim(iptalEdilecek)}) alınmayacak: teslim beklemez, fiş tamamlanabilir. Onay kaydı silinmez; istenirse iptal geri alınır.` : ""}
+        confirmLabel="Evet, iptal et" cancelLabel="Vazgeç" destructive
+        onConfirm={iptalEt} loading={isleniyor !== null} loadingLabel="İptal ediliyor..."
+      >
+        <div className="mt-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: TEXT_MUTED }}>İptal nedeni</p>
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {IPTAL_NEDENLERI.map((n) => (
+              <button key={n} type="button" onClick={() => setIptalNedeni(n)}
+                className={`px-2 py-1 rounded-md text-[11px] border ${iptalNedeni === n ? "text-white bg-white/10" : "hover:bg-white/5"}`} style={{ borderColor: CARD_BORDER, color: iptalNedeni === n ? undefined : TEXT_MUTED }}>{n}</button>
+            ))}
+          </div>
+          <input value={iptalNedeni} onChange={(e) => setIptalNedeni(e.target.value)} maxLength={300} aria-label="İptal nedeni" className={girdiSinifi} style={girdiStil} />
+        </div>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!iptalGeriAlinacak}
+        onOpenChange={(a) => { if (!a && isleniyor === null) setIptalGeriAlinacak(null); }}
+        title="İptal geri alınsın mı?"
+        description={iptalGeriAlinacak ? `${iptalGeriAlinacak.urun} (${onayliMiktarBirim(iptalGeriAlinacak)}) yeniden "Teslim bekliyor" olur.` : ""}
+        confirmLabel="Evet, geri al" cancelLabel="Vazgeç"
+        onConfirm={iptaliGeriAl} loading={isleniyor !== null} loadingLabel="Geri alınıyor..."
       />
     </>
   );
@@ -1847,6 +1914,7 @@ function DepartmanGecmisi({ listeler, departmanlar }: { listeler: Liste[]; depar
           const kalemler = tum.filter(uyar);
           const listeSayisi = new Set(tum.map((k) => k.liste_id)).size;
           const teslimEdilen = tum.filter((k) => k.alindi).length;
+          const iptalSayisi = tum.filter((k) => !k.alindi && iptalMi(k as SaKalem & IptalAlanlari)).length;
           const acikMi = acik === d.id || (!!ara && kalemler.length > 0);
           return (
             <section key={d.id} className="rounded-xl border overflow-hidden" style={kartStil}>
@@ -1858,7 +1926,7 @@ function DepartmanGecmisi({ listeler, departmanlar }: { listeler: Liste[]; depar
                     {tum.length ? `${tum.length} onaylı kalem · ${listeSayisi} liste · son onay ${saTarih(tum[0].karar_zamani)}` : "Henüz onaylı alım yok"}
                   </p>
                 </div>
-                {tum.length > 0 && <span className="text-xs font-semibold whitespace-nowrap"><span className="text-emerald-400">{teslimEdilen} teslim edildi</span>{tum.length - teslimEdilen > 0 && <span className="text-amber-400"> · {tum.length - teslimEdilen} bekliyor</span>}</span>}
+                {tum.length > 0 && <span className="text-xs font-semibold whitespace-nowrap"><span className="text-emerald-400">{teslimEdilen} teslim edildi</span>{iptalSayisi > 0 && <span style={{ color: TEXT_MUTED }}> · {iptalSayisi} iptal</span>}{tum.length - teslimEdilen - iptalSayisi > 0 && <span className="text-amber-400"> · {tum.length - teslimEdilen - iptalSayisi} bekliyor</span>}</span>}
                 {tum.length > 0 && <ChevronDown size={15} className={`shrink-0 transition-transform ${acikMi ? "rotate-180" : ""}`} style={{ color: TEXT_MUTED }} />}
               </button>
               {acikMi && kalemler.length > 0 && (
@@ -1885,7 +1953,9 @@ function DepartmanGecmisi({ listeler, departmanlar }: { listeler: Liste[]; depar
                           <td className="px-4 py-2.5 text-xs whitespace-nowrap">
                             {k.alindi
                               ? <span className="text-emerald-400 font-semibold">{saTarih(k.alinma_zamani).slice(0, 10)}{k.alan_ad ? <span className="font-normal" style={{ color: TEXT_MUTED }}> · {k.alan_ad}</span> : null}</span>
-                              : <span className="text-amber-400 font-semibold">Bekliyor</span>}
+                              : iptalMi(k as SaKalem & IptalAlanlari)
+                                ? <span className="font-semibold" style={{ color: TEXT_MUTED }} title={(k as SaKalem & IptalAlanlari).iptal_nedeni || undefined}>İptal edildi</span>
+                                : <span className="text-amber-400 font-semibold">Bekliyor</span>}
                           </td>
                         </tr>
                       ))}

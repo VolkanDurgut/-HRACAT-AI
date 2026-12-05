@@ -17,6 +17,7 @@ import {
   BIRIMLER, HAFTA_GUNLERI, KATEGORILER, adSoyadDuzelt, kalemAnahtari, adSoyadGecerli, listeOzeti, miktarBirim, miktarDegisti, miktarYaz, onayliMiktar, saTarih, urunEslesme, urunNorm,
   type Birim, type Kategori, type SaKalem, type SaListe, type SaUrun,
 } from "@/supabase/functions/_shared/satin-alma";
+import { iptalMi, teslimOzeti, type IptalAlanlari } from "@/lib/satin-alma/iptal";
 
 /**
  * Departman SATIN ALMA TALEP FORMU (26.10.2026; kurumsal yeniden tasarim 27.10.2026)
@@ -37,7 +38,7 @@ import {
  */
 
 // 03.11.2026: teslim takibi geri geldi (alindi / alinma_zamani sa_token_bilgi'de zaten var).
-type OnayliAlim = Pick<SaKalem, "id" | "kategori" | "urun" | "miktar" | "birim" | "talep_eden" | "alindi" | "alinma_zamani" | "onay_miktar" | "onay_notu"> & { liste_no: string; karar_zamani: string };
+type OnayliAlim = Pick<SaKalem, "id" | "kategori" | "urun" | "miktar" | "birim" | "talep_eden" | "alindi" | "alinma_zamani" | "onay_miktar" | "onay_notu"> & IptalAlanlari & { liste_no: string; karar_zamani: string };
 type Bilgi = { departman: string; test?: boolean; haftalik_gun?: number | null; sirket: string | null; taslak: SaListe | null; gecmis: SaListe[]; onaylananlar?: OnayliAlim[] };
 
 // 27.10.2026: ad tarayicida HATIRLANMAZ (kullanici: "her departman isim belirtmeli,
@@ -552,7 +553,7 @@ export default function TalepSayfasi({ params }: { params: { token: string } }) 
         {/* Onaylanan alimlar (departman gecmisi) */}
         {alimlar.length > 0 && (
           <Panel baslik="Onaylanan alımlar" govdeSinifi="p-0"
-            sag={<span className="text-xs" style={{ color: B.soluk }}>{alimlar.length} kalem · {alimlar.filter((a) => a.alindi).length} teslim alındı</span>}>
+            sag={<span className="text-xs" style={{ color: B.soluk }}>{alimlar.length} kalem · {alimlar.filter((a) => a.alindi).length} teslim alındı{alimlar.some((a) => !a.alindi && iptalMi(a)) ? ` · ${alimlar.filter((a) => !a.alindi && iptalMi(a)).length} iptal` : ""}</span>}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[660px]">
                 <thead>
@@ -573,7 +574,7 @@ export default function TalepSayfasi({ params }: { params: { token: string } }) 
                       <td className={tdSinifi}><span className="font-medium">{a.urun}</span><span className="block text-[11px]" style={{ color: B.soluk }}>{KATEGORILER[a.kategori] ?? a.kategori}</span>{a.onay_notu && <span className="block text-[11px] font-semibold" style={{ color: B.yesil }}>Onay notu: {a.onay_notu}</span>}</td>
                       <td className={`${tdSinifi} text-right whitespace-nowrap tabular-nums font-semibold`}>{miktarYaz(onayliMiktar(a))} <span className="font-normal" style={{ color: B.soluk }}>{BIRIMLER[a.birim] ?? a.birim}</span>{miktarDegisti(a) && <span className="block text-[11px] font-normal" style={{ color: B.turuncu }}>Talep: {miktarYaz(a.miktar)}</span>}</td>
                       <td className={`${tdSinifi} whitespace-nowrap`}>{a.talep_eden}</td>
-                      <td className={`${tdSinifi} whitespace-nowrap`}>{a.alindi ? <DurumEtiketi renk={B.yesil}>Teslim alındı · {saTarih(a.alinma_zamani).slice(0, 10)}</DurumEtiketi> : <DurumEtiketi renk={B.turuncu}>Teslim bekliyor</DurumEtiketi>}</td>
+                      <td className={`${tdSinifi} whitespace-nowrap`}>{a.alindi ? <DurumEtiketi renk={B.yesil}>Teslim alındı · {saTarih(a.alinma_zamani).slice(0, 10)}</DurumEtiketi> : iptalMi(a) ? <span title={a.iptal_nedeni || undefined}><DurumEtiketi renk={B.soluk}>İptal edildi</DurumEtiketi></span> : <DurumEtiketi renk={B.turuncu}>Teslim bekliyor</DurumEtiketi>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -821,7 +822,9 @@ function KalemTablosu({ kalemler, karar = false, sikistir = false, sonIslem }: {
 }
 
 function KalemKarari({ k }: { k: SaKalem }) {
-  if (k.karar === "onaylandi") return <DurumEtiketi renk={B.yesil}>{k.alindi ? "Teslim alındı" : "Onaylandı"}</DurumEtiketi>;
+  if (k.karar === "onaylandi") return iptalMi(k as SaKalem & IptalAlanlari) && !k.alindi
+    ? <DurumEtiketi renk={B.soluk}>Onaylandı · iptal edildi</DurumEtiketi>
+    : <DurumEtiketi renk={B.yesil}>{k.alindi ? "Teslim alındı" : "Onaylandı"}</DurumEtiketi>;
   if (k.karar === "reddedildi") return <DurumEtiketi renk={B.kirmizi}>Reddedildi</DurumEtiketi>;
   return <DurumEtiketi renk={B.turuncu}>Bekliyor</DurumEtiketi>;
 }
@@ -832,6 +835,7 @@ function FormDurumu({ l }: { l: SaListe }) {
   if (l.durum === "on_onay") return <DurumEtiketi renk={B.turuncu}>Ön onayda · cumartesi toplu listeye girer</DurumEtiketi>;
   if (l.durum === "bekliyor") return <DurumEtiketi renk={B.turuncu}>Onay bekliyor</DurumEtiketi>;
   if (!o.onay) return <DurumEtiketi renk={B.kirmizi}>Reddedildi</DurumEtiketi>;
-  if (o.alinan >= o.onay) return <DurumEtiketi renk={B.yesil}>Tamamlandı · tümü teslim alındı</DurumEtiketi>;
+  const to = teslimOzeti(l.kalemler);
+  if (to.bekleyen === 0) return <DurumEtiketi renk={B.yesil}>{to.iptal ? `Tamamlandı · ${to.alinan} teslim alındı · ${to.iptal} iptal` : "Tamamlandı · tümü teslim alındı"}</DurumEtiketi>;
   return <DurumEtiketi renk={B.yesil}>Onaylandı · {o.onay}/{o.toplam}{o.alinan ? ` · ${o.alinan} teslim alındı` : ""}</DurumEtiketi>;
 }

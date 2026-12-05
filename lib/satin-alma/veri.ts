@@ -41,3 +41,13 @@ export async function tedarikciKodlariOku(companyId: string): Promise<TedarikciU
     .limit(2000);
   return error ? [] : ((data || []) as TedarikciUrunu[]);
 }
+
+/**
+ * 05.12.2026: onayli (teslim edilmemis) kalemi iptal et / iptali geri al. Yetki ve kurallar sunucuda
+ * (public.sa_kalem_iptal: satin_alma yetkisi, neden zorunlu, teslim edilmis kalem iptal edilemez).
+ * Basariliysa null, degilse hata metni.
+ */
+export async function kalemIptalEt(kalemId: string, iptal: boolean, neden?: string | null): Promise<string | null> {
+  const { error } = await supabase.rpc("sa_kalem_iptal", { p_kalem_id: kalemId, p_iptal: iptal, p_neden: iptal ? neden ?? null : null });
+  return error ? error.message || "İptal işlemi yapılamadı." : null;
+}

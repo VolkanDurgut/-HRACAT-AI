@@ -10,6 +10,7 @@ import { tokenBicimiGecerli } from "@/lib/ic-piyasa/genel-api";
 import {
   BIRIMLER, KATEGORILER, adSoyadDuzelt, adSoyadGecerli, listeOzeti, miktarDegisti, miktarYaz, onayliMiktar, saTarih, tedarikciDuzelt, tedarikciGruplari, type SaKalem, type SaListe,
 } from "@/supabase/functions/_shared/satin-alma";
+import { iptalMi, teslimBekliyor, teslimOzeti, type IptalAlanlari } from "@/lib/satin-alma/iptal";
 
 /**
  * ONAYLI SATIN ALMA FISI (26.10.2026 "cek listesi"; kurumsal belge 27.10.2026) - girissiz.
@@ -95,7 +96,9 @@ export default function SatinAlmaFisi({ params }: { params: { token: string } })
   const o = listeOzeti(liste);
   const onaylar = liste.kalemler.filter((k) => k.karar === "onaylandi");
   const redler = liste.kalemler.filter((k) => k.karar === "reddedildi");
-  const bekleyenler = onaylar.filter((k) => !k.alindi);
+  // 05.12.2026: iptal edilen kalem teslim beklemez (Volkan Bey satin alma sayfasindan iptal eder; burada yalniz gorunur)
+  const bekleyenler = onaylar.filter(teslimBekliyor);
+  const to = teslimOzeti(liste.kalemler);
   const tamam = onaylar.length > 0 && bekleyenler.length === 0;
   // 31.10.2026: tedarikci girilmisse alisveris sirasi icin tedarikci bazinda gruplanir
   // (gruplar ilk gorunus sirasiyla; tedarikcisizler en sonda). Sira no gruplar boyunca ardisik.
@@ -154,7 +157,7 @@ export default function SatinAlmaFisi({ params }: { params: { token: string } })
               <tbody>
                 <tr><td className="pr-3 py-0.5" style={{ color: B.soluk }}>Fiş no</td><td className="font-mono font-bold">{liste.liste_no}</td></tr>
                 <tr><td className="pr-3 py-0.5" style={{ color: B.soluk }}>Onay tarihi</td><td className="font-semibold">{saTarih(liste.karar_zamani)}</td></tr>
-                <tr><td className="pr-3 py-0.5" style={{ color: B.soluk }}>Durum</td><td data-testid="cek-durum">{onaylar.length === 0 ? <DurumEtiketi renk={B.kirmizi}>Reddedildi</DurumEtiketi> : tamam ? <DurumEtiketi renk={B.yesil}>Teslim tamamlandı</DurumEtiketi> : <DurumEtiketi renk={B.turuncu}>Teslim bekliyor · {o.alinan}/{o.onay}</DurumEtiketi>}</td></tr>
+                <tr><td className="pr-3 py-0.5" style={{ color: B.soluk }}>Durum</td><td data-testid="cek-durum">{onaylar.length === 0 ? <DurumEtiketi renk={B.kirmizi}>Reddedildi</DurumEtiketi> : tamam ? <DurumEtiketi renk={B.yesil}>Teslim tamamlandı</DurumEtiketi> : <DurumEtiketi renk={B.turuncu}>Teslim bekliyor · {to.kapanan}/{o.onay}</DurumEtiketi>}</td></tr>
               </tbody>
             </table>
           </div>
@@ -176,7 +179,7 @@ export default function SatinAlmaFisi({ params }: { params: { token: string } })
               <BilgiHucresi etiket="Reddedilen kalem" deger={o.red ? String(o.red) : "Yok"} />
             </tr>
             <tr>
-              <BilgiHucresi etiket="Teslim" deger={`${o.alinan} / ${o.onay} kalem teslim alındı`} vurgu={tamam} />
+              <BilgiHucresi etiket="Teslim" deger={`${o.alinan} / ${o.onay} kalem teslim alındı${to.iptal ? ` · ${to.iptal} iptal` : ""}`} vurgu={tamam} />
               <BilgiHucresi etiket={tamam ? "Tamamlanma" : "Bekleyen"} deger={tamam ? saTarih(liste.cek_tamamlanma) : `${bekleyenler.length} kalem`} />
             </tr>
           </tbody>
@@ -213,7 +216,7 @@ export default function SatinAlmaFisi({ params }: { params: { token: string } })
                     </tr>
                   )}
                   {g.kalemler.map((k) => (
-                <tr key={k.id} className="border-t break-inside-avoid" style={{ borderColor: B.cizgi, backgroundColor: k.alindi ? "#F4FAF6" : undefined }} data-testid="cek-kalem">
+                <tr key={k.id} className="border-t break-inside-avoid" style={{ borderColor: B.cizgi, backgroundColor: k.alindi ? "#F4FAF6" : iptalMi(k as SaKalem & IptalAlanlari) ? "#F5F5F5" : undefined }} data-testid="cek-kalem">
                   <td className={`${tdSinifi} text-right tabular-nums`} style={{ color: B.soluk }}>{sira.get(k.id)}</td>
                   <td className={tdSinifi}>
                     <span className="font-semibold break-words">{k.urun}</span> {k.aciliyet === "acil" && <AcilEtiketi />}
@@ -302,6 +305,15 @@ function TeslimHucresi({ k, isleniyor, geriSor, onIsaretle, onGeriSor, onGeriAl,
   onIsaretle: () => void; onGeriSor: () => void; onGeriAl: () => void; onVazgec: () => void;
 }) {
   const mesgul = isleniyor !== null;
+  const ip = k as SaKalem & IptalAlanlari;
+  if (!k.alindi && iptalMi(ip)) {
+    return (
+      <span className="text-[11.5px] leading-tight" style={{ color: B.soluk }} data-testid="cek-iptal">
+        <b>İptal edildi</b>
+        {ip.iptal_nedeni && <span className="block break-words">{ip.iptal_nedeni}</span>}
+      </span>
+    );
+  }
   if (!k.alindi) {
     return (
       <button onClick={onIsaretle} disabled={mesgul} aria-label={`${k.urun} teslim aldım`} data-testid="cek-isaretle"

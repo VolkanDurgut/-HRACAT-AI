@@ -430,3 +430,19 @@
 - 03.12.2026: SA-2026-0025 (ASİSTAN; tahta silgisi + tahta kalemi, AVANSAS) kullanıcı isteğiyle token fonksiyonlarıyla ön
   onaya gönderildi; katalogda Avansas kodları 135927 ve 20NZFD (fiyat + paket içi) tamamlandı. Avansas sepetiyle
   (4.881,66 − 500 kupon = 4.381,66) ortak hesapla fark 0 doğrulandı.
+
+## Onaylı kalemi iptal etme (05.12.2026)
+- Kullanıcı: "Nevresim takımı için onay göndermiştik fakat gerek kalmadı... İptal butonu olsaydı ... teslim
+  tamamlandı olarak gözükürdü." Onaylı fişler → fiş → teslim bekleyen kalemde **İptal** (neden zorunlu; hızlı
+  nedenler: Gerek kalmadı / Stokta var / Başka yerden alındı / Tedarikçide yok). **İptali geri al** mümkün.
+- Veritabanı (migration `20261205160000_satin_alma_kalem_iptal.sql`): `satin_alma_kalemleri.iptal_zamani /
+  iptal_eden / iptal_nedeni`; yazma yalnız `sa_kalem_iptal(kalem, iptal, neden)` (satin_alma yetkisi; anon kapalı).
+  Karar (onaylandi) DEĞİŞMEZ. İptal edilen kalem teslim beklemez (fiş tamamlanabilir), teslim işaretlenemez
+  (`sa_cek_uygula`), sepete "önceden onaylı" eklenemez (`sa_sepet_duzelt`); teslim edilmiş kalem iptal edilemez.
+  Mevcut 4 fonksiyon elle yeniden yazılmadı: canlı tanım okunup tek satır yamalandı (eşleşmezse migration durur).
+- Ekran: `lib/satin-alma/iptal.ts` (saf: `teslimBekliyor`, `teslimOzeti`, `teslimDurumuHesapla`), çağrı
+  `lib/satin-alma/veri.ts` `kalemIptalEt`. Fiş rozeti "Teslim tamamlandı · n kalem · 1 iptal"; departman fiş
+  sayfası (/cek) ve talep sayfası (/talep) "İptal edildi" gösterir (iptal edemez). `ConfirmDialog` isteğe bağlı `children`.
+- Canlı doğrulama (geri alınan deneme): SA-2026-0006 nevresim iptal → fiş tamamlandi; iptalli kalem teslim reddi;
+  geri al → aktif; teslimli kalem iptal reddi; nedensiz iptal reddi. Testler `tests/satin-alma-iptal.test.ts`.
+- Aynı gün: SA-2026-0018 yumuşatma tuzu onay miktarı 3.000 → 2.500 kg (`onay_miktar` + not; talep 3.000 kayıtta).

@@ -15,6 +15,7 @@ export function ConfirmDialog({
   destructive = false,
   loading = false,
   loadingLabel,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,6 +27,8 @@ export function ConfirmDialog({
   destructive?: boolean;
   loading?: boolean;
   loadingLabel?: string;
+  /** 05.12.2026: istege bagli ek alan (or. iptal nedeni secimi); aciklamanin altinda. */
+  children?: React.ReactNode;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={loading ? undefined : onOpenChange}>
@@ -34,6 +37,7 @@ export function ConfirmDialog({
           <AlertDialogTitle className="text-white">{title}</AlertDialogTitle>
           <AlertDialogDescription style={{ color: TEXT_MUTED }}>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel
             disabled={loading}

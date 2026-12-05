@@ -4,6 +4,7 @@
  * Logo'nun tarayici surumu (GoWings) e-Irsaliye PDF'ini tek resim olarak uretiyor: sayfada metin yok,
  * FlateDecode sikistirilmis ham RGB resim (858 x 1044, ~140 dpi). Burada:
  *  - pdfGorseliCikar: PDF'in 1. sayfasindaki EN BUYUK resmi cikarir (pdf-lib ile; FlateDecode ham piksel
+ *    pdf-lib'in kendi cozucusuyle - tarayici DecompressionStream'i KULLANILMAZ (TS 5.2 / ES5 derlemesi) -
  *    ya da DCTDecode JPEG). Desteklenmeyen kodlama -> null (kantarci elle yazar).
  *  - griyeCevir, cizgileriSil: OCR oncesi gri ton + tablo cizgilerinin silinmesi (cizgiler Tesseract'i
  *    bozuyor; silinince net kg satiri okunuyor - 16 ornekte denendi).
@@ -19,14 +20,9 @@ export function metinAnlamliMi(metin: string | null | undefined): boolean {
   return (metin || "").replace(/\s+/g, "").length >= 40;
 }
 
-async function inflate(veri: Uint8Array): Promise<Uint8Array> {
-  const akis = new Blob([veri as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(akis).arrayBuffer());
-}
-
 /** PDF'in 1. sayfasindaki en buyuk resim (yoksa / desteklenmiyorsa null). */
 export async function pdfGorseliCikar(pdfBaytlari: Uint8Array): Promise<HamGorsel | null> {
-  const { PDFDocument, PDFName, PDFDict, PDFRawStream, PDFArray, PDFNumber } = await import("pdf-lib");
+  const { PDFDocument, PDFName, PDFDict, PDFRawStream, PDFArray, PDFNumber, decodePDFRawStream } = await import("pdf-lib");
   const doc = await PDFDocument.load(pdfBaytlari, { ignoreEncryption: true, updateMetadata: false });
   if (doc.getPageCount() < 1) return null;
   const kaynaklar = doc.getPage(0).node.Resources();
@@ -53,14 +49,13 @@ export async function pdfGorseliCikar(pdfBaytlari: Uint8Array): Promise<HamGorse
   const veri = enIyi.akis.getContents();
 
   if (filtreler.length === 1 && (filtreler[0] === "/DCTDecode")) return { tur: "jpeg", veri };
-  // Yalniz: FlateDecode (ya da filtresiz), 8 bit, DeviceRGB / DeviceGray, ongorucusuz (Predictor yok)
+  // Yalniz: FlateDecode (ya da filtresiz), 8 bit, DeviceRGB / DeviceGray (Predictor'u pdf-lib cozer)
   if (filtreler.length > 1 || (filtreler.length === 1 && filtreler[0] !== "/FlateDecode")) return null;
-  if (d.get(PDFName.of("DecodeParms"))) return null;
   if ((d.lookupMaybe(PDFName.of("BitsPerComponent"), PDFNumber)?.asNumber() ?? 8) !== 8) return null;
   const renk = d.get(PDFName.of("ColorSpace"))?.toString();
   const kanal = renk === "/DeviceRGB" ? 3 : renk === "/DeviceGray" ? 1 : null;
   if (!kanal || genislik < 100 || yukseklik < 100) return null;
-  const ham = filtreler.length ? await inflate(veri) : veri;
+  const ham = filtreler.length ? decodePDFRawStream(enIyi.akis).decode() : veri;
   if (ham.length < genislik * yukseklik * kanal) return null;
   return { tur: "ham", genislik, yukseklik, kanal, veri: ham };
 }

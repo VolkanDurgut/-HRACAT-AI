@@ -28,6 +28,18 @@ export const ROW_HEADER_BG = tok("satir-baslik");
 export const TEXT_MUTED = tok("soluk");
 export const ACCENT = tok("vurgu");
 
+/* Faz 2 (05.12.2026) ek jetonlar. Koyu temada bugunku sabit renklerle ayni; acik tema yalniz
+   [data-ua-tema="acik"] alaninda (components/ua/tema-kapsami.tsx). */
+export const METIN = tok("metin");
+export const VURGU_ACIK = tok("vurgu-acik");
+export const BASARI = tok("basari");
+export const UYARI = tok("uyari");
+export const HATA = tok("hata");
+export const BILGI = tok("bilgi");
+export const BILGI_2 = tok("bilgi-2");
+export const IZ = tok("iz");
+export const UST_KATMAN = tok("ust-katman");
+
 /**
  * Tema rengine saydamlik verir. `opaklik`: eski hex ek ("55", "1A") ya da 0-1 arasi sayi.
  * alfa(ACCENT, "55") -> "rgb(var(--ua-vurgu) / 0.3333)" (eski `${ACCENT}55` ile ayni goruntu).

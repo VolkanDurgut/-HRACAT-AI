@@ -55,7 +55,9 @@ test("auth-context cikista bellegi temizler", async () => {
 test("adim 4: bellek kullanan ekranlar ve korunan kurallar", async () => {
   const { readFileSync } = await import("node:fs");
   const ekranlar = ["app/panel/page.tsx", "app/siparisler/page.tsx", "app/proformalar/page.tsx", "app/ihracatlar/page.tsx",
-    "app/draft-onay/page.tsx", "app/etd-eta/page.tsx", "app/satin-alma/page.tsx", "app/ic-piyasa/page.tsx", "app/ic-piyasa/is-emirleri/page.tsx"];
+    "app/draft-onay/page.tsx", "app/etd-eta/page.tsx", "app/satin-alma/page.tsx", "app/ic-piyasa/page.tsx",
+    // Is Emirleri: sayfa yalnizca gorunum secer; bellek yeni gorunumun hook'unda ve klasik gorunumde.
+    "app/ic-piyasa/is-emirleri/_bilesenler/use-is-emirleri.ts", "app/ic-piyasa/is-emirleri/_bilesenler/eski-gorunum.tsx"];
   for (const e of ekranlar) {
     const kod = readFileSync(e, "utf8");
     assert.ok(kod.includes("useBellekDurumu"), `${e} ekran bellegi kullanmali`);

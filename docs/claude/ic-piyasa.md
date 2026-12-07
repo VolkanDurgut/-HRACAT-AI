@@ -1025,3 +1025,31 @@ Sorun: Logo'nun tarayıcı sürümü (GoWings) e-İrsaliye PDF'ini **metinsiz, t
   - Kantarcı irsaliye no değerini değiştirirse `elle_duzeltildi` olur.
 - Doğrulama: 16 gerçek Logo irsaliyesinde denendi (repoya konmadı). Karekodu okunabilen 8 örnekte irsaliye no, tarih/saat ve plaka karekodla aynı. Canlıda kayıtlı 13 irsaliyede net kg kilogramına kadar aynı. Testler kurgusal veriyle: `tests/irsaliye-ocr.test.ts`.
 - İlk kullanımda OCR motoru ve dil verisi jsdelivr'dan iner; sonraki okumalar tarayıcı önbelleğinden çalışır.
+
+## İş Emirleri yeni görünüm — Faz 2 UI pilotu (05–07.12.2026)
+- Karar (kullanıcı 05.12): pilot ekran İç Piyasa › İş Emirleri. Açık tema YALNIZ execution@ ve lojistik@
+  (`lib/tema/acik-tema-kural.ts`); diğer herkes klasik (koyu) görünümü görür. Pilot kullanıcı sağ üstte
+  "Klasik görünüm" ile geri döner, seçim localStorage `ua-gorunum`.
+- Dosyalar: `app/ic-piyasa/is-emirleri/page.tsx` yalnız görünüm seçer. `_bilesenler/eski-gorunum.tsx` eski
+  sayfanın BİREBİR kopyası (geçici; pilot onayından sonra silinecek, 600 satır istisnası bu yüzden).
+  Yeni görünüm: `use-is-emirleri.ts` (durum + eylemler), `is-emri-listesi.tsx`, `is-emri-detayi.tsx`
+  (çekmece içeriği + alt band eylemleri), `sevk-listesi.tsx`, `is-emri-pencereleri.tsx` (mevcut form ve
+  onay pencereleri), `yeni-gorunum.tsx`. Sorgular `lib/ic-piyasa/is-emri-veri.ts`, saf hesaplar
+  `lib/ic-piyasa/is-emri-gorunum.ts` (test: `tests/is-emri-gorunum.test.ts`).
+- Korunan davranış (değiştirirken kontrol listesi): bellek anahtarları `ic-is-emirleri:*`, 60 sn yenileme,
+  `?gemi=` ve `?is_emri=` parametreleri, tüm ConfirmDialog metinleri, tamamen sil / iptal / tamamla /
+  yeniden aç, çıkış işleme (Çıktı / Saat ver / Bugün değil), sevk silme, devir geri al, takip linki
+  kopyalama, sipariş formundan açma, geçmiş sevk ekleme, kantar canlı ilerlemesi (yalnız açık iş emrinde).
+- Yeni: durum sekmeleri (Açık / Hazır / Fark var / Tamamlandı / İptal / Tümü), kapanmış ya da iptal
+  edilmiş iş emrinde hâlâ "çıkış bekleniyor" görünen araç varsa çekmecede uyarı (`kapanisCikisUyarisi`).
+- Arama Türkçe "ı/i" farkını yok sayar ("ie-0029" → "IE-2026-0029" bulunur).
+- Bilinen: eski form ve onay pencereleri (z-50, koyu) açık temada da koyu açılır (karar 3).
+
+### Ortak UI kiti `components/ua/` ve tema tokenları
+- 7 bileşen: TemaKapsami, EkranBasligi(+IkincilDugme), DurumSekmeleri, FiltreBari, OzetListe/OzetSatir,
+  DetayCekmecesi, FormCekmecesi; yardımcılar Rozet, BosDurum, Iskelet (`durum.tsx`).
+- Renkler yalnız `lib/theme.ts` sabitlerinden (`rgb(var(--ua-*))`). Koyu varsayılan değerler eski
+  renklerle birebir aynı; açık değerler `app/globals.css` `[data-ua-tema="acik"]` içinde.
+- Açık tema kontrastı: vurgu/başarı #047857 (#10B981 beyazda 2.5:1, metinde kullanma), uyarı #9A4A00,
+  hata #C4141E, bilgi #0060C0, zemin #F5F5F7. Rozet zemini %10, nötr rozet metni METIN.
+- Çekmece portal kullanmaz (tema kapsamını miras alır), z-40; eski pencereler z-50 ile üstte kalır.

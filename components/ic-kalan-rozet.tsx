@@ -2,7 +2,7 @@
 
 import React from "react";
 import { kalanMetni, teslimFarki } from "@/lib/ic-piyasa/mesaj-sablonlari";
-import { TEXT_MUTED } from "@/lib/theme";
+import { BASARI, BILGI, TEXT_MUTED, UYARI } from "@/lib/theme";
 
 /**
  * Is emri kalan / eksik / fazla satiri (30.10.2026, kullanici: "kalan veya fazla
@@ -23,7 +23,8 @@ export function KalanRozet({ emir, kg, arac, sade }: {
   if (emir.durum === "iptal") return null;
   if (emir.durum === "tamamlandi") {
     const f = teslimFarki(emir.hedef_tur, hedef, kg, arac);
-    const renk = f.sonuc === "tam" ? "#34D399" : f.sonuc === "eksik" ? "#FBBF24" : "#38BDF8";
+    // 05.12.2026: jetonlar (koyu temada #34D399 / #FBBF24 / #38BDF8 ile birebir ayni; acik temada okunur tonlar)
+    const renk = f.sonuc === "tam" ? BASARI : f.sonuc === "eksik" ? UYARI : BILGI;
     return (
       <p className="mt-1 text-[10.5px] font-semibold whitespace-nowrap" style={{ color: renk }} data-testid="kalan-rozet" data-sonuc={f.sonuc}>
         {sade ? f.metin : `Kapanış: ${f.metin}`}
@@ -31,7 +32,7 @@ export function KalanRozet({ emir, kg, arac, sade }: {
     );
   }
   const k = kalanMetni(emir.hedef_tur, hedef, kg, arac);
-  const renk = k.durum === "tamam" ? "#34D399" : k.durum === "fazla" ? "#38BDF8" : TEXT_MUTED;
+  const renk = k.durum === "tamam" ? BASARI : k.durum === "fazla" ? BILGI : TEXT_MUTED;
   return (
     <p className="mt-1 text-[10.5px] font-semibold whitespace-nowrap" style={{ color: renk }} data-testid="kalan-rozet" data-sonuc={k.durum}>
       {k.metin}

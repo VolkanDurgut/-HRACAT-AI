@@ -13,6 +13,7 @@ import { KH_SITE } from "../_shared/konsimento-hatirlatma-sabitler.ts";
 // Liste: plan_navlun_bekleyenler() KULLANICININ oturumuyla (yetki veritabaninda: "proformalar"); ekrandaki panelle AYNI.
 // ALICILAR: Ayarlar > Rapor Alicilari 'navlun_giris' (kurulumda CANLI DEGIL; alici operation@unex.com.tr).
 //   Canli degilken her gonderim "[TEST]" ve YALNIZ test adresine (secret NAVLUN_GIRIS_TEST_ALICISI; yoksa gonderilmez).
+// 08.12.2026: "Navlun tutarlari talebi" - Volkan Bey hitabi, tablo yukleme haftasina gore gruplu (_shared/navlun-giris-mail.ts).
 // CAGRI (yalniz oturumlu kullanici, kendi sirketi):
 //   {"aktarim": true} -> yukleme plani aktarimindan sonra (ekran). Canli: yalniz ILK KEZ bildirilen booking varsa gider; gonderilenler
 //                        isaretlenir (sevkiyat_plani.navlun_bildirim_tarihi). Test: test adresine (24 saatte en fazla 5).
@@ -80,7 +81,14 @@ async function kullaniciVeListe(req: Request): Promise<{ companyId: string; epos
     method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: "{}",
   });
   if (!lRes.ok) { await lRes.body?.cancel(); return null; }
-  const liste = ((await lRes.json()) as NavlunGirisSatiri[]).filter((s) => s && s.plan_id).slice(0, 200);
+  const liste = ((await lRes.json()) as NavlunGirisSatiri[]).filter((s) => s && s.plan_id && UUID_RE.test(s.plan_id)).slice(0, 200);
+  // 08.12.2026: yukleme plani haftasi (mail tablosu haftaya gore gruplu; yalniz okuma, ayni sirket)
+  if (liste.length) {
+    const haftalar = await oku<{ id: string; hafta: number | null; yil: number | null; hafta_baslik: string | null }>(
+      `sevkiyat_plani?select=id,hafta,yil,hafta_baslik&company_id=eq.${companyId}&id=in.(${liste.map((x) => x.plan_id).join(",")})`);
+    const h = new Map(haftalar.map((x) => [x.id, x]));
+    for (const x of liste) { const y = h.get(x.plan_id); x.hafta = y?.hafta ?? null; x.yil = y?.yil ?? null; x.hafta_baslik = y?.hafta_baslik ?? null; }
+  }
   return { companyId, eposta: (k.email || "").toLowerCase(), liste };
 }
 

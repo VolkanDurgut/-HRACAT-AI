@@ -67,6 +67,7 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
         konteynerler: d.konteynerler,
         faturaVar: !!d.fatura_dosya_url,
         konsimentoVar: !!d.konsimento_dosya_url,
+        talimatHariciVar: !!d.konsimento_harici_tarihi,
         draftBlVar: !!d.draft_bl_dosya_url,
         beyannameVar: !!d.beyanname_dosya_url,
       }),

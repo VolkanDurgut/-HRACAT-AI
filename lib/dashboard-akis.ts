@@ -40,6 +40,8 @@ export type AkisGirdisi = {
   faturaVar: boolean;
   konsimentoVar: boolean;
   draftBlVar: boolean;
+  /** 07.12.2026: talimat acente sisteminden (web) verildi isareti. Verilmezse false. */
+  talimatHariciVar?: boolean;
   /** Beyanname dosyasi yuklendi mi (16.10.2026). Verilmezse false. */
   beyannameVar?: boolean;
 };
@@ -107,7 +109,7 @@ export function dosyaAkisiHesapla(g: AkisGirdisi): DosyaAkisi {
 
   const konteynerTamam = planlanan > 0 && eklenen >= planlanan;
   const yuklemeTamam = adet > 0 && dbaYuklenen >= adet;
-  const konsimentoTamam = g.konsimentoVar || g.draftBlVar;
+  const konsimentoTamam = g.konsimentoVar || g.draftBlVar || !!g.talimatHariciVar;
 
   const adimlar: AkisAdimi[] = [
     { anahtar: "rezervasyon", etiket: "Rezervasyon", tamam: rezVar, altEtiket: rezler[0]?.booking_no || undefined },
@@ -118,7 +120,7 @@ export function dosyaAkisiHesapla(g: AkisGirdisi): DosyaAkisi {
       anahtar: "konsimento",
       etiket: "Konşimento",
       tamam: konsimentoTamam,
-      altEtiket: g.draftBlVar ? "Draft BL alındı" : g.konsimentoVar ? "Talimat verildi" : undefined,
+      altEtiket: g.draftBlVar ? "Draft BL alındı" : g.konsimentoVar ? "Talimat verildi" : g.talimatHariciVar ? "Talimat sistemden verildi" : undefined,
     },
   ];
   const siradaki = adimlar.find((a) => !a.tamam)?.anahtar ?? null;

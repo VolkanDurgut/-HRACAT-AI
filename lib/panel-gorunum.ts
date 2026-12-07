@@ -62,6 +62,7 @@ export const gunMetni = (gun: number) => (gun < 0 ? `${-gun}g geçti` : gun === 
 type UyariDosyasi = {
   id: string; dosya_no: string | null; alici_firma: string | null;
   fatura_dosya_url: string | null; konsimento_dosya_url: string | null; draft_bl_dosya_url: string | null; beyanname_dosya_url: string | null;
+  konsimento_harici_tarihi?: string | null;
   rezervasyonlar: (AkisRezervasyonu & { talimat_cutoff: string | null; beyanname_cutoff: string | null })[];
   konteynerler: { dba_dosya_url?: string | null }[];
 };
@@ -75,7 +76,7 @@ export function cutoffUyarilari(dosyalar: UyariDosyasi[], simdi: number = Date.n
   return dosyalar.flatMap((d) => {
     const rezervasyonlar = rezervasyonlariSirala(d.rezervasyonlar);
     const akis = dosyaAkisiHesapla({
-      rezervasyonlar, konteynerler: d.konteynerler, faturaVar: !!d.fatura_dosya_url, konsimentoVar: !!d.konsimento_dosya_url,
+      rezervasyonlar, konteynerler: d.konteynerler, faturaVar: !!d.fatura_dosya_url, konsimentoVar: !!d.konsimento_dosya_url, talimatHariciVar: !!d.konsimento_harici_tarihi,
       draftBlVar: !!d.draft_bl_dosya_url, beyannameVar: !!d.beyanname_dosya_url,
     });
     return ([["Talimat", akis.talimat, enErken(d.rezervasyonlar.map((r) => r.talimat_cutoff))], ["Beyanname", akis.beyanname, enErken(d.rezervasyonlar.map((r) => r.beyanname_cutoff))]] as const)

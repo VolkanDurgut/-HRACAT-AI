@@ -231,7 +231,7 @@ export default function GunlukRaporSayfasi() {
 
     const { data: acikDosyalar, error: e1 } = await supabase
       .from("ihracat_dosyalari")
-      .select("id, dosya_no, alici_firma, marka, fatura_dosya_url, fatura_no, fatura_tarihi, varis_limani, konsimento_dosya_url, draft_bl_dosya_url, beyanname_dosya_url")
+      .select("id, dosya_no, alici_firma, marka, fatura_dosya_url, fatura_no, fatura_tarihi, varis_limani, konsimento_dosya_url, draft_bl_dosya_url, beyanname_dosya_url, konsimento_harici_tarihi")
       .eq("company_id", companyId)
       .or("durum.eq.Açık,durum.eq.Acik");
     const acikIdler = (acikDosyalar || []).map((d) => d.id);

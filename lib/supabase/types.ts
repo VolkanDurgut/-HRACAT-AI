@@ -62,6 +62,9 @@ export type Dosya = {
   konsimento_dosya_url: string | null;
   konsimento_dosya_adi: string | null;
   konsimento_yukleme_tarihi: string | null;
+  /** 07.12.2026: talimat acente sisteminden (web) verildi isareti; belge yuklemesi yerine gecer */
+  konsimento_harici_tarihi?: string | null;
+  konsimento_harici_isaretleyen?: string | null;
   konsimento_kontrol_sonucu: Record<string, unknown> | null;
   vgm_gonderildi: boolean | null;
   ana_siparis_id: string | null;

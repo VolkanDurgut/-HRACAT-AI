@@ -78,7 +78,7 @@ export function odemeBekleyenleriHazirla(veri: unknown): OdemeBekleyen[] {
 /** Listede kullanilan dosya alanlari (Ana Panel'in DosyaWithRelations'i bunu karsilar). */
 export type ListeDosyasi = {
   id: string; dosya_no: string | null; proforma_no: string | null; alici_firma: string | null; olusturma_tarihi?: string | null;
-  konsimento_dosya_url?: string | null; draft_bl_dosya_url?: string | null; beyanname_dosya_url?: string | null;
+  konsimento_dosya_url?: string | null; draft_bl_dosya_url?: string | null; beyanname_dosya_url?: string | null; konsimento_harici_tarihi?: string | null;
   rezervasyonlar: { booking_no?: string | null; talimat_cutoff: string | null; beyanname_cutoff: string | null; gemi_kalkis_tarihi?: string | null; konteyner_adedi?: number | null }[];
   /** Alinan konteynerler (numarasi girilmis); dba_dosya_url = dolu (tartildi). Yoksa yukleme baslamamis sayilir. */
   konteynerler?: { dba_dosya_url?: string | null }[];

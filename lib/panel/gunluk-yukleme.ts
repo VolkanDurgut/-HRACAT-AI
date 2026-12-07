@@ -402,7 +402,7 @@ export function yuklemePlaniKur(isler: YuklemeIsi[], kapasite: Kapasite, bugun: 
 // ---------------------------------------------------------------- girdiler
 type PlanDosyasi = {
   id: string; dosya_no: string | null; alici_firma: string | null;
-  konsimento_dosya_url?: string | null; draft_bl_dosya_url?: string | null; beyanname_dosya_url?: string | null;
+  konsimento_dosya_url?: string | null; draft_bl_dosya_url?: string | null; beyanname_dosya_url?: string | null; konsimento_harici_tarihi?: string | null;
   ambalaj?: string | null; detayli_ambalaj?: string | null;
   rezervasyonlar: { konteyner_adedi?: number | null; talimat_cutoff: string | null; beyanname_cutoff: string | null; ekipman_alim_tarihi?: string | null; ardiyesiz_giris?: string | null }[];
   konteynerler: { dba_dosya_url?: string | null }[];
@@ -419,7 +419,7 @@ export function dosyaIsi(d: PlanDosyasi, bugunDolu: number): YuklemeIsi | null {
     toplam, alinan: d.konteynerler.length, dolu: d.konteynerler.filter((k) => !!k.dba_dosya_url).length, bugunDolu,
     talimatTarihi: enErken(d.rezervasyonlar.map((r) => r.talimat_cutoff)), beyanTarihi: enErken(d.rezervasyonlar.map((r) => r.beyanname_cutoff)),
     ekipmanTarihi: enErken(d.rezervasyonlar.map((r) => r.ekipman_alim_tarihi)),
-    talimatTamam: !!(d.konsimento_dosya_url || d.draft_bl_dosya_url), beyanTamam: !!d.beyanname_dosya_url, takipli: true,
+    talimatTamam: !!(d.konsimento_dosya_url || d.draft_bl_dosya_url || d.konsimento_harici_tarihi), beyanTamam: !!d.beyanname_dosya_url, takipli: true,
     talimatZaman: enErkenZaman(d.rezervasyonlar.map((r) => r.talimat_cutoff)), beyanZaman: enErkenZaman(d.rezervasyonlar.map((r) => r.beyanname_cutoff)),
     ardiyesizTarihi: enErken(d.rezervasyonlar.map((r) => r.ardiyesiz_giris)), cuvalKg: cuvalKgOku(d.ambalaj, d.detayli_ambalaj),
   };

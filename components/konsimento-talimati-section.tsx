@@ -11,6 +11,7 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/t
 import { EvrakAsistanYukleme, EvrakAsistanKilitli, EvrakAsistanIsleniyor } from "@/components/evrak-asistan";
 import { Users, Container, Anchor, Scale, Hash } from "lucide-react";
 import KonsimentoTalimatHazirlik from "@/components/konsimento-talimat-hazirlik";
+import KonsimentoHariciIsaret from "@/components/konsimento-harici-isaret";
 import { BelgeKontrolListesi, YenidenKontrolDugmesi } from "@/components/belge-kontrol-listesi";
 import { talimatModeli } from "@/lib/konsimento/talimat";
 import { konsimentoMetniniKontrolEt, type KonsimentoKontrolSatiri } from "@/lib/konsimento/kontrol";
@@ -316,6 +317,11 @@ export default function KonsimentoTalimatiSection({
       <div className="p-4">
         <KonsimentoTalimatHazirlik dosya={dosya} rezervasyonlar={rezervasyonlar} konteynerler={konteynerler}
           companyId={companyId} hazir={konsimentoHazir} onRefresh={onRefresh} />
+        {/* 07.12.2026: talimat acente sisteminden (web) verildi isareti; belge / Draft BL varsa gerek yok */}
+        {!konsimentoDosyaUrl && !dosya.draft_bl_dosya_url && (
+          <KonsimentoHariciIsaret dosyaId={dosyaId} companyId={companyId} tarih={dosya.konsimento_harici_tarihi}
+            isaretleyen={dosya.konsimento_harici_isaretleyen} onRefresh={onRefresh} />
+        )}
         <input
           ref={fileInputRef}
           type="file"

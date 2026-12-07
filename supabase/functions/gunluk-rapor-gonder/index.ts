@@ -118,7 +118,7 @@ const inListe = (idler: string[]) => `(${idler.map((i) => `"${i}"`).join(",")})`
 
 async function sirketRaporu(companyId: string, tarih: string): Promise<GunlukRapor> {
   const acik = await hepsiniCek<RaporDosyasi>(
-    `ihracat_dosyalari?select=id,dosya_no,alici_firma,marka,fatura_dosya_url,fatura_no,fatura_tarihi,varis_limani,konsimento_dosya_url,draft_bl_dosya_url,beyanname_dosya_url&company_id=eq.${companyId}&durum=in.(${encodeURIComponent("Açık")},Acik)&order=id`
+    `ihracat_dosyalari?select=id,dosya_no,alici_firma,marka,fatura_dosya_url,fatura_no,fatura_tarihi,varis_limani,konsimento_dosya_url,draft_bl_dosya_url,beyanname_dosya_url,konsimento_harici_tarihi&company_id=eq.${companyId}&durum=in.(${encodeURIComponent("Açık")},Acik)&order=id`
   );
   const acikIdler = acik.map((d) => d.id);
   const kolonlar = "id,dosya_id,konteyner_no,muhur_no,plaka,marka,tare_kg,vgm_kg,dba_dosya_url,dba_yukleme_tarihi,dba_kontrol_sonucu";

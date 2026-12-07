@@ -46,6 +46,7 @@ type DosyaOzet = {
   konsimento_dosya_url: string | null;
   draft_bl_dosya_url: string | null;
   beyanname_dosya_url: string | null;
+  konsimento_harici_tarihi: string | null;
 };
 
 type RezOzet = {
@@ -162,7 +163,7 @@ export default function CutoffUyarilari() {
     const no = ++istekNo.current;
     const { data: dData, error: dHata } = await supabase
       .from("ihracat_dosyalari")
-      .select("id, dosya_no, proforma_no, alici_firma, alici_email:ham_veri->>alici_email, draft_mail_gonderildi, draft_mail_gonderildi_tarihi, draft_musteri_onayi_alindi, draft_revize_istendi, konsimento_dosya_url, draft_bl_dosya_url, beyanname_dosya_url")
+      .select("id, dosya_no, proforma_no, alici_firma, alici_email:ham_veri->>alici_email, draft_mail_gonderildi, draft_mail_gonderildi_tarihi, draft_musteri_onayi_alindi, draft_revize_istendi, konsimento_dosya_url, draft_bl_dosya_url, beyanname_dosya_url, konsimento_harici_tarihi")
       .eq("company_id", companyId)
       .or("durum.eq.Açık,durum.eq.Acik")
       .returns<DosyaOzet[]>();

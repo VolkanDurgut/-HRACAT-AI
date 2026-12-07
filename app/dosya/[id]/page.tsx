@@ -209,7 +209,8 @@ function DosyaDetailContent() {
   }
 
   // 19.11.2026: Draft BL eklenmisse konsimento talimati gecilmis sayilir
-  const konsimentoBekliyor = !!dosya.fatura_talimati_gonderildi && !dosya.konsimento_dosya_url && !dosya.draft_bl_dosya_url;
+  // 07.12.2026: talimat acente sisteminden verildi isareti de yeterli
+  const konsimentoBekliyor = !!dosya.fatura_talimati_gonderildi && !dosya.konsimento_dosya_url && !dosya.draft_bl_dosya_url && !dosya.konsimento_harici_tarihi;
 
   return (
     <AppShell>

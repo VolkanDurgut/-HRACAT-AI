@@ -56,9 +56,12 @@ function evrakDurumlari(d: DosyaWithRelations) {
   return [
     // durum: tamamlandiginda kullanilan fiil (panel cut-off rozetleriyle ayni dil: "Talimat gönderildi", "Draft BL alındı")
     // 19.11.2026 (kullanici): "Bir yuklemeye ait draft BL eklenmisse konsimento talimati gecilmis sayilmali."
-    d.konsimento_dosya_url || !d.draft_bl_dosya_url
+    // 07.12.2026: talimat acente sisteminden (web) verildiyse belge yok ama tamam (baglantisiz yesil rozet)
+    d.konsimento_dosya_url || (!d.draft_bl_dosya_url && !d.konsimento_harici_tarihi)
       ? { ad: "Konşimento Talimatı", durum: "gönderildi", url: d.konsimento_dosya_url, tamam: !!d.konsimento_dosya_url, ek: null as string | null }
-      : { ad: "Konşimento Talimatı", durum: "geçildi (Draft BL)", url: d.draft_bl_dosya_url, tamam: true, ek: null as string | null },
+      : d.draft_bl_dosya_url
+      ? { ad: "Konşimento Talimatı", durum: "geçildi (Draft BL)", url: d.draft_bl_dosya_url, tamam: true, ek: null as string | null }
+      : { ad: "Konşimento Talimatı", durum: "sistemden verildi", url: null as string | null, tamam: true, ek: null as string | null },
     { ad: "Fatura", durum: "kesildi", url: d.fatura_dosya_url || parca?.find((p) => p.fatura_dosya_url)?.fatura_dosya_url || null, tamam: faturaYuklu >= faturaToplam, ek: parca ? `${faturaYuklu}/${faturaToplam}` : null },
     { ad: "Draft BL", durum: "alındı", url: d.draft_bl_dosya_url, tamam: !!d.draft_bl_dosya_url, ek: null },
     { ad: "Beyanname", durum: "gönderildi", url: d.beyanname_dosya_url, tamam: !!d.beyanname_dosya_url, ek: null },
@@ -97,8 +100,8 @@ function EvrakDurumu({ dosya }: { dosya: DosyaWithRelations }) {
             {ic}
           </a>
         ) : (
-          <span key={e.ad} data-evrak={e.ad} data-tamam="hayir" title={`${e.ad} henüz yüklenmedi`} className={sinif}
-            style={{ borderColor: "#3A4253", borderStyle: "dashed", color: "#9AA3B5" }}>
+          <span key={e.ad} data-evrak={e.ad} data-tamam={e.tamam ? "evet" : "hayir"} title={e.tamam ? `${e.ad} ${e.durum}` : `${e.ad} henüz yüklenmedi`} className={sinif}
+            style={e.tamam ? { borderColor: "rgba(16,185,129,0.45)", backgroundColor: "rgba(16,185,129,0.12)", color: "#6EE7B7" } : { borderColor: "#3A4253", borderStyle: "dashed", color: "#9AA3B5" }}>
             {ic}
           </span>
         );
@@ -123,7 +126,7 @@ function EvrakRozetleri({ dosya }: { dosya: DosyaWithRelations }) {
       </span>
       {evraklar.map((e) => {
         const kisa = EVRAK_KISA[e.ad] || e.ad;
-        const baslik = e.tamam ? `${e.ad} ${e.durum} - belgeyi aç` : e.url ? `${e.ad}: ${e.ek} - yüklenen belgeyi aç` : `${e.ad} eksik`;
+        const baslik = e.tamam ? `${e.ad} ${e.durum}${e.url ? " - belgeyi aç" : ""}` : e.url ? `${e.ad}: ${e.ek} - yüklenen belgeyi aç` : `${e.ad} eksik`;
         const sinif = "inline-flex items-center justify-center w-7 h-5 rounded text-[10px] font-bold border";
         const stil: React.CSSProperties = e.tamam
           ? { borderColor: "rgba(16,185,129,0.45)", backgroundColor: "rgba(16,185,129,0.12)", color: "#6EE7B7" }
@@ -133,7 +136,7 @@ function EvrakRozetleri({ dosya }: { dosya: DosyaWithRelations }) {
           <a key={e.ad} href={e.url} target="_blank" rel="noopener noreferrer" title={baslik} aria-label={baslik} data-evrak={e.ad} data-tamam={e.tamam ? "evet" : "hayir"}
             className={`${sinif} hover:opacity-90`} style={stil} onClick={(ev) => ev.stopPropagation()}>{kisa}</a>
         ) : (
-          <span key={e.ad} title={baslik} aria-label={baslik} data-evrak={e.ad} data-tamam="hayir" className={sinif} style={stil}>{kisa}</span>
+          <span key={e.ad} title={baslik} aria-label={baslik} data-evrak={e.ad} data-tamam={e.tamam ? "evet" : "hayir"} className={sinif} style={stil}>{kisa}</span>
         );
       })}
     </div>
@@ -465,9 +468,9 @@ function PanelContent() {
                           <td className={HUCRE}>
                             <div className="flex flex-col gap-1">
                               <CutoffSatiri etiket="Talimat" deger={latestRez!.talimat_cutoff}
-                                tamamEtiketi={dosya.konsimento_dosya_url ? "Gönderildi" : talimatCutoffTamamMi(dosya) ? "Draft BL" : null}
+                                tamamEtiketi={dosya.konsimento_dosya_url ? "Gönderildi" : dosya.draft_bl_dosya_url ? "Draft BL" : talimatCutoffTamamMi(dosya) ? "Sistemden" : null}
                                 tamamHref={dosya.konsimento_dosya_url || dosya.draft_bl_dosya_url}
-                                tamamAciklama={dosya.konsimento_dosya_url ? "Konşimento talimatı gönderildi - talimatı aç" : "Draft BL alındı - belgeyi aç"} />
+                                tamamAciklama={dosya.konsimento_dosya_url ? "Konşimento talimatı gönderildi - talimatı aç" : dosya.draft_bl_dosya_url ? "Draft BL alındı - belgeyi aç" : "Talimat acente sisteminden verildi"} />
                               <CutoffSatiri etiket="Beyan" deger={latestRez!.beyanname_cutoff}
                                 tamamEtiketi={beyannameCutoffTamamMi(dosya) ? "Gönderildi" : null}
                                 tamamHref={dosya.beyanname_dosya_url}

@@ -36,6 +36,8 @@ export type RaporDosyasi = {
   /** Cut-off "tamam" kurali icin (lib/cutoff-utils.ts talimatCutoffTamamMi / beyannameCutoffTamamMi ile AYNI). */
   konsimento_dosya_url?: string | null;
   draft_bl_dosya_url?: string | null;
+  /** 07.12.2026: talimat acente sisteminden (web) verildi isareti */
+  konsimento_harici_tarihi?: string | null;
   beyanname_dosya_url?: string | null;
 };
 
@@ -370,11 +372,12 @@ export function gunlukRaporHesapla(
       varisLimani: d.varis_limani?.trim() ? d.varis_limani.trim().toLocaleUpperCase("en-US") : null,
       dolumBekleyen: Math.max(0, kendi.length - yuklenenler.length),
       ekipmanAlinmayan: Math.max(0, konteynerAdedi - kendi.length),
-      // Tamam kurali uygulamayla ayni: talimat = konsimento talimati VEYA Draft BL; beyanname = beyanname dosyasi
+      // Tamam kurali uygulamayla ayni: talimat = konsimento talimati VEYA Draft BL VEYA acente sisteminden verildi isareti
+      // (07.12.2026); beyanname = beyanname dosyasi
       talimatCutoff: cutoffDurumu(
         "Talimat",
         enErkenCutoff(rezler, "talimat_cutoff"),
-        d.konsimento_dosya_url ? "Talimat gönderildi" : d.draft_bl_dosya_url ? "Draft BL alındı" : null,
+        d.konsimento_dosya_url ? "Talimat gönderildi" : d.draft_bl_dosya_url ? "Draft BL alındı" : d.konsimento_harici_tarihi ? "Talimat sistemden verildi" : null,
         simdiMs
       ),
       beyannameCutoff: cutoffDurumu("Beyanname", enErkenCutoff(rezler, "beyanname_cutoff"), d.beyanname_dosya_url ? "Beyanname yüklendi" : null, simdiMs),

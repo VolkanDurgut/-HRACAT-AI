@@ -153,12 +153,14 @@ export function getCutOffLabel(dateStr: string | null): CutOffStyle {
  */
 export type CutoffTamamAlanlari = {
   konsimento_dosya_url?: string | null;
+  /** 07.12.2026: talimat acente sisteminden (web) verildi isareti */
+  konsimento_harici_tarihi?: string | null;
   draft_bl_dosya_url?: string | null;
   beyanname_dosya_url?: string | null;
 };
 
 export function talimatCutoffTamamMi(d: CutoffTamamAlanlari | null | undefined): boolean {
-  return !!(d?.konsimento_dosya_url || d?.draft_bl_dosya_url);
+  return !!(d?.konsimento_dosya_url || d?.draft_bl_dosya_url || d?.konsimento_harici_tarihi);
 }
 
 export function beyannameCutoffTamamMi(d: CutoffTamamAlanlari | null | undefined): boolean {

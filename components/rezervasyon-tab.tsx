@@ -266,7 +266,7 @@ function RezervasyonCard({ rez, dosya, onRefresh, onDeleteRequest, companyId }: 
     <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-green-400"><CheckCircle2 size={11} /> {etiket}</span>
   );
   const talimatDurumu = talimatCutoffTamamMi(dosya)
-    ? tamamRozeti(dosya.konsimento_dosya_url ? "Talimat gönderildi" : "Draft BL alındı")
+    ? tamamRozeti(dosya.konsimento_dosya_url ? "Talimat gönderildi" : dosya.draft_bl_dosya_url ? "Draft BL alındı" : "Talimat sistemden verildi")
     : null;
   const beyannameDurumu = beyannameCutoffTamamMi(dosya) ? tamamRozeti("Beyanname gönderildi") : null;
 

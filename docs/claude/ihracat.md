@@ -1809,3 +1809,16 @@ mesensei282@gmail.com, kullanıcı onayıyla canlı) · 6 Basic plan (ücret tey
 - Mail gitmezse onay geri alınmaz; onaylı satırda yeşil zarf düğmesi (`data-testid="ihracat-evrak-mail"`) tekrar gönderir.
   "Müşteri Onayladı" düğmesi mail bitene kadar kilitli (çift onay / çift mail yok).
 - Canlı: draft-evrak-mail v8, konsimento-hatirlatma v57 (07.12.2026).
+
+## Konşimento talimatı "acente sisteminden verildi" işareti (07.12.2026)
+- Kullanıcı: "IHR-2026-0140 konşimento talimatı OCL sistem üzerinden geçildi." Belge yüklenmediği için cut-off uyarısı
+  düşmüyordu. Karar: dosyada işaret düğmesi (her acente; acente kuralı YOK).
+- Migration `20261207170000_konsimento_harici_talimat.sql`: `ihracat_dosyalari.konsimento_harici_tarihi` (timestamptz),
+  `konsimento_harici_isaretleyen` (text). Yazma `lib/konsimento/harici-veri.ts`, ekran `components/konsimento-harici-isaret.tsx`
+  (Konşimento Talimatı kartında; belge / Draft BL varsa görünmez; "Geri al" var).
+- Talimat tamam kuralı artık: konşimento belgesi VEYA Draft BL VEYA harici işaret. Güncellenen yerler: `talimatCutoffTamamMi`,
+  `dosyaAkisiHesapla` (`talimatHariciVar`), `panel/gunluk-yukleme`, `_shared/gunluk-rapor.ts` (sayfa + mail),
+  panel evrak rozeti ("sistemden verildi", bağlantısız yeşil), rezervasyon sekmesi, dosya sayfası konşimento bekleme uyarısı.
+  Açık seçim listelerine sütun eklendi: DOSYA_LISTE_KOLONLARI, /rapor/gunluk, cutoff-uyarilari, edge gunluk-rapor-gonder.
+- DEĞİŞMEYENLER: yükleme evrakları 4/4 (Draft BL zaten şart), DB otomatik kapanış, kh_* fonksiyonları.
+- Canlı: gunluk-rapor-gonder v67 (07.12.2026).

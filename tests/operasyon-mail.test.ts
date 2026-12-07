@@ -47,6 +47,7 @@ test("konsimento talimati kalibi korunur: uyarilar ve dugmeler", () => {
   assert.ok(konu.startsWith("[TEST] Konşimento talimatı hazır"));
   kalipVar(html, "Konşimento talimatı hazır");
   assert.ok(html.includes("UNEX AI · İHRACAT OPERASYON") && !html.includes("UNEX GIDA ·"));
+  assert.ok(html.includes("· Tüm boş ekipmanlar teslim alındı (<b>2/2</b>).") && !html.includes("sisteme girildi"));
   assert.ok(html.includes("(<b>2/2</b>)") && html.includes("Consignee / notify eksik.") && html.includes("05.01.2099 12:00"));
   assert.ok(html.includes("Talimatı Gör") && html.includes("Dosyayı aç") && html.includes("TEST · Bu e-posta yalnızca test adresine"));
 });

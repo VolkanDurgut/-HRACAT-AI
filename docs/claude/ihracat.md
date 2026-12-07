@@ -1792,3 +1792,20 @@ mesensei282@gmail.com, kullanıcı onayıyla canlı) · 6 Basic plan (ücret tey
   geriye uyum için duruyor). Shipper bloğu (KH_SHIPPER) yasal unvan olduğu için "UNEX GIDA" kalır.
 - Ortak varsayılan ("UNEX GIDA · İHRACAT OPERASYON") VGM raporu ve draft evrak mailinde değişmedi.
 - Canlı: edge konsimento-hatirlatma v56, fatura-onay v41 (07.12.2026). Duman testi: ayar 200, yetkisiz gonder 401.
+
+## Konşimento metni, draft bandı ve "İhracat Evrakları Hazır" maili (07.12.2026)
+- Konşimento talimatı maili giriş cümlesi: "IHR-… · MÜŞTERİ · Tüm boş ekipmanlar teslim alındı (5/5). Konşimento
+  talimatı sistem bilgileriyle oluşturuldu…" (kullanıcı onayladı; eski: "tüm konteynerleri sisteme girildi").
+- Draft Evrak Seti maili bandı: `OP_UNEX_AI_EVRAK_ETIKETI` = "UNEX AI · İHRACAT EVRAKLARI".
+- YENİ: İhracat Evrakları'nda "Müşteri Onayladı" kaydedilince tarayıcı ORİJİNAL belgeleri (filigransız, kartın
+  Orijinal satırıyla aynı builder'lar) vektör PDF üretir ve edge `draft-evrak-mail`'e `tur: "orijinal"` ile yollar
+  (`lib/ihracat-evrak-seti.ts`). Adlar "ORIJINAL- n- KOD- booking- proforma.pdf": 1,2,4,5,6 + müşteri istiyorsa 7
+  QUALITY / 8 FUMIGATION (bilgisi eksikse eklenmez, mailde "Eklenemeyen belge"). 3 BL yok (sistemde orijinal BL yok).
+- Edge yalnız `draft_musteri_onayi_alindi` dosyada gönderir (yoksa 409). Alıcı SABİT `EVRAK_HAZIR_ALICI`
+  = execution@ (kullanıcı: "ilk etapta sadece execution@; kontrolden sonra asıl alıcılar eklenecek").
+  Asıl alıcılara geçerken: Ayarlar › Rapor Alıcıları'na yeni anahtar (rapor_alicilari check + RAPORLAR listesi).
+- Quality / Fumigation ekliyse mailde uyarı: "müşteriye ait son sevkiyatın bilgileriyle doldurulmuştur. Kontrol
+  edilmeden müşteriyle paylaşılmamalıdır."
+- Mail gitmezse onay geri alınmaz; onaylı satırda yeşil zarf düğmesi (`data-testid="ihracat-evrak-mail"`) tekrar gönderir.
+  "Müşteri Onayladı" düğmesi mail bitene kadar kilitli (çift onay / çift mail yok).
+- Canlı: draft-evrak-mail v8, konsimento-hatirlatma v57 (07.12.2026).

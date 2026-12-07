@@ -107,8 +107,10 @@ export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string;
     ? `${secenek.test ? "[TEST] " : ""}Hatırlatma: konşimento talimatı (MSC web) · ${v.dosya_no || "-"} · ${v.alici_firma || "-"}`
     : `${secenek.test ? "[TEST] " : ""}Konşimento talimatı hazır · ${v.dosya_no || "-"} · ${v.alici_firma || "-"}`;
 
+  // 07.12.2026 (kullanici): "tum konteynerleri sisteme girildi" yerine "Tüm boş ekipmanlar teslim alındı" (kisa kalip:
+  // "IHR-... · MUSTERI · Tüm boş ekipmanlar teslim alındı (5/5).")
   // 17.11.2026: ortak operasyon mail kalibi (operasyon-mail.ts; fatura talimati ve VGM raporu ayni kalip)
-  const girisHtml = `<b>${kacis(v.dosya_no)}</b>${v.alici_firma ? ` · ${kacis(v.alici_firma)}` : ""} dosyasının tüm konteynerleri sisteme girildi (<b>${kont.length}/${o.rezAdedi}</b>). ${msc
+  const girisHtml = `<b>${kacis(v.dosya_no)}</b>${v.alici_firma ? ` · ${kacis(v.alici_firma)}` : ""} · Tüm boş ekipmanlar teslim alındı (<b>${kont.length}/${o.rezAdedi}</b>). ${msc
     ? "Acente <b>MSC</b>: konşimento talimatını <b>MSC web sitesinden</b> giriniz."
     : `Konşimento talimatı sistem bilgileriyle oluşturuldu (<b>${kacis(KONSIMENTO_SABLON_ADI[sablon])}</b>). Kontrol edip acenteye iletebilirsiniz.`}`;
   const uyarilar: OpUyari[] = [];

@@ -15,6 +15,8 @@ export const OP_DUGME = "#283474"; // tema lacivert (dugme, metin)
 export const OP_SEFTALI = "#F4A07C";
 /** 07.12.2026 (kullanici): konsimento ve fatura talimati maillerinde bant ust etiketi "Unex Gida" degil "Unex AI". */
 export const OP_UNEX_AI_ETIKETI = "UNEX AI · İHRACAT OPERASYON";
+/** 07.12.2026 (kullanici): draft evrak seti ve "İhracat Evrakları Hazır" maillerinin bandi. */
+export const OP_UNEX_AI_EVRAK_ETIKETI = "UNEX AI · İHRACAT EVRAKLARI";
 
 export const opKacis = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

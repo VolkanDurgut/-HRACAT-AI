@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { CheckCircle2, Mail, FileType2, FileCheck2, Ship, AlertTriangle, ThumbsUp, FileArchive, Loader2, ShieldCheck, MessageSquareWarning, Clock, X, Archive, Send } from "lucide-react";
 import { draftSetiPlani, draftSetiUret } from "@/lib/draft-evrak-seti";
+import { ihracatEvraklariMailiGonder } from "@/lib/ihracat-evrak-seti";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import { formatDateTR } from "@/lib/cutoff-utils";
 import { indirTaslakOnayPaketi } from "@/lib/taslak-onay-paketi";
@@ -75,6 +76,7 @@ export default function DraftOnayKarti({ dosya, rezervasyonlar, konteynerler, co
   const [onaylaniyor, setOnaylaniyor] = useState(false);
   const [indiriliyor, setIndiriliyor] = useState(false);
   const [setGonderiliyor, setSetGonderiliyor] = useState<string | null>(null);
+  const [evrakGonderiliyor, setEvrakGonderiliyor] = useState<string | null>(null);
   const [musteriOnayiKaydediliyor, setMusteriOnayiKaydediliyor] = useState(false);
   const [mailIsaretleniyor, setMailIsaretleniyor] = useState(false);
   const [revizeModalAcik, setRevizeModalAcik] = useState(false);
@@ -231,6 +233,7 @@ export default function DraftOnayKarti({ dosya, rezervasyonlar, konteynerler, co
   // taslagi musteriye gondermeye hazir oldugunu, digeri musterinin bu taslagi
   // gercekten onayladigini gosterir. Ikisi karistirilmamalidir.
   const handleMusteriOnayiGeldi = async () => {
+    if (musteriOnayiKaydediliyor) return;
     setMusteriOnayiKaydediliyor(true);
     const { data, error } = await supabase
       .from("ihracat_dosyalari")
@@ -242,16 +245,40 @@ export default function DraftOnayKarti({ dosya, rezervasyonlar, konteynerler, co
       .eq("id", dosya.id)
       .eq("company_id", companyId)
       .select("id, durum");
-    setMusteriOnayiKaydediliyor(false);
     const hata = yazmaHatasi(error, data);
     if (hata) {
+      setMusteriOnayiKaydediliyor(false);
       showToast(`Müşteri onayı kaydedilemedi: ${hata}`, "error");
       return;
     }
     // 25.11.2026: onay + yukleme evraklari 4/4 ise veritabani dosyayi otomatik kapatir (Ihracatlar > Kapanan Ihracatlar)
     const kapandi = (data as { durum?: string }[] | null)?.[0]?.durum === "Kapalı";
     showToast(kapandi ? "Müşteri onayı kaydedildi. Yükleme evrakları tamam olduğu için dosya kapatıldı (İhracatlar › Kapanan)." : "Müşteri onayı kaydedildi.", "success");
-    onRefresh();
+    // 07.12.2026: onay kaydedildikten sonra "İhracat Evrakları Hazır" maili (orijinal belgeler ekli; ilk etapta yalniz execution@).
+    // Mail gitmezse onay geri alinmaz; satirdaki "İhracat Evrakları Mail" dugmesiyle tekrar gonderilir.
+    // Dugme mail bitene kadar kilitli kalir (cift onay / cift mail olmasin).
+    try {
+      await handleEvrakMailiGonder();
+    } finally {
+      setMusteriOnayiKaydediliyor(false);
+      onRefresh();
+    }
+  };
+
+  // 07.12.2026: "İhracat Evrakları Hazır" maili (lib/ihracat-evrak-seti.ts; edge draft-evrak-mail tur "orijinal")
+  const handleEvrakMailiGonder = async () => {
+    if (evrakGonderiliyor) return;
+    setEvrakGonderiliyor("Hazırlanıyor…");
+    try {
+      const s = await ihracatEvraklariMailiGonder(dosya, rezervasyonlar, konteynerler, ayarlar, setEvrakGonderiliyor);
+      const ek = s.eklenmeyenler.length ? ` · eklenemeyen: ${s.eklenmeyenler.join("; ")}` : "";
+      showToast(`İhracat evrakları (${s.ek_sayisi} PDF) gönderildi: ${s.alicilar.join(", ")}${ek}`, s.eklenmeyenler.length ? "error" : "success");
+    } catch (err) {
+      console.error("Ihracat evraklari maili hatasi:", err);
+      showToast(`İhracat evrakları maili gönderilemedi: ${err instanceof Error ? err.message : "bilinmeyen hata"}. Satırdaki zarf düğmesiyle tekrar deneyin.`, "error");
+    } finally {
+      setEvrakGonderiliyor(null);
+    }
   };
 
   // Musteri "sunu degistirin" dediginde ekibin not dusup isaretledigi durum.
@@ -575,6 +602,21 @@ export default function DraftOnayKarti({ dosya, rezervasyonlar, konteynerler, co
           >
             {setGonderiliyor ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
           </button>
+          {/* 07.12.2026: musteri onayi alinmis dosyada "İhracat Evrakları Hazır" mailini tekrar gonderme (onayda otomatik gider) */}
+          {musteriOnayiAlindi && (
+            <button
+              type="button"
+              onClick={handleEvrakMailiGonder}
+              disabled={!!evrakGonderiliyor}
+              data-testid="ihracat-evrak-mail"
+              title={evrakGonderiliyor || "İhracat Evrakları Hazır maili (orijinal belgeler PDF ekli · şimdilik yalnız execution@)"}
+              aria-label="İhracat evraklarını mail ile gönder"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg border hover:bg-white/5 disabled:opacity-50 transition-colors shrink-0"
+              style={{ borderColor: CARD_BORDER, color: "#4ADE80" }}
+            >
+              {evrakGonderiliyor ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />}
+            </button>
+          )}
 
           {arsiv && <span className="text-[10px]" style={{ color: TEXT_MUTED }}>Salt görüntüleme</span>}
 

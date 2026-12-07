@@ -2,7 +2,7 @@
  * SIPARIS LISTESI + YUKLEME PLANI - veri erisimi (11.11.2026).
  * Okuma: siparis_listesi() / yukleme_plani() RPC ("proformalar" veya "analiz" yetkisi).
  * Yazma: on odeme isareti - siparis_on_odeme_isaretle; Excel aktarimlari - yukleme_plani_aktar /
- * siparis_listesi_aktar (hepsi "proformalar" yetkisi).
+ * siparis_listesi_aktar (hepsi "proformalar" yetkisi). 08.12.2026: + yukleme_plani_rez_onizle (kart onizlemesi).
  */
 import { dagitimOku, type OnOdemeDagitimi } from "@/lib/on-odeme";
 import { odemeAlindiMi } from "@/lib/odeme-takibi";
@@ -11,6 +11,7 @@ import type { BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 import { supabase } from "@/lib/supabase";
 import { planNormalize, siparisNormalize, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
 import { aktarimSatiri, type PlanExcelSatiri, type PlanMevcut } from "@/lib/siparis/plan-excel";
+import { aktarSonucuNormalize, rezOnizlemeNormalize, type PlanAktarSonucu, type RezOnizleme } from "@/lib/siparis/plan-rezervasyon-senkron";
 import type { SiparisAktarimSatiri, SiparisMevcut, SiparisSistemBilgisi } from "@/lib/siparis/siparis-excel";
 
 export async function siparisListesiOku(): Promise<SiparisSatiri[]> {
@@ -69,10 +70,23 @@ export async function planKayitlariOku(): Promise<PlanMevcut[]> {
   return sonuc;
 }
 
-export async function planAktar(dosyaAdi: string, satirlar: PlanExcelSatiri[]): Promise<{ eklenen: number; guncellenen: number; ayni: number }> {
-  const { data, error } = await supabase.rpc("yukleme_plani_aktar", { p_dosya_adi: dosyaAdi.slice(0, 200), p_satirlar: satirlar.map(aktarimSatiri) });
+/**
+ * 08.12.2026: aktarim plan esas rezervasyon kartlarini da yazar (yukleme_plani_aktar; kural plan_rez_hedefi_ic).
+ * rezHaric: onizlemede "karta yazma" denilen booking'ler.
+ */
+export async function planAktar(dosyaAdi: string, satirlar: PlanExcelSatiri[], rezHaric: string[] = []): Promise<PlanAktarSonucu> {
+  const { data, error } = await supabase.rpc("yukleme_plani_aktar", {
+    p_dosya_adi: dosyaAdi.slice(0, 200), p_satirlar: satirlar.map(aktarimSatiri), p_rez_haric: rezHaric.slice(0, 2000),
+  });
   if (error) throw new Error(error.message);
-  return data as { eklenen: number; guncellenen: number; ayni: number };
+  return aktarSonucuNormalize(data);
+}
+
+/** 08.12.2026 onizleme: Excel satirlarinin rezervasyon karti karsiligi (yazmaz; yukleme_plani_rez_onizle). */
+export async function planRezOnizle(satirlar: PlanExcelSatiri[]): Promise<RezOnizleme[]> {
+  const { data, error } = await supabase.rpc("yukleme_plani_rez_onizle", { p_satirlar: satirlar.map(aktarimSatiri) });
+  if (error) throw new Error(error.message);
+  return rezOnizlemeNormalize(data);
 }
 
 /** Siparis listesi Excel aktarimi onizlemesi icin siparis_defteri kayitlari (RLS: "proformalar" veya "analiz"). */

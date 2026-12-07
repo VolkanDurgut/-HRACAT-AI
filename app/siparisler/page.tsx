@@ -35,6 +35,9 @@ import { adresiGuncelle, adresParametresi } from "@/lib/url-durumu";
 import { sonNavlunTeklifleriOku } from "@/lib/navlun/veri";
 import { SiparisEslestirFormu } from "@/components/siparis-eslestir";
 import { PlanExcelAktar } from "@/components/plan-excel-aktar";
+import { NavlunBekleyenPaneli } from "@/components/siparis/navlun-bekleyen";
+import { navlunBekleyenleriOku, planNavlunKaydet } from "@/lib/siparis/navlun-veri";
+import type { NavlunBekleyen } from "@/lib/siparis/plan-rezervasyon-senkron";
 import { SiparisExcelAktar } from "@/components/siparis-excel-aktar";
 import { SiparisFormlari } from "@/components/siparis-formlari";
 import { ACCENT, CARD_BG, CARD_BORDER, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
@@ -628,6 +631,8 @@ function SiparisIcerik() {
   const [tamamlanacak, setTamamlanacak] = useState<SiparisSatiri | null>(null);
   // "BL eksik" karti seridi acar (bu satirlar Excel'de yesil ama BL'siz; planda eski haftalarda kalir)
   const [eslesmeyenAcik, setEslesmeyenAcik] = useState<boolean | null>(null);
+  // 08.12.2026 Yukleme Plani ustu "Navlun girisi bekleyen" (yalniz proformalar yetkisi okur; okunamazsa panel gorunmez)
+  const [navlunBekleyen, setNavlunBekleyen] = useState<NavlunBekleyen[] | null>(null);
   const bugun = bugunIst();
 
   const yukle = useCallback(async () => {
@@ -640,9 +645,10 @@ function SiparisIcerik() {
         .catch(() => setKaynakUyari([]));
       eslesmeyenleriOku().then(setEslesmeyen).catch(() => setEslesmeyen([]));
       bakiyeDurumuOku().then(setBakiye).catch(() => setBakiye(undefined));
+      if (isaretleyebilir) navlunBekleyenleriOku().then(setNavlunBekleyen).catch(() => setNavlunBekleyen(null));
     } catch (e) { setHata(e instanceof Error ? e.message : "Veri okunamadı."); }
     finally { setYukleniyor(false); }
-  }, [setSiparisler, setPlan, setKaynakUyari, setEslesmeyen, setBakiye]);
+  }, [setSiparisler, setPlan, setKaynakUyari, setEslesmeyen, setBakiye, isaretleyebilir]);
   useEffect(() => { if (yetkili) yukle(); }, [yetkili, yukle]);
   const sevkiyatParametresiIslendi = useRef(false);
   useEffect(() => {
@@ -734,6 +740,22 @@ function SiparisIcerik() {
     setNavlunTeklifleri(await sonNavlunTeklifleriOku());
     setBilgi(r.degisti ? "Navlun teklifi güncellendi; navlun değerlendirmesi yeniden hesaplanıyor." : "Teklifte değişiklik yok.");
   };
+  // 08.12.2026 navlun girisi (plan + varsa dosyanin navlun / lokal masrafi)
+  const navlunKaydetFn = async (n: NavlunBekleyen, navlun: number, lokal: number, para: string) => {
+    const r = await planNavlunKaydet(n.plan_id, navlun, lokal, para);
+    setHata(null);
+    setBilgi(`${r.booking_no || n.booking_no}${r.dosya_no ? ` (${r.dosya_no})` : ""}: navlun ${navlun.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${r.para} / kont., lokal ${lokal.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} kaydedildi.`);
+    setNavlunBekleyen((l) => (l ? l.filter((x) => x.plan_id !== n.plan_id) : l));
+    yukle();
+  };
+  // Bildirim mailindeki baglanti (/siparisler?sekme=plan#navlun-bekleyen): panel gelince bir kez kaydirilir
+  const navlunKaydirildi = useRef(false);
+  useEffect(() => {
+    if (navlunKaydirildi.current || sekme !== "plan" || !navlunBekleyen?.length || typeof window === "undefined") return;
+    if (window.location.hash !== "#navlun-bekleyen") return;
+    navlunKaydirildi.current = true;
+    window.setTimeout(() => document.getElementById("navlun-bekleyen")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }, [sekme, navlunBekleyen]);
   const rezKaydedildi = (mesaj: string, tur: "success" | "error") => {
     setRezPencere(null);
     if (tur === "success") { setHata(null); setBilgi(mesaj); } else { setBilgi(null); setHata(mesaj); }
@@ -964,6 +986,7 @@ function SiparisIcerik() {
               {aktarAcik && (
                 <PlanExcelAktar onKapat={() => setAktarAcik(false)} onAktarildi={(m) => { setAktarAcik(false); setBilgi(m); setPlanTum(true); yukle(); }} />
               )}
+              <NavlunBekleyenPaneli satirlar={navlunBekleyen} teklifler={navlunTeklifleri} yetkili={isaretleyebilir} onKaydet={navlunKaydetFn} />
               <RezervasyonBekleyenPaneli satirlar={bekleyenPlan} siparisler={siparisler} kalanlar={kalanlar} teklifler={navlunTeklifleri}
                 durumlar={bekleyenDurumlari} bugun={bugun} yetkili={isaretleyebilir}
                 onRezervasyonGir={isaretleyebilir ? setRezPencere : undefined} onTeklifDuzelt={isaretleyebilir ? teklifDuzeltFn : undefined}

@@ -38,6 +38,8 @@ export type OperasyonMail = {
   girisHtml?: string | null;
   /** Bilgi tablosu: [etiket (duz), deger HTML (cagiran kacislar)] */
   bilgiler?: [string, string][];
+  /** 08.12.2026: bilgi tablosundan sonra serbest HTML (cagiran kacislar; or. navlun girisi bekleyen liste tablosu) */
+  ekHtml?: string | null;
   uyarilar?: OpUyari[];
   dugmeler?: OpDugme[];
   /** Dugmelerin altindaki kucuk not (HTML) */
@@ -89,7 +91,7 @@ export function operasyonMailHtml(m: OperasyonMail): string {
 </tr></table></td></tr>
 ${test}
 <tr><td style="padding:24px 28px;">${hitap}${giris}
-${bilgi}${uyari}${dugmeler}
+${bilgi}${m.ekHtml || ""}${uyari}${dugmeler}
 ${dugmeNotu}${altNot}</td></tr>
 </table></td></tr></table></body></html>`;
 }

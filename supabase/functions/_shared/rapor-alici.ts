@@ -17,7 +17,9 @@ export type RaporTuru =
   // 23.11.2026 export'a urun speki onayi bekleyen yuklemeler (onay sayfasi)
   | "siparis_formu_spek"
   // 03.12.2026 ic piyasa siparis raporu (Excel + ozet PDF; edge ic-siparis-rapor; kurulumda canli degil)
-  | "ic_siparis";
+  | "ic_siparis"
+  // 08.12.2026 yukleme plani aktariminda navlun girisi bekleyenler (edge navlun-giris-bildirim; kurulumda canli degil)
+  | "navlun_giris";
 /** canli: canli VE en az bir alici. canliIsaret: yalniz anahtar (alicisi raporun kendisinden gelen musteri durum raporu icin). */
 export type RaporAyari = { canli: boolean; canliIsaret: boolean; alicilar: string[]; cc: string[]; kaynak: "ayar" | "secret" };
 

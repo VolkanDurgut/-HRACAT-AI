@@ -1784,3 +1784,11 @@ mesensei282@gmail.com, kullanıcı onayıyla canlı) · 6 Basic plan (ücret tey
   İstemci `lib/etd-excel.ts` `eta_hat` → `etaHat` listesi (önizlemede "Hapag-Lloyd'dan otomatik gelen ETA", uygulanmaz);
   kural tek yer `lib/hat-takip/eta-uyari.ts hatEtaOtomatik` (sunucu ile aynı).
 - 28.11.2026 14:34 "ETD-ETA 28.11.2026.xlsm" (koruma öncesi) 37983286'nın ETA'sını 05.12 → 01.12 yapmıştı; senkron düzeltir.
+
+## Konşimento ve fatura talimatı maillerinde "UNEX AI" bandı (07.12.2026)
+- Kullanıcı: "Gönderilen konşimento talimatları ve fatura talimatları UNEX AI başlıklı olmalı."
+- Bant üst etiketi `OP_UNEX_AI_ETIKETI` = "UNEX AI · İHRACAT OPERASYON" (`_shared/operasyon-mail.ts`); `khMail` ve
+  `talimatMailiHtml` bunu kullanır. Fatura mailinde şirket adı artık etikete yazılmaz (`sirketAdi` parametresi
+  geriye uyum için duruyor). Shipper bloğu (KH_SHIPPER) yasal unvan olduğu için "UNEX GIDA" kalır.
+- Ortak varsayılan ("UNEX GIDA · İHRACAT OPERASYON") VGM raporu ve draft evrak mailinde değişmedi.
+- Canlı: edge konsimento-hatirlatma v56, fatura-onay v41 (07.12.2026). Duman testi: ayar 200, yetkisiz gonder 401.

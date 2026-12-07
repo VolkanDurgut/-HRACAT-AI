@@ -12,7 +12,7 @@
  *   konuya "BİRLEŞİK FATURA (N DOSYA)" eklenir, mailde dosya listesi yazar. PDF sayfasi grubun tek talimatini uretir.
  */
 import { RAPOR_URL, esc } from "./rapor-kabugu.ts";
-import { operasyonMailHtml } from "./operasyon-mail.ts";
+import { OP_UNEX_AI_ETIKETI, operasyonMailHtml } from "./operasyon-mail.ts";
 import { varisLimaniUlkeli } from "./ulke-bul.ts";
 
 export type OnayDosyasi = {
@@ -72,7 +72,7 @@ export function talimatMailiHtml(o: OnayOzeti, kayitId: string, sirketAdi: strin
   else if (d.dosya_no) bilgiler.push(["Dosya", esc(d.dosya_no)]);
   const html = operasyonMailHtml({
     site: RAPOR_URL,
-    ustEtiket: `${(sirketAdi || "Unex Gıda").toLocaleUpperCase("tr-TR")} · İHRACAT OPERASYON`,
+    ustEtiket: OP_UNEX_AI_ETIKETI, // 07.12.2026: sirket adi yerine Unex AI (sirketAdi parametresi geriye uyum icin duruyor)
     baslik: grup ? "Birleşik fatura talimatı hazır" : "Fatura talimatı hazır",
     hitap: "Harun Bey merhaba,",
     girisHtml: grup

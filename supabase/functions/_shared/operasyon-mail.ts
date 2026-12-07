@@ -13,6 +13,8 @@
 export const OP_LACIVERT = "#1B2352"; // bant
 export const OP_DUGME = "#283474"; // tema lacivert (dugme, metin)
 export const OP_SEFTALI = "#F4A07C";
+/** 07.12.2026 (kullanici): konsimento ve fatura talimati maillerinde bant ust etiketi "Unex Gida" degil "Unex AI". */
+export const OP_UNEX_AI_ETIKETI = "UNEX AI · İHRACAT OPERASYON";
 
 export const opKacis = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

@@ -43,7 +43,7 @@ test("mail: HTML kacisi (musteri adinda < > & \")", () => {
   const m = talimatMailiHtml(o, ID, "Unex <Gıda>");
   assert.ok(m.html.includes("A&amp;B &lt;Trading&gt; &quot;Co&quot;"));
   assert.ok(!m.html.includes("<Trading>"));
-  // 20.11.2026: alt notta sirket adi yerine "UNEX-AI"; sirket adi ust etikette (buyuk harf) kacisli
-  assert.ok(m.html.includes("UNEX &lt;GIDA&gt;"));
+  // 07.12.2026: ust etiket sabit "UNEX AI · İHRACAT OPERASYON"; sirket adi mailde hic gecmez
+  assert.ok(m.html.includes("UNEX AI · İHRACAT OPERASYON") && !m.html.includes("GIDA"));
   assert.ok(!m.html.includes("<Gıda>") && !m.html.includes("<GIDA>"));
 });

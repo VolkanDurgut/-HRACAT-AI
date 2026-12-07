@@ -30,7 +30,7 @@ test("fatura talimati ayni kalipta: hitap, bilgi tablosu, PDF + dosya dugmesi", 
   const { konu, html } = talimatMailiHtml(o, "k1", "Unex Gıda");
   assert.equal(konu, "FATURA VE BEYANNAME TALİMATI HAKKINDA // ORNEK ALICI // 2 * 20 DC // PORT A");
   kalipVar(html, "Fatura talimatı hazır");
-  assert.ok(html.includes("UNEX GIDA · İHRACAT OPERASYON"));
+  assert.ok(html.includes("UNEX AI · İHRACAT OPERASYON") && !html.includes("UNEX GIDA ·"));
   assert.ok(html.includes("Harun Bey merhaba,") && html.includes("<b>2 * 20 DC</b>") && html.includes("IHR-2026-0001"));
   assert.ok(html.includes("/fatura-onay?id=k1&amp;indir=1") && html.includes("Fatura Talimatını İndir (PDF)") && html.includes("/dosya/d1?tab=evraklar"));
 });
@@ -46,6 +46,7 @@ test("konsimento talimati kalibi korunur: uyarilar ve dugmeler", () => {
   const { konu, html } = khMail(v, { test: true, gercekAlici: "a@ornek.test", gercekCc: [], tetik: "otomatik" });
   assert.ok(konu.startsWith("[TEST] Konşimento talimatı hazır"));
   kalipVar(html, "Konşimento talimatı hazır");
+  assert.ok(html.includes("UNEX AI · İHRACAT OPERASYON") && !html.includes("UNEX GIDA ·"));
   assert.ok(html.includes("(<b>2/2</b>)") && html.includes("Consignee / notify eksik.") && html.includes("05.01.2099 12:00"));
   assert.ok(html.includes("Talimatı Gör") && html.includes("Dosyayı aç") && html.includes("TEST · Bu e-posta yalnızca test adresine"));
 });

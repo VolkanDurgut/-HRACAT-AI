@@ -15,7 +15,7 @@
 import { ambalajTurkce, navlunAliciyaAitMi } from "./ihracat-ortak.ts";
 import { KH_SITE } from "./konsimento-hatirlatma-sabitler.ts";
 import { konsimentoSablonuBul, KONSIMENTO_SABLON_ADI } from "./konsimento-sablon.ts";
-import { operasyonMailHtml, type OpUyari } from "./operasyon-mail.ts";
+import { OP_UNEX_AI_ETIKETI, operasyonMailHtml, type OpUyari } from "./operasyon-mail.ts";
 export * from "./konsimento-hatirlatma-sabitler.ts";
 
 /** Talimattaki YUKLEYICI (shipper) blogu - kullanicinin ornek formlarindan, sabit. */
@@ -119,6 +119,7 @@ export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string;
   const talimatAdres = `${KH_SITE}/belge/konsimento?d=${v.dosya_id}`;
   const html = operasyonMailHtml({
     site: KH_SITE,
+    ustEtiket: OP_UNEX_AI_ETIKETI,
     baslik: msc ? "Hatırlatma · Konşimento talimatı" : "Konşimento talimatı hazır",
     testMetni: secenek.test ? `TEST · Bu e-posta yalnızca test adresine gönderildi. Canlıda alıcı: ${secenek.gercekAlici} · CC: ${secenek.gercekCc.join(", ")}` : null,
     girisHtml,

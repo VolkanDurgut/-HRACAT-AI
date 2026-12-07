@@ -10,8 +10,7 @@
  * Aksiyon kurali Yukleme Plani paneliyle ayni (lib/siparis/plan-bekleyen.ts bekleyenAksiyonu): rezervasyonsuz acik dosya
  * -> Rezervasyon ekle; siparis takibi -> Sevkiyat ac; sistem proformasi -> Dosya ac (?otomatik=1); yoksa Proforma yukle.
  */
-import { bekleyenAksiyonu, type BekleyenAksiyon, type BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
-import { bookingAdresEki } from "@/lib/siparis-devam";
+import { bekleyenAksiyonu, bookingEkliAksiyon, type BekleyenAksiyon, type BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 
 export type IsEmriTuru = "rezervasyonlu" | "on_odeme";
 
@@ -63,9 +62,9 @@ export function isEmriNormalle(r: Record<string, unknown>): IsEmri | null {
  * bookingKarari). On odeme satirinda booking yok -> adres aynen.
  */
 export function bookingliAksiyon(s: IsEmri, a: BekleyenAksiyon): BekleyenAksiyon {
-  if (s.tur !== "rezervasyonlu" || (a.tur !== "dosya_ac" && a.tur !== "sevkiyat")) return a;
-  const ek = bookingAdresEki(s.booking_no, s.konteyner);
-  return ek ? { ...a, href: a.href + ek } : a;
+  if (s.tur !== "rezervasyonlu") return a;
+  // 08.12.2026: acik dosyanin "Rezervasyon ekle"si de booking'le ("Karta yaz"; dosya sayfasi kartı yukleme planindan yazar)
+  return bookingEkliAksiyon(a, s.booking_no, s.konteyner);
 }
 
 /** RPC cevabi -> aksiyonlu satirlar; rezervasyonlu: talimat cut-off (yoksa ETD) en yakin ustte; on odeme: en eski ustte. */

@@ -119,8 +119,23 @@ export function planBookingAksiyonu(
   if (p.kaynak !== "excel" || !(p.booking_no || "").trim() || p.dosya_no || !p.proforma_no || !d) return null;
   const a = bekleyenAksiyonu(d, p.proforma_no);
   if (a.tur === "proforma_yukle") return null;
-  const ek = bookingAdresEki(p.booking_no, p.konteyner);
-  return ek ? { ...a, href: a.href + ek } : a;
+  return bookingEkliAksiyon(a, p.booking_no, p.konteyner);
+}
+
+/**
+ * Aksiyona booking no + konteyner eklenir (?booking=&fcl=). 08.12.2026 (kullanici: "Rezervasyonu girilen ana panelde is emri
+ * otomatik aktif hale gelmeli; hazir sevkiyat acilabilir halde olmali"): acik dosyanin "Rezervasyon ekle"si de booking'le
+ * gider -> dosya sayfasi rezervasyonu yukleme planindan karta yazar (plan_rezervasyonu_karta_yaz); dugme "Karta yaz".
+ */
+export function bookingEkliAksiyon(a: BekleyenAksiyon, bookingNo: string | null, konteyner: number | null): BekleyenAksiyon {
+  if (a.tur === "proforma_yukle") return a;
+  const ek = bookingAdresEki(bookingNo, konteyner);
+  if (!ek) return a;
+  if (a.tur === "rezervasyon") {
+    const dosyaNo = a.aciklama.split(" açık")[0];
+    return { ...a, etiket: "Karta yaz", href: a.href + ek, aciklama: `${dosyaNo} açık; booking yükleme planından karta yazılır` };
+  }
+  return { ...a, href: a.href + ek };
 }
 
 const trTarih = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;

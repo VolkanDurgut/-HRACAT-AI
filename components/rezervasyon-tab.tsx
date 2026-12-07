@@ -9,6 +9,7 @@ import { Trash2, Plus, Package, Check, X, CheckCircle2 } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 import { navlunAliciyaAitMi } from "@/lib/teslim-sekli";
 import { RezervasyonOnerisi } from "@/components/rezervasyon-onerisi";
+import { planRezervasyonuKartaYaz } from "@/lib/rezervasyon/plan-veri";
 import {
   emptyForm, formatSaatInput, buildFormFromRez, buildPayload, buildDosyaPayload, validateForm, syncDevamEdenDosyaTutari, ikincilAdimMesaji,
 } from "@/lib/rezervasyon/kayit";
@@ -379,21 +380,42 @@ export default function RezervasyonTab({ dosyaId, dosya, rezervasyonlar, onRefre
   };
 
   // 03.12.2026: booking'le gelen yeni sevkiyat dosyasi -> form bir kez booking hazir acilir (rezervasyonu yoksa)
+  // 08.12.2026 (kullanici: "Rezervasyonu girilen ana panelde is emri otomatik aktif hale gelmeli. Hazir sevkiyat acilabilir halde
+  // olmali"): once kart yukleme planindan yazilir (plan_rezervasyonu_karta_yaz; Excel aktarimiyla ayni kural) + siparis takibi
+  // tutar senkronu (kartla ayni adim). Yazilamazsa (planda yok / eksik) eski davranis: booking'li form acilir.
   const oneriAcildi = useRef(false);
   useEffect(() => {
     if (oneriAcildi.current || !onerilenBooking || rezervasyonlar.length > 0) return;
     oneriAcildi.current = true;
-    setNewForm({
-      ...emptyForm,
-      navlun_tutari: dosya.navlun_tutari?.toString() || "",
-      lokal_masraf_tutari: dosya.lokal_masraf_tutari?.toString() || "",
-      varis_limani: dosya.varis_limani || "",
-      booking_no: onerilenBooking.no.toUpperCase(),
-      konteyner_adedi: onerilenBooking.fcl,
-    });
-    setNewErrors({});
-    setShowNewForm(true);
-  }, [onerilenBooking, rezervasyonlar.length, dosya]);
+    const formuAc = () => {
+      setNewForm({
+        ...emptyForm,
+        navlun_tutari: dosya.navlun_tutari?.toString() || "",
+        lokal_masraf_tutari: dosya.lokal_masraf_tutari?.toString() || "",
+        varis_limani: dosya.varis_limani || "",
+        booking_no: onerilenBooking.no.toUpperCase(),
+        konteyner_adedi: onerilenBooking.fcl,
+      });
+      setNewErrors({});
+      setShowNewForm(true);
+    };
+    if (!isDosyaAcik(dosya)) { formuAc(); return; }
+    (async () => {
+      try {
+        const r = await planRezervasyonuKartaYaz(dosyaId, onerilenBooking.no);
+        if (r.yazildi) {
+          const tutar = await syncDevamEdenDosyaTutari(dosyaId, companyId).catch(() => ({ basarili: false, uyari: null }));
+          const sonuc = ikincilAdimMesaji(null, tutar, `Rezervasyon (${onerilenBooking.no.toUpperCase()}) yükleme planından karta yazıldı.`);
+          showToast(sonuc.mesaj, sonuc.tur);
+          onRefresh();
+          return;
+        }
+      } catch {
+        // yetki / ag hatasi: form ile devam
+      }
+      formuAc();
+    })();
+  }, [onerilenBooking, rezervasyonlar.length, dosya, dosyaId, companyId, onRefresh, showToast]);
 
   const handleSaveNew = async () => {
     const e = validateForm(newForm, navlunAliciyaAitMi(dosya.teslim_sekli));

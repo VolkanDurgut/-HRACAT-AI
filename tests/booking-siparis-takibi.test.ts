@@ -84,13 +84,18 @@ const rezSatir = (ek: Partial<IsEmri> = {}): IsEmri => ({
   ardiyesiz_giris: null, talimat_cutoff: null, beyan_cutoff: null, etd: null, gemi: null, sefer: null, on_odeme_tarihi: null, ...ek,
 });
 
-test("bookingliAksiyon: Dosya ac / Sevkiyat ac booking eki alir; diger aksiyonlar ve on odeme aynen", () => {
+test("bookingliAksiyon: Dosya ac / Sevkiyat ac / Karta yaz booking eki alir; on odeme aynen", () => {
   const dosya = { tur: "dosya_ac" as const, etiket: "Dosya aç", href: "/yeni-dosya?proforma=p-1&otomatik=1", aciklama: "" };
   const sevk = { tur: "sevkiyat" as const, etiket: "Sevkiyat aç", href: "/siparisler?sevkiyat=DEMOOMG091126", aciklama: "" };
-  const rez = { tur: "rezervasyon" as const, etiket: "Rezervasyon ekle", href: "/dosya/f-1?tab=rezervasyon&action=new", aciklama: "" };
+  const rez = { tur: "rezervasyon" as const, etiket: "Rezervasyon ekle", href: "/dosya/f-1?tab=rezervasyon&action=new", aciklama: "IHR-DEMO-1 açık, rezervasyonu yok" };
   assert.equal(bookingliAksiyon(rezSatir(), dosya).href, "/yeni-dosya?proforma=p-1&otomatik=1&booking=DEMOBK1&fcl=10");
   assert.equal(bookingliAksiyon(rezSatir(), sevk).href, "/siparisler?sevkiyat=DEMOOMG091126&booking=DEMOBK1&fcl=10");
-  assert.equal(bookingliAksiyon(rezSatir(), rez).href, rez.href);
+  // 08.12.2026: acik dosya -> "Karta yaz" (booking'le; dosya sayfasi karti yukleme planindan yazar)
+  const k = bookingliAksiyon(rezSatir(), rez);
+  assert.equal(k.href, "/dosya/f-1?tab=rezervasyon&action=new&booking=DEMOBK1&fcl=10");
+  assert.equal(k.etiket, "Karta yaz");
+  assert.equal(k.aciklama, "IHR-DEMO-1 açık; booking yükleme planından karta yazılır");
+  assert.equal(bookingliAksiyon(rezSatir({ booking_no: null }), rez).href, rez.href);
   assert.equal(bookingliAksiyon(rezSatir({ tur: "on_odeme" }), dosya).href, dosya.href);
   assert.equal(bookingliAksiyon(rezSatir({ konteyner: null }), dosya).href, dosya.href);
 });

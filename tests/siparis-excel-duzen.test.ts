@@ -69,7 +69,7 @@ test("hucrede satir sonu yok; sabit satir yuksekligi; baslik 30, bant 22, veri 1
   // veri satirlarinda metin hucresi kaydirmaz (wrapText yalniz baslikta)
   const stil = xlsxParcalari([sayfa]).find((x) => x.yol === "xl/styles.xml")!.icerik;
   const xf = stil.match(/<cellXfs[\s\S]*<\/cellXfs>/)![0].match(/<xf [\s\S]*?(?:\/>|<\/xf>)/g)!;
-  assert.equal(xf.length, 134); // 08.12.2026 +34 navlun sablonu stili (100..133); siparis stilleri 75..99 degismedi
+  assert.equal(xf.length, 154); // 08.12.2026 +34 navlun sablonu stili (100..133) + 20 para birimli siparis stili (134..153); 75..99 degismedi
   assert.match(xf[XS.slBaslik], /wrapText="1"/);
   for (let i = 75; i < 100; i++) assert.doesNotMatch(xf[i], /wrapText/);
   assert.match(xf[slStil("yesil", "metin")], /fillId="17"/);
@@ -84,7 +84,7 @@ test("bolumler bantli; sistem satiri ETD'sine gore yerlesir; durum ayni tonla", 
   assert.equal(sayfa.satirlar[2][0]?.s, slStil("yesil", "metin"));
   assert.equal(sayfa.satirlar[5][0]?.s, slStil("mavi", "metin"));
   assert.ok(a.some((x) => x.startsWith("ÖN ÖDEMESİ ALINMIŞ")));
-  assert.ok(sayfa.birlestir?.includes("A2:P2"));
+  assert.ok(sayfa.birlestir?.includes("A2:N2"));
   // ETD'siz sistem satiri sonda
   const l = etdIleYerlestir([
     s({ anahtar: "1", sira: 1, durum: "sevk_edildi", etd: "2026-01-01" }),

@@ -79,7 +79,7 @@ test("siparis excel: baslik sabit + filtre + basili baslik; acilis ilk sevk edil
   // 02.12.2026: ust bolumun de bandi var (baslik 1, bant 2, sevk 3-4)
   assert.equal(sayfa.baslangic, "A5", "baslik + bant + 2 sevk edilen -> ilk rezervasyonlu satir 5");
   assert.equal(sayfa.yazdirBaslik, "1:1");
-  assert.match(sayfa.filtre || "", /^A1:P\d+$/);
+  assert.match(sayfa.filtre || "", /^A1:N\d+$/);
   const hepsiSevk = siparisSayfasi([s(1, "sevk_edildi"), s(2, "on_odeme_alindi")]);
   assert.equal(hepsiSevk.baslangic, "A5", "sevk edilmemis rezervasyon yoksa ilk ara bolum basligi (baslik, bant, sevk, ara, bant)");
   const p = (i: number, etd: string | null, kaynak = "plan") => planNormalize({ anahtar: `p${i}`, kaynak, musteri: `M${i}`, konteyner: 2, etd, booking_no: kaynak === "plan" ? `B${i}` : null });
@@ -88,9 +88,9 @@ test("siparis excel: baslik sabit + filtre + basili baslik; acilis ilk sevk edil
   const xml = xlsxParcalari([sayfa, plan]);
   const s1 = xml.find((x) => x.yol === "xl/worksheets/sheet1.xml")!.icerik;
   assert.match(s1, /<pane ySplit="1" topLeftCell="A5" activePane="bottomLeft" state="frozen"\/><selection pane="bottomLeft" activeCell="A5" sqref="A5"\/>/);
-  assert.match(s1, /<\/sheetData><autoFilter ref="A1:P\d+"\/><mergeCells/);
+  assert.match(s1, /<\/sheetData><autoFilter ref="A1:N\d+"\/><mergeCells/);
   const wb = xml.find((x) => x.yol === "xl/workbook.xml")!.icerik;
-  assert.match(wb, /<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Sipariş Listesi'!\$A\$1:\$P\$\d+<\/definedName>/);
+  assert.match(wb, /<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Sipariş Listesi'!\$A\$1:\$N\$\d+<\/definedName>/);
   assert.match(wb, /<definedName name="_xlnm.Print_Titles" localSheetId="0">'Sipariş Listesi'!\$1:\$1<\/definedName>/);
   assert.match(xml.find((x) => x.yol === "xl/worksheets/sheet2.xml")!.icerik, /topLeftCell="A\d+"><selection activeCell=/);
 });

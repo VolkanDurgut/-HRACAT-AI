@@ -146,16 +146,22 @@ test("kalan odeme: on odeme baska para biriminde -> hesaplanmaz", () => {
   assert.match(k.get("excel:e")!.not || "", /EUR/);
 });
 
-test("Excel indir: kalanlar verilirse sona Ön Ödeme Payı + Kalan Ödeme; verilmezse eskisi gibi 16 sutun", () => {
-  const liste = [ss("excel:a", "DEMOAQI051126", "on_odeme_alindi", 20000, { on_odeme_tutar: 6000, on_odeme_para: "USD", firma: "DEMO", miktar_mt: 50 })];
+test("Excel indir (08.12.2026): tek On Odeme sutunu (sayi) + Kalan Ödeme = Tutar - On Odeme formulu; verilmezse 14 sutun", () => {
+  const liste = [ss("excel:a", "DEMOAQI051126", "on_odeme_alindi", 20000, { on_odeme_tutar: 6000, on_odeme_para: "USD", firma: "DEMO", miktar_mt: 50, birim_fiyat: 400 })];
   const eski = siparisSayfasi(liste);
-  assert.equal(eski.satirlar[0]!.length, 16);
+  assert.equal(eski.satirlar[0]!.length, 14);
   const yeni = siparisSayfasi(liste, "Sipariş Listesi", kalanOdemeleri(liste));
   const baslik = yeni.satirlar[0]!.map((h) => (h as { v: unknown }).v);
-  assert.deepEqual(baslik.slice(-2), ["Ön Ödeme Payı", "Kalan Ödeme"]);
-  const veri = yeni.satirlar.find((r) => r && (r[0] as { v: unknown } | null)?.v === "DEMOAQI051126")!;
-  assert.deepEqual(veri.slice(-2).map((h) => (h as { v: unknown }).v), [6000, 14000]);
-  assert.ok((yeni.birlestir || []).every((b) => b.includes(":R")), "bolum basligi birlestirmesi yeni son sutuna kadar");
+  assert.equal(baslik.length, 15);
+  assert.deepEqual([baslik[11], baslik[14]], ["Ön Ödeme", "Kalan Ödeme"]);
+  assert.ok(!baslik.includes("Ön Ödeme Payı") && !baslik.includes("BL NO") && !baslik.includes("Dosya No"));
+  const i = yeni.satirlar.findIndex((r) => r && (r[0] as { v: unknown } | null)?.v === "DEMOAQI051126");
+  const veri = yeni.satirlar[i] as { v: unknown; f?: string }[];
+  assert.equal(veri[5].f, `D${i + 1}*E${i + 1}`);
+  assert.equal(veri[11].v, 6000);
+  assert.match(veri[14].f || "", new RegExp(`^IF\\(AND\\(ISNUMBER\\(F${i + 1}\\),ISNUMBER\\(L${i + 1}\\)\\),F${i + 1}-L${i + 1},`));
+  assert.equal(veri[14].v, 14000);
+  assert.ok((yeni.birlestir || []).every((b) => b.includes(":O")), "bolum basligi birlestirmesi yeni son sutuna kadar");
 });
 
 // ------------------------------------------------------------------ 3) Excel "Bakiye" sutunu

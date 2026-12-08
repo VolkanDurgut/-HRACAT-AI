@@ -96,6 +96,8 @@ export type PlanSatiri = {
  */
 export const KISMI_ISARET = "kısmi";
 export const BOLUNMUS_ISARET = "bölünmüş";
+/** 08.12.2026 Excel'de ayni proforma + musteri + urun + birim fiyatli bekleyen satirlar tek satir (geri aktarimda adet yazilmaz) */
+export const BIRLESIK_ISARET = "birleşik";
 export const turetilmisSatir = (anahtar: string) => anahtar.includes("#");
 /** "rez" booking'li kisim, "kalan" rezervasyonsuz kalan, "ana" bolunmus siparisin ana satiri, null bolunmemis */
 export function bolumTuru(anahtar: string, anahtarlar: ReadonlySet<string>): "rez" | "kalan" | "ana" | null {
@@ -194,11 +196,17 @@ export function etdIleYerlestir(liste: SiparisSatiri[]): SiparisSatiri[] {
   return sonuc;
 }
 
+const sevkEdildiMi = (s: SiparisSatiri) => s.durum === "sevk_edildi" || s.durum === "bl_eksik";
+/** Siralamayi bozmadan: sevk edilenler (yesil) once, rezervasyonlular sonra */
+export const sevkOnce = (l: SiparisSatiri[]) => [...l.filter(sevkEdildiMi), ...l.filter((s) => !sevkEdildiMi(s))];
+
 /** Bolumlere ayir (her bolum siparisSirala ile: eski -> yeni, en guncel en altta; rezervasyon bolumunde etdIleYerlestir). */
 export function siparisBolumleri(liste: SiparisSatiri[]): BolumOzeti[] {
   return BOLUM_SIRASI.map((bolum) => {
     const bolumun = liste.filter((s) => siparisBolumu(s.durum) === bolum);
-    const satirlar = bolum === "rezervasyon" ? etdIleYerlestir(bolumun) : siparisSirala(bolumun);
+    // 08.12.2026 (kullanici: "fatura dosyaya yuklendiginde yukleme yesile donecek ve yesillerin bitisine, en alttan devam
+    // edecek"): rezervasyon / sevk bolumunde once sevk edilenler (yesil; kendi sirasi), sonra rezervasyonlular
+    const satirlar = bolum === "rezervasyon" ? sevkOnce(etdIleYerlestir(bolumun)) : siparisSirala(bolumun);
     const tutar: Record<string, number> = {};
     for (const s of satirlar) if (s.tutar !== null) tutar[s.para_birimi || "USD"] = (tutar[s.para_birimi || "USD"] || 0) + s.tutar;
     return {

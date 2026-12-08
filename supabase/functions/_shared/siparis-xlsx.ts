@@ -10,9 +10,9 @@
  *    (C6EFCE; "Excel'den iceri aktar" yesili sevk edildi tanir), rezervasyonlu MAVI, on odeme alindi SARI, iptal GRI.
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
-import { XS, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BOLUM_BASLIGI, BOLUNMUS_ISARET, blNoGosterimi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
-import type { KalanOdeme } from "./siparis-odeme.ts";
+import { XS, slPara, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
+import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { proformaGrubu, type KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
 
@@ -34,15 +34,22 @@ export function siparisTonu(d: SiparisDurum): SlTon {
 
 const SATIR = 18, BASLIK = 30, BANT = 22, ARA = 8;
 
-const SIPARIS_BASLIK = ["Proforma", "Firma Adı", "Ürün", "Fiyat", "Miktar", "Tutar", "Konteyner", "Liman", "BL NO", "Marka", "Paketleme",
-  "Durum", "Ön Ödeme", "Dosya No", "Booking", "ETD"];
+/**
+ * 08.12.2026 kullanici revizesi: Dosya No ve BL NO sutunlari kalkti (booking "Booking" sutununda; sevk edilmis eski satirda
+ * BL); Fiyat / Tutar / On Odeme / Kalan PARA BIRIMIYLE ("#,##0.00 USD"); On Odeme TEK sutun (satira dusen tutar, sayi);
+ * Tutar = Fiyat x Miktar ve Kalan Odeme = Tutar - On Odeme Excel FORMULU (Excel'de tutar duzeltilince kalan kendiliginden).
+ */
+export const SIPARIS_BASLIK = ["Proforma", "Firma Adı", "Ürün", "Fiyat", "Miktar", "Tutar", "Konteyner", "Liman", "Marka", "Paketleme",
+  "Durum", "Ön Ödeme", "Booking", "ETD"];
+export const KALAN_BASLIK = "Kalan Ödeme";
+const KALAN_GIRILMEMIS = "Ön ödeme tutarı girilmemiş";
 
 /**
  * Siparis listesi sayfasi: export'un Excel'indeki gibi BOLUMLU (rezervasyonu alinan / sevk edilen ust bolum, sonra
  * "ON ODEMESI ALINMIS…" ve "ON ODEMESI VEYA ONAYI ALINMAMIS" basliklari; her bolumde en guncel en altta).
- * Bu dosya "Excel'den iceri aktar" ile geri okunabilir (bolum basliklari ve yesil renk durumu tasir).
- * 21.11.2026: kalanlar verilirse sona "Ön Ödeme Payı" ve "Kalan Ödeme" sutunlari eklenir (lib/siparis/odeme.ts;
- * sayfayla ayni hesap). Verilmezse (siparis-rapor maili) bu iki sutun yok.
+ * Bu dosya "Excel'den iceri aktar" ile geri okunabilir (bolum basliklari, yesil renk ve Durum isaretleri tasir).
+ * 21.11.2026: kalanlar verilirse sona "Kalan Ödeme" sutunu (lib/siparis/odeme.ts; sayfayla ayni hesap). Verilmezse
+ * (siparis-rapor maili) yok.
  */
 /** 08.12.2026 Ana Panel'de yuklemesi suren (sari) sevkiyatin Durum hucresine eklenen isaret */
 export const YUKLEME_DEVAM_ISARETI = "yükleme devam ediyor";
@@ -52,9 +59,45 @@ export function satirTonu(s: Pick<SiparisSatiri, "durum" | "dosya_no">, yuklemed
   return siparisTonu(s.durum);
 }
 
+type ExcelSatiri = { s: SiparisSatiri; k: KalanOdeme | null; birlesik: number };
+const yuvarla2 = (n: number) => Math.round(n * 100) / 100;
+const birlesimAnahtari = (s: SiparisSatiri) => [proformaGrubu(s.proforma_no), (s.firma || "").trim().toUpperCase(), (s.urun || "").trim().toUpperCase(),
+  s.birim_fiyat ?? "", (s.para_birimi || "USD").toUpperCase(), s.durum].join("|");
+
+/**
+ * 08.12.2026 (kullanici: "Birim fiyat, urun ve musteri ismi ayni ise tek satirda birlestirilmeli; 2 ayri proforma varsa
+ * 2 ayri gozukmeli"): HENUZ REZERVASYONU ALINMAMIS bolumlerde (on odeme alindi / onay bekliyor) ayni proforma + musteri +
+ * urun + birim fiyat + para + durum satirlari tek satir: miktar / tutar / konteyner / on odeme toplanir. Booking'li / sevk
+ * edilmis satirlar her sevkiyat ayri kalir. Durum'da "birleşik" isareti (geri aktarimda adet yazilmaz; sistemde satirlar ayri).
+ */
+export function excelBirlestir(satirlar: SiparisSatiri[], kalanlar?: Map<string, KalanOdeme>): ExcelSatiri[] {
+  const sonuc: ExcelSatiri[] = [];
+  const grup = new Map<string, ExcelSatiri>();
+  for (const s of satirlar) {
+    const k = kalanlar?.get(s.anahtar) ?? null;
+    const birlesebilir = (s.durum === "on_odeme_alindi" || s.durum === "onay_bekliyor") && !s.booking_no && !s.dosya_no && !!s.proforma_no;
+    const a = birlesebilir ? birlesimAnahtari(s) : null;
+    const var_ = a ? grup.get(a) : undefined;
+    if (!var_) { const x = { s: { ...s }, k: k ? { ...k } : null, birlesik: 1 }; sonuc.push(x); if (a) grup.set(a, x); continue; }
+    const t = var_.s;
+    const top = (x: number | null, y: number | null) => (x === null && y === null ? null : yuvarla2((x || 0) + (y || 0)));
+    t.miktar_mt = top(t.miktar_mt, s.miktar_mt);
+    t.tutar = top(t.tutar, s.tutar);
+    t.konteyner = t.konteyner === null && s.konteyner === null ? null : (t.konteyner || 0) + (s.konteyner || 0);
+    t.bekleyen_konteyner = t.bekleyen_konteyner === null && s.bekleyen_konteyner === null ? null : (t.bekleyen_konteyner || 0) + (s.bekleyen_konteyner || 0);
+    if (var_.k) {
+      const pay = var_.k.onOdemePayi !== null && k?.onOdemePayi !== null && k?.onOdemePayi !== undefined ? yuvarla2(var_.k.onOdemePayi + k.onOdemePayi) : null;
+      var_.k = { ...var_.k, onOdemePayi: pay, kalan: pay !== null && t.tutar !== null ? yuvarla2(t.tutar - pay) : null,
+        durum: pay === null ? "bilinmiyor" : var_.k.durum, not: pay === null ? (var_.k.not || k?.not || KALAN_GIRILMEMIS) : var_.k.not };
+    }
+    var_.birlesik++;
+  }
+  return sonuc;
+}
+
 export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", kalanlar?: Map<string, KalanOdeme>, yuklemede?: ReadonlySet<string>): XlsxSayfa {
-  const baslik = kalanlar ? [...SIPARIS_BASLIK, "Ön Ödeme Payı", "Kalan Ödeme"] : SIPARIS_BASLIK;
-  const son = kalanlar ? "R" : "P";
+  const baslik = kalanlar ? [...SIPARIS_BASLIK, KALAN_BASLIK] : SIPARIS_BASLIK;
+  const son = kalanlar ? "O" : "N";
   const satirlar: (XlsxHucre | null)[][] = [baslik.map((b) => ({ v: b, s: XS.slBaslik }))];
   const yukseklik: Record<number, number> = { 0: BASLIK };
   const birlestir: string[] = [];
@@ -70,38 +113,46 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
     yukseklik[satirlar.length - 1] = BANT;
     birlestir.push(`A${satirlar.length}:${son}${satirlar.length}`);
     if (!kaldigiYer && b.bolum !== "rezervasyon") kaldigiYer = satirlar.length;
-    for (const s of b.satirlar) {
+    for (const { s, k, birlesik } of excelBirlestir(b.satirlar, kalanlar)) {
+      const r = satirlar.length + 1;
       const ton = satirTonu(s, yuklemede);
       const yuklemeDevam = yuklemeDevamMi(s, yuklemede);
-      if (!kaldigiYer && ton !== "yesil") kaldigiYer = satirlar.length + 1;
+      if (!kaldigiYer && ton !== "yesil") kaldigiYer = r;
       const m = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "metin") });
       const o = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "orta") });
-      const para = (v: number | null) => ({ v, s: slStil(ton, "para") });
-      const k = kalanlar?.get(s.anahtar);
-      const kalanHucreleri: (XlsxHucre | null)[] = !kalanlar ? [] : !k ? [m(""), m("")] : [
-        k.onOdemePayi !== null ? para(k.onOdemePayi) : m(""),
-        k.durum === "odendi" ? o("Alındı") : k.kalan !== null ? para(k.kalan) : o(k.not || "?"),
-      ];
+      const pb = s.para_birimi || "USD";
+      const para = (v: number | null) => ({ v, s: slPara(ton, pb) });
+      // Tutar = Fiyat x Miktar (sistemdeki tutar kurusuna kadar tutuyorsa formul; degilse sistemdeki tutar aynen, Excel degeri degistirmez)
+      const formulTutar = s.birim_fiyat !== null && s.miktar_mt !== null && s.tutar !== null && Math.abs(s.birim_fiyat * s.miktar_mt - s.tutar) < 0.01;
+      const tutarHucre: XlsxHucre = formulTutar ? { v: s.tutar, s: slPara(ton, pb), f: `D${r}*E${r}` } : para(s.tutar);
+      // On Odeme (satira dusen; sayi) + Kalan = Tutar - On Odeme (formul); bakiye alindi -> "Alındı"
+      const onOdeme: number | null = kalanlar
+        ? (k?.durum === "tamami" ? 0 : k?.onOdemePayi ?? null)
+        : (s.on_odeme ? s.on_odeme_tutar : null);
+      const kalanHucre: XlsxHucre[] = !kalanlar ? [] : !k ? [m("")] : k.durum === "odendi" ? [o("Alındı")] : [{
+        v: onOdeme !== null && s.tutar !== null ? yuvarla2(s.tutar - onOdeme) : (k.not || KALAN_GIRILMEMIS),
+        s: slPara(ton, pb),
+        f: `IF(AND(ISNUMBER(F${r}),ISNUMBER(L${r})),F${r}-L${r},"${(k.not || KALAN_GIRILMEMIS).replace(/"/g, "'")}")`,
+      }];
+      const isaret = ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })();
       satirlar.push([
         m(s.proforma_no), m(s.firma), m(s.urun),
-        para(s.birim_fiyat), para(s.miktar_mt), para(s.tutar),
+        para(s.birim_fiyat), { v: s.miktar_mt, s: slStil(ton, "para") }, tutarHucre,
         { v: s.konteyner, s: slStil(ton, "tamSayi") },
-        m(s.liman), o(blNoGosterimi(s)), m(s.marka), m(s.paketleme),
+        m(s.liman), m(s.marka), m(s.paketleme),
         m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")
-          + ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })()
+          + isaret + (birlesik > 1 ? ` · ${BIRLESIK_ISARET} (${birlesik} satır)` : "")
           + (yuklemeDevam ? ` · ${YUKLEME_DEVAM_ISARETI}` : "")).trim()),
-        m(s.on_odeme ? (s.on_odeme_tutar !== null ? `${s.on_odeme_tutar.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${s.on_odeme_para || "USD"}` : "Alındı")
-          + (s.on_odeme_tarihi ? ` ${s.on_odeme_tarihi.slice(8, 10)}.${s.on_odeme_tarihi.slice(5, 7)}` : "") : ""),
-        o(s.dosya_no || (s.durum === "on_odeme_alindi" ? "Rezervasyon alınmadı" : "")), o(s.booking_no),
+        { v: onOdeme, s: slPara(ton, (!kalanlar && s.on_odeme_para) || pb) }, o(s.booking_no || s.bl_no),
         { v: tarih(s.etd), s: slStil(ton, "tarih") },
-        ...kalanHucreleri,
+        ...kalanHucre,
       ]);
     }
   }
-  const genislik = [20, 34, 36, 10, 10, 13, 10, 16, 20, 18, 20, 22, 22, 21, 20, 12];
+  const genislik = [20, 34, 36, 14, 10, 16, 10, 16, 18, 20, 32, 16, 20, 12];
   // 23.11.2026: baslik satiri sabit + filtre dugmeleri + basili her sayfada baslik; acilis kaldigi yerden
   return {
-    ad, sutunGenislik: kalanlar ? [...genislik, 15, 16] : genislik, satirlar, birlestir,
+    ad, sutunGenislik: kalanlar ? [...genislik, 26] : genislik, satirlar, birlestir,
     dondur: "A2", filtre: `A1:${son}${Math.max(2, satirlar.length)}`, yazdirBaslik: "1:1",
     baslangic: kaldigiYer > 1 ? `A${kaldigiYer}` : undefined,
     varsayilanYukseklik: SATIR, satirYukseklik: yukseklik, genislikSigdir: true,

@@ -2,6 +2,8 @@
  * lib/siparis/siparis-excel.ts — export'un SIPARIS LISTESI Excel'ini TARAYICIDA okur ve sistemdekiyle karsilastirir
  * (11.11.2026). Dosya sunucuya yuklenmez/saklanmaz.
  *
+ * 08.12.2026: sistemin yeni Excel'inde BL NO / Dosya No sutunlari yok; BL NO istege bagli, yoksa "Booking" sutunu yalniz
+ *   durum + eslestirme icin okunur. Durum'da "birleşik" isaretli satir (ayni proforma+urun+fiyat birlestirilmis) adet yazmaz.
  * Excel yapisi (export'un dosyasi; basliklar BIREBIR):
  *   Proforma | Firma Adı | Ürün | Fiyat | Miktar | Tutar | Konteyner | Liman | BL NO | Marka | Paketleme
  *   - Ust bolum: sevk edilen satir YESIL boyali. Yesil + BL -> sevk_edildi; yesil, BL yok -> bl_eksik.
@@ -19,7 +21,7 @@
  * eklenen / degisen satir ayni proformanin tek adayina baglanir. Hicbir kayit silinmez.
  */
 import { baslikAnahtari, xlsxHamOku, type HamSayfa, type HucreDegeri } from "./xlsx-oku";
-import { BOLUNMUS_ISARET, KISMI_ISARET } from "@/lib/siparis/liste";
+import { BIRLESIK_ISARET, BOLUNMUS_ISARET, KISMI_ISARET } from "@/lib/siparis/liste";
 
 export type SiparisDurumu = "onay_bekliyor" | "on_odeme_alindi" | "rezervasyonlu" | "sevk_edildi" | "bl_eksik" | "iptal";
 
@@ -42,6 +44,13 @@ export type SiparisExcelSatiri = {
   /** 21.11.2026 "Bakiye" sutunu (yoksa / bossa null) */
   bakiye_odendi: boolean | null;
   bakiye_tutar: number | null;
+  /**
+   * 08.12.2026 sistemin yeni Excel'inde BL NO sutunu yok; "Booking" hucresi (booking ya da eski satirda BL) yalniz
+   * durum (rezervasyonlu / sevk) ve eslestirme icin okunur, bl_no'ya YAZILMAZ (bos = sistemdeki BL korunur).
+   */
+  booking_hucre?: string | null;
+  /** 08.12.2026 Excel'de birlestirilmis satir (ayni proforma + urun + fiyat): adetler yazilmaz, ayni gruptaki sistem satirlari eslesmis sayilir */
+  birlesik?: boolean;
 };
 
 export type SiparisExcelSonucu = { satirlar: SiparisExcelSatiri[]; uyarilar: string[]; sayfa: string };
@@ -55,7 +64,6 @@ const BASLIKLAR: Array<[keyof SiparisExcelSatiri, string[], string]> = [
   ["tutar", ["TUTAR"], "Tutar"],
   ["konteyner", ["KONTEYNER"], "Konteyner"],
   ["liman", ["LIMAN"], "Liman"],
-  ["bl_no", ["BLNO"], "BL NO"],
   ["marka", ["MARKA"], "Marka"],
   ["paketleme", ["PAKETLEME"], "Paketleme"],
 ];
@@ -114,6 +122,11 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
           }
           const eksik = BASLIKLAR.filter(([alan]) => yeni[alan] === undefined).map(([, , ad]) => ad);
           if (eksik.length) throw new Error(`"${sayfa.ad}" sayfası satır ${no}: başlık bulunamadı: ${eksik.join(", ")}. Başlıklar sipariş listesi ile aynı olmalı.`);
+          // 08.12.2026: BL NO istege bagli (sistemin yeni Excel'inde yok; yerine Booking sutunu)
+          const blS = anahtarlar.findIndex((x) => x === "BLNO");
+          if (blS >= 0) yeni.bl_no = blS;
+          const bkS = anahtarlar.findIndex((x) => x === "BOOKING");
+          if (bkS >= 0) yeni.booking = bkS;
           const oo = anahtarlar.findIndex((x) => x === "ONODEME" || x === "ONODEMESI");
           if (oo >= 0) yeni.on_odeme = oo;
           const bk = anahtarlar.findIndex((x) => x === "BAKIYE");
@@ -152,13 +165,16 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
       // konteyneri sistemdeki siparisin tamamidir (Excel'deki bolunmus adet yazilmaz)
       const durumMetni = sutun.durum_sutunu !== undefined ? metin(h[sutun.durum_sutunu]).toLocaleLowerCase("tr") : "";
       if (durumMetni.includes(BOLUNMUS_ISARET)) continue;
-      const kismi = durumMetni.includes(KISMI_ISARET);
+      const birlesik = durumMetni.includes(BIRLESIK_ISARET);
+      const kismi = durumMetni.includes(KISMI_ISARET) || birlesik;
       const fiyat = sayiOku(h[sutun.birim_fiyat]);
       const miktar = sayiOku(h[sutun.miktar_mt]);
       let tutar = sayiOku(h[sutun.tutar]);
       if (tutar === null && fiyat !== null && miktar !== null) tutar = Math.round(fiyat * miktar * 100) / 100;
       const kont = sayiOku(h[sutun.konteyner]);
-      const bl = deger(h[sutun.bl_no]);
+      const blHucre = sutun.bl_no !== undefined ? deger(h[sutun.bl_no]) : null;
+      const bookingHucre = sutun.bl_no === undefined && sutun.booking !== undefined ? deger(h[sutun.booking]) : null;
+      const bl = blHucre ?? bookingHucre;
       const yesil = yesilMi(renk);
       const onOdemeHam = sutun.on_odeme !== undefined ? metin(h[sutun.on_odeme]).toUpperCase() : "";
       const onOdeme = onOdemeHam === "TRUE" ? true : onOdemeHam === "FALSE" ? false : null;
@@ -180,8 +196,9 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
         sira: ++sira, satir: no, proforma_no: proforma, proforma_tarihi: proformaTarihi(proforma), firma: firma.slice(0, 200),
         urun: deger(h[sutun.urun]), birim_fiyat: fiyat !== null && fiyat >= 0 ? fiyat : null, miktar_mt: !kismi && miktar !== null && miktar >= 0 ? miktar : null,
         tutar: !kismi && tutar !== null && tutar >= 0 ? tutar : null, konteyner: !kismi && kont !== null && kont >= 0 && kont <= 1000 ? Math.round(kont) : null,
-        liman: deger(h[sutun.liman]), bl_no: bl, marka: deger(h[sutun.marka]), paketleme: deger(h[sutun.paketleme]), durum,
+        liman: deger(h[sutun.liman]), bl_no: blHucre, marka: deger(h[sutun.marka]), paketleme: deger(h[sutun.paketleme]), durum,
         bakiye_odendi, bakiye_tutar,
+        ...(bookingHucre ? { booking_hucre: bookingHucre } : {}), ...(birlesik ? { birlesik: true } : {}),
       });
     }
     if (sutun) {
@@ -189,7 +206,7 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
       return { satirlar, uyarilar, sayfa: sayfa.ad };
     }
   }
-  throw new Error("Dosyada sipariş listesi başlıkları (Proforma, Firma Adı, … BL NO, Marka, Paketleme) bulunamadı.");
+  throw new Error("Dosyada sipariş listesi başlıkları (Proforma, Firma Adı, … Marka, Paketleme) bulunamadı.");
 }
 
 export async function siparisExceliOku(dosya: File | Blob): Promise<SiparisExcelSonucu> {
@@ -266,20 +283,27 @@ export function siparisOnizleme(excel: SiparisExcelSatiri[], mevcut: SiparisMevc
   const adaylar = (s: SiparisExcelSatiri) => mevcut.filter((m) => !kullanilan.has(m.id) && proformaAnahtar(m.proforma_no) === proformaAnahtar(s.proforma_no));
   const bagla = (s: SiparisExcelSatiri, m: SiparisMevcut | undefined) => { if (m) { eslesme.set(s, m); kullanilan.add(m.id); } };
   // 1) proforma + ayni BL   2) proforma + ikisinde de BL yok   3) proforma: miktar/konteyner ayni   4) proforma: Excel sirasina en yakin
-  for (const s of excel) if (s.bl_no) bagla(s, adaylar(s).find((m) => blAnahtar(m.bl_no) === blAnahtar(s.bl_no)));
-  for (const s of excel) if (!eslesme.has(s) && !s.bl_no) bagla(s, adaylar(s).find((m) => !m.bl_no && esit(m.miktar_mt, s.miktar_mt)) ?? adaylar(s).find((m) => !m.bl_no));
+  const blS = (s: SiparisExcelSatiri) => s.bl_no ?? s.booking_hucre ?? null;
+  for (const s of excel) if (blS(s)) bagla(s, adaylar(s).find((m) => blAnahtar(m.bl_no) === blAnahtar(blS(s))));
+  for (const s of excel) if (!eslesme.has(s) && !blS(s)) bagla(s, adaylar(s).find((m) => !m.bl_no && esit(m.miktar_mt, s.miktar_mt)) ?? adaylar(s).find((m) => !m.bl_no));
   for (const s of excel) if (!eslesme.has(s)) bagla(s, adaylar(s).find((m) => esit(m.miktar_mt, s.miktar_mt) && esit(m.konteyner, s.konteyner)));
   for (const s of excel) if (!eslesme.has(s)) {
     const a = adaylar(s).sort((x, y) => Math.abs((x.sira ?? 0) - s.sira) - Math.abs((y.sira ?? 0) - s.sira));
     bagla(s, a[0]);
   }
 
+  // 08.12.2026 birlesik Excel satiri: ayni proforma + urun + fiyattaki diger sistem satirlari da bu satirin parcasidir
+  // ("dosyada yok" sayilmaz; hicbiri degistirilmez, adetler zaten yazilmaz)
+  for (const s of excel) if (s.birlesik && eslesme.has(s)) {
+    for (const m of adaylar(s)) if (esit(m.urun, s.urun) && esit(m.birim_fiyat, s.birim_fiyat) && !m.bl_no) kullanilan.add(m.id);
+  }
+
   const sonuc: SiparisOnizleme = { yeni: [], degisen: [], ayni: 0, gonderilecek: [], dosyadaYok: [], sistemde: [], blKorunan: [] };
   const defterAnahtarlari = new Set(mevcut.map((m) => proformaAnahtar(m.proforma_no)));
   const sistemProformalari = new Set((sistem.proformalar || []).map(proformaAnahtar));
   for (const s of excel) {
-    const { satir: _satir, ...gonder } = s;
-    void _satir;
+    const { satir: _satir, booking_hucre: _bk, birlesik: _br, ...gonder } = s;
+    void _satir; void _bk; void _br;
     const m = eslesme.get(s);
     if (!m) {
       // Sistem proformasi (defterde satiri yok): Excel kopyasi eklenmez; sistem satiri zaten listede

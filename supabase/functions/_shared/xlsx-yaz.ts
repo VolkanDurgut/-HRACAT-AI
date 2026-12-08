@@ -91,6 +91,23 @@ export const XS = {
 } as const;
 
 /**
+ * 08.12.2026 Siparis listesi para hucresi PARA BIRIMIYLE (kullanici: "Fiyat bilgisinde para birimi neyse gosterilecek;
+ * USD veya EURO gibi"): "#,##0.00 USD" / "#,##0.00 EUR". Stil 134 + ton * 4 + para (USD, EUR, TRY, GBP); bilinmeyen para ->
+ * slStil(ton, "para"). Dolgu / cerceve / hizalama slStil(ton, "para") ile AYNI.
+ */
+export const SL_PARALAR = ["USD", "EUR", "TRY", "GBP"] as const;
+export function slPara(ton: SlTon, para: string | null | undefined): number {
+  const p = (para || "USD").toUpperCase().replace(/^EURO$/, "EUR").replace(/^TL$/, "TRY");
+  const i = (SL_PARALAR as readonly string[]).indexOf(p);
+  return i < 0 ? slStil(ton, "para") : 134 + SL_TON.indexOf(ton) * SL_PARALAR.length + i;
+}
+const SL_TON_DOLGU: Record<SlTon, { fill: number; font: number }> = { beyaz: { fill: 0, font: 0 }, yesil: { fill: 17, font: 0 }, mavi: { fill: 18, font: 0 }, sari: { fill: 5, font: 0 }, gri: { fill: 6, font: 19 } };
+const SL_PARA_XFS = (["beyaz", "yesil", "mavi", "sari", "gri"] as SlTon[]).map((ton) => SL_PARALAR.map((_, i) => {
+  const d = SL_TON_DOLGU[ton];
+  return `<xf numFmtId="${173 + i}" fontId="${d.font}" fillId="${d.fill}" borderId="4" xfId="0" applyNumberFormat="1"${d.font ? ` applyFont="1"` : ""}${d.fill ? ` applyFill="1"` : ""} applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>`;
+}).join("")).join("");
+
+/**
  * 08.12.2026 Navlun sablonu hucre stili: Calibri 11, cerceve kenarlari kalin (medium) / ince (thin); orta = yatay+dikey ortali.
  * Stil 100 + (orta ? 16 : 0) + sol 1 + sag 2 + ust 4 + alt 8 (kalin olan kenar).
  */
@@ -112,7 +129,8 @@ export const slStil = (ton: SlTon, tur: SlTur): number => 75 + SL_TON.indexOf(to
 /** Ton dolgulari (ARGB'siz) - test ve ice aktarma uyumu icin */
 export const SL_TON_RENGI: Record<SlTon, string | null> = { beyaz: null, yesil: "C6EFCE", mavi: "DDEBF7", sari: "FFF2CC", gri: "EDEDED" };
 
-export type XlsxHucre = { v: string | number | Date | null | undefined; s?: number };
+/** f (08.12.2026): Excel formulu ("D5*E5"; basinda "=" yok); v onbellek degeri (Excel acilinca yeniden hesaplar). */
+export type XlsxHucre = { v: string | number | Date | null | undefined; s?: number; f?: string };
 export type XlsxSayfa = {
   ad: string;
   sutunGenislik?: number[];
@@ -182,6 +200,12 @@ export function sayfaXml(s: XlsxSayfa): string {
       const ref = `${sutunHarfi(c)}${r + 1}`;
       const st = h.s ?? 0;
       const v = h.v;
+      if (h.f) {
+        const f = `<f>${kacis(h.f.replace(/^=/, ""))}</f>`;
+        if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}" s="${st}">${f}<v>${v}</v></c>`;
+        if (typeof v === "string" && v !== "") return `<c r="${ref}" s="${st}" t="str">${f}<v>${kacis(v)}</v></c>`;
+        return `<c r="${ref}" s="${st}">${f}</c>`;
+      }
       if (v === null || v === undefined || v === "") return st ? `<c r="${ref}" s="${st}"/>` : "";
       if (v instanceof Date) return `<c r="${ref}" s="${st}"><v>${excelGunu(v)}</v></c>`;
       if (typeof v === "number") return Number.isFinite(v) ? `<c r="${ref}" s="${st}"><v>${v}</v></c>` : `<c r="${ref}" s="${st}"/>`;
@@ -215,12 +239,12 @@ export function sayfaXml(s: XlsxSayfa): string {
 
 export const STIL_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="9"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.00##"/><numFmt numFmtId="166" formatCode="dd\\.mm\\.yyyy"/><numFmt numFmtId="167" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="168" formatCode="&quot;$&quot;#,##0&quot; +lokal&quot;"/><numFmt numFmtId="169" formatCode="+#,##0;[Red]\\-#,##0;0"/><numFmt numFmtId="170" formatCode="0.0&quot;%&quot;"/><numFmt numFmtId="171" formatCode="0.000&quot;%&quot;"/><numFmt numFmtId="172" formatCode="#,##0.00"/></numFmts>
+<numFmts count="13"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.00##"/><numFmt numFmtId="166" formatCode="dd\\.mm\\.yyyy"/><numFmt numFmtId="167" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="168" formatCode="&quot;$&quot;#,##0&quot; +lokal&quot;"/><numFmt numFmtId="169" formatCode="+#,##0;[Red]\\-#,##0;0"/><numFmt numFmtId="170" formatCode="0.0&quot;%&quot;"/><numFmt numFmtId="171" formatCode="0.000&quot;%&quot;"/><numFmt numFmtId="172" formatCode="#,##0.00"/><numFmt numFmtId="173" formatCode="#,##0.00\\ &quot;USD&quot;"/><numFmt numFmtId="174" formatCode="#,##0.00\\ &quot;EUR&quot;"/><numFmt numFmtId="175" formatCode="#,##0.00\\ &quot;TRY&quot;"/><numFmt numFmtId="176" formatCode="#,##0.00\\ &quot;GBP&quot;"/></numFmts>
 <fonts count="22"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><i/><sz val="9"/><color rgb="FF555555"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF047857"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF283474"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FFC2410C"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF166534"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF92400E"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFB91C1C"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF1D4ED8"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF047857"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF374151"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF1F2937"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF166534"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF1F3864"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF7F7F7F"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF1F3864"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="19"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEDED"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="21"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="medium"><color rgb="FF1F2937"/></top><bottom style="medium"><color rgb="FF1F2937"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border>${NT_BORDERS}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="134">
+<cellXfs count="154">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -321,7 +345,7 @@ export const STIL_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="172" fontId="19" fillId="6" borderId="4" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
 <xf numFmtId="164" fontId="19" fillId="6" borderId="4" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="166" fontId="19" fillId="6" borderId="4" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-${NT_XFS}
+${NT_XFS}${SL_PARA_XFS}
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;

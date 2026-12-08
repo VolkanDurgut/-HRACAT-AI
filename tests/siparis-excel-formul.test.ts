@@ -5,9 +5,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { excelBirlestir, siparisSayfasi, SIPARIS_BASLIK } from "@/supabase/functions/_shared/siparis-xlsx";
+import { excelBirlestir, planSayfasi, siparisSayfasi, SIPARIS_BASLIK } from "@/supabase/functions/_shared/siparis-xlsx";
 import { SL_TON_RENGI, slPara, slStil, xlsxParcalari, type XlsxHucre } from "@/supabase/functions/_shared/xlsx-yaz";
-import { BIRLESIK_ISARET, sevkOnce, siparisNormalize, type SiparisSatiri } from "@/supabase/functions/_shared/siparis-liste";
+import { BIRLESIK_ISARET, planNormalize, planTamamlandiMi, sevkOnce, siparisNormalize, tamamlananSevkiyatlar, type SiparisSatiri } from "@/supabase/functions/_shared/siparis-liste";
 import { kalanOdemeleri } from "@/supabase/functions/_shared/siparis-odeme";
 import { siparisOnizleme, siparisSayfasiniCoz, type SiparisMevcut } from "@/lib/siparis/siparis-excel";
 import type { HamSayfa, HucreDegeri } from "@/lib/siparis/xlsx-oku";
@@ -141,4 +141,27 @@ test("eski Excel (BL NO sutunlu) hala okunur", () => {
   const sayfa: HamSayfa = { ad: "S", satirlar: [[1, E, null], [2, ["KRGAAA010126", "KURGU", "UN", 400, 50, 20000, 2, "L", "BLX1", "M", "P"], "00B050"]] as HamSayfa["satirlar"] };
   const r = siparisSayfasiniCoz([sayfa]).satirlar[0];
   assert.deepEqual([r.durum, r.bl_no], ["sevk_edildi", "BLX1"]);
+});
+
+test("yukleme plani: faturasi yuklenmis (siparis listesinde sevk edildi) sevkiyat ETD'si gelmeden yesil", () => {
+  const sip = [
+    s({ anahtar: "a", proforma_no: "KRGAAA", durum: "sevk_edildi", dosya_no: "IHR-K-1", booking_no: "TSTBK1", etd: "2026-12-13" }),
+    s({ anahtar: "b", proforma_no: "KRGBBB", durum: "bl_eksik", dosya_no: null, booking_no: "TSTBK2, TSTBK3", etd: "2026-12-14" }),
+    s({ anahtar: "c", proforma_no: "KRGCCC", durum: "rezervasyonlu", dosya_no: "IHR-K-4", booking_no: "TSTBK4", etd: "2026-12-17" }),
+  ];
+  const t = tamamlananSevkiyatlar(sip);
+  const p = (k: Record<string, unknown>) => planNormalize({ kaynak: "excel", konteyner: 1, musteri: "KURGU", ...k });
+  const bugun = "2026-12-08";
+  assert.equal(planTamamlandiMi(p({ anahtar: "1", dosya_no: "IHR-K-1", booking_no: "X", etd: "2026-12-13" }), t, bugun), true);
+  assert.equal(planTamamlandiMi(p({ anahtar: "2", booking_no: "tstbk3", etd: "2026-12-14" }), t, bugun), true);
+  assert.equal(planTamamlandiMi(p({ anahtar: "3", dosya_no: "IHR-K-4", booking_no: "TSTBK4", etd: "2026-12-17" }), t, bugun), false);
+  assert.equal(planTamamlandiMi(p({ anahtar: "4", booking_no: "TSTBK9", etd: "2026-12-01" }), t, bugun), true, "ETD gecti");
+  assert.equal(planTamamlandiMi(p({ anahtar: "5", kaynak: "siparis", dosya_no: "IHR-K-1" }), t, bugun), false);
+  const plan = [p({ anahtar: "1", dosya_no: "IHR-K-1", booking_no: "TSTBK1", etd: "2026-12-13" }), p({ anahtar: "3", dosya_no: "IHR-K-4", booking_no: "TSTBK4", etd: "2026-12-17" })];
+  const sayfa = planSayfasi(plan, "Yükleme Planı", bugun, t);
+  const ton = (bk: string) => (sayfa.satirlar.find((r) => H(r, 9)?.v === bk)![0] as XlsxHucre).s;
+  assert.equal(ton("TSTBK1"), slStil("yesil", "metin"));
+  assert.equal(ton("TSTBK4"), slStil("beyaz", "metin"));
+  // tamamlanan verilmezse (siparis-rapor maili) eski kural: yalniz ETD
+  assert.equal((planSayfasi(plan, "Yükleme Planı", bugun).satirlar.find((r) => H(r, 9)?.v === "TSTBK1")![0] as XlsxHucre).s, slStil("beyaz", "metin"));
 });

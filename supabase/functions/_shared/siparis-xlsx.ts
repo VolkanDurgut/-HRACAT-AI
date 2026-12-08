@@ -11,7 +11,7 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slPara, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, planTamamlandiMi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
 import { proformaGrubu, type KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
@@ -169,7 +169,8 @@ const ALT_BASLIK: Record<number, string> = { 8: "BOŞ EKİPMAN", 14: "GEMİ KALK
  * toplami), her booking IKI satir (2. satir: ikinci urun kalemi + cut-off saatleri + sefer). ETD'si gecen satir yesil,
  * rezervasyon bekleyen satir sari. Hafta ici sira: ardiyesiz giris (planSirala).
  */
-export function planSayfasi(liste: PlanSatiri[], ad = "Yükleme Planı", bugun?: string): XlsxSayfa {
+/** 08.12.2026: tamamlanan (tamamlananSevkiyatlar) verilirse faturasi yuklenmis sevkiyat da yesil (ETD'si gelmemis olsa da). */
+export function planSayfasi(liste: PlanSatiri[], ad = "Yükleme Planı", bugun?: string, tamamlanan?: ReadonlySet<string>): XlsxSayfa {
   const satirlar: (XlsxHucre | null)[][] = [];
   const yukseklik: Record<number, number> = {};
   const birlestir: string[] = [];
@@ -187,7 +188,7 @@ export function planSayfasi(liste: PlanSatiri[], ad = "Yükleme Planı", bugun?:
     yukseklik[satirlar.length - 1] = BASLIK;
     satirlar.push(PLAN_BASLIK.map((_, i) => (i === 2 ? { v: b.konteyner, s: XS.slToplam } : { v: ALT_BASLIK[i] ?? "", s: XS.slAltBaslik })));
     for (const p of b.satirlar) {
-      const ton: SlTon = p.kaynak === "siparis" ? "sari" : bugun && p.etd && p.etd.slice(0, 10) < bugun ? "yesil" : "beyaz";
+      const ton: SlTon = p.kaynak === "siparis" ? "sari" : planTamamlandiMi(p, tamamlanan, bugun) ? "yesil" : "beyaz";
       const m = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "metin") });
       const o = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "orta") });
       const n = (v: number | null | undefined) => ({ v: v ?? null, s: slStil(ton, "tamSayi") });

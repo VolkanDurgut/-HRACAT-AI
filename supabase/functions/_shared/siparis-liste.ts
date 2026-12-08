@@ -200,6 +200,30 @@ const sevkEdildiMi = (s: SiparisSatiri) => s.durum === "sevk_edildi" || s.durum 
 /** Siralamayi bozmadan: sevk edilenler (yesil) once, rezervasyonlular sonra */
 export const sevkOnce = (l: SiparisSatiri[]) => [...l.filter(sevkEdildiMi), ...l.filter((s) => !sevkEdildiMi(s))];
 
+const bookingAnahtari = (b: string) => b.replace(/\s/g, "").toUpperCase();
+/**
+ * 08.12.2026 (kullanici: "Excel indirdigimizde yukleme plani kismi da fatura sisteme yuklendiyse yesil olarak
+ * isaretlenmeli"): siparis listesinde sevk edilmis (siparis_dosya_ozeti: FATURA yuklendi ya da ETD gecti) satirlarin
+ * dosya numaralari ("D:") ve booking'leri ("B:"). Yukleme plani bu kumeyle siparis listesiyle AYNI kurala baglanir.
+ */
+export function tamamlananSevkiyatlar(siparisler: SiparisSatiri[]): Set<string> {
+  const k = new Set<string>();
+  for (const s of siparisler) {
+    if (!sevkEdildiMi(s)) continue;
+    if (s.dosya_no) k.add(`D:${s.dosya_no.trim().toUpperCase()}`);
+    for (const b of (s.booking_no || "").split(/[,;/]/)) if (b.trim()) k.add(`B:${bookingAnahtari(b)}`);
+  }
+  return k;
+}
+/** Yukleme plani satiri yesil mi: ETD gecti YA DA bagli dosyasi / booking'i siparis listesinde sevk edildi (faturali). */
+export function planTamamlandiMi(p: Pick<PlanSatiri, "kaynak" | "etd" | "dosya_no" | "booking_no">, tamamlanan?: ReadonlySet<string>, bugun?: string): boolean {
+  if (p.kaynak === "siparis") return false;
+  if (bugun && p.etd && p.etd.slice(0, 10) < bugun) return true;
+  if (!tamamlanan) return false;
+  if (p.dosya_no && tamamlanan.has(`D:${p.dosya_no.trim().toUpperCase()}`)) return true;
+  return !!p.booking_no && tamamlanan.has(`B:${bookingAnahtari(p.booking_no)}`);
+}
+
 /** Bolumlere ayir (her bolum siparisSirala ile: eski -> yeni, en guncel en altta; rezervasyon bolumunde etdIleYerlestir). */
 export function siparisBolumleri(liste: SiparisSatiri[]): BolumOzeti[] {
   return BOLUM_SIRASI.map((bolum) => {

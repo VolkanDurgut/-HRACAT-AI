@@ -12,7 +12,7 @@ import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
   BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, blNoGosterimi, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
-  siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
+  siparisBolumu, siparisOzeti, tamamlananSevkiyatlar, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
   aramaNorm, kismiBooking, panelBaglantisi, pazarBaglantisi, planAramaMetni, satirSekmesi, sekmeSayilari, sekmeyeAit, siparisAra, siparisSekmesi, tekrarSekmesi, VARSAYILAN_SIPARIS_SEKMESI, type ListeSekmesi, type SiparisSekme,
@@ -855,7 +855,7 @@ function SiparisIcerik() {
       const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }, s, p, y] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
         siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku()]);
       setSiparisler(s); setPlan(p); setYuklemede(y);
-      const blob = await xlsxOlustur([siparisSayfasi(s, "Sipariş Listesi", kalanOdemeleri(s, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun)]);
+      const blob = await xlsxOlustur([siparisSayfasi(s, "Sipariş Listesi", kalanOdemeleri(s, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun, tamamlananSevkiyatlar(s))]);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Siparis_Listesi_ve_Yukleme_Plani_${bugun.split("-").reverse().join(".")}.xlsx`;

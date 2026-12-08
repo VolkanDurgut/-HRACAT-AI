@@ -23,7 +23,7 @@ import { varisLimaniSorunu, turkiyeLimaniMi, VARIS_LIMANI_SORUN_METNI } from "@/
 import { guncelDiibNoGetir } from "@/lib/diib/veri";
 import { kayitliProformaPdf, sistemProformasiOku } from "@/lib/proforma/okuma-pdf";
 import { adresiGuncelle, adresParametresi } from "@/lib/url-durumu";
-import { bookingKarari, bookingParametresi, mtsdenFcl, type BookingBilgisi } from "@/lib/siparis-devam";
+import { bookingAdresEki, bookingKarari, bookingParametresi, mtsdenFcl, type BookingBilgisi } from "@/lib/siparis-devam";
 import { testOrtami } from "@/lib/ortam";
 import { provaKalemleri } from "@/lib/prova";
 import { ProvaPenceresi, type ProvaOzeti } from "@/components/prova-penceresi";
@@ -104,7 +104,13 @@ export default function YeniDosyaPage() {
   useEffect(() => {
     if (authLoading || !companyId || kayitliIslendi.current) return;
     const id = (adresParametresi("proforma") || "").trim();
-    if (!id) return;
+    if (!id) {
+      // 08.12.2026 Siparis Listesi "Rezervasyon gir" (proformasi sistemde olmayan siparis): ?booking=&fcl= ile gelinir;
+      // PDF yuklenip dosya acilinca rezervasyon karti bu booking ile doldurulur
+      const bk = bookingParametresi(adresParametresi("booking"), adresParametresi("fcl"));
+      if (bk) { kayitliIslendi.current = true; setBooking(bk); adresiGuncelle({ booking: null, fcl: null }); }
+      return;
+    }
     kayitliIslendi.current = true;
     const otomatik = adresParametresi("otomatik") === "1";
     setBooking(bookingParametresi(adresParametresi("booking"), adresParametresi("fcl")));
@@ -456,6 +462,15 @@ export default function YeniDosyaPage() {
       }
 
       setSevkiyatPenceresi(null);
+      // 08.12.2026 booking'le gelindiyse dosya dogrudan Rezervasyon kartina acilir; kart yukleme planindaki bu booking'le
+      // doldurulur (plan_rezervasyonu_karta_yaz). Kullanici: "Rezervasyon gir karti her dosyadaki rezervasyon karti gibi olmali".
+      if (booking) {
+        showToast("Dosya oluşturuldu! Rezervasyon kartı booking ile dolduruluyor.", "success");
+        if (!guncelDiibNo) showToast("Güncel DİİB numarası okunamadı; dosyada Ek Bilgiler'den girin.", "error");
+        if (varisLimaniNotuRef.current) showToast(varisLimaniNotuRef.current, "error");
+        gecisliGit(`/dosya/${data.id}?tab=rezervasyon&action=new${bookingAdresEki(booking.no, booking.fcl)}`);
+        return;
+      }
       setStep("success");
       showToast("Dosya oluşturuldu!", "success");
       if (!guncelDiibNo) showToast("Güncel DİİB numarası okunamadı; dosyada Ek Bilgiler'den girin.", "error");
@@ -834,7 +849,7 @@ export default function YeniDosyaPage() {
                 <h3 className="font-semibold text-white mb-1">Rezervasyon Ekle</h3>
                 <p className="text-sm mb-4" style={{ color: TEXT_MUTED }}>Booking no, cut-off tarihleri ve yükleme bilgilerini girin.</p>
                 <button
-                  onClick={() => gecisliGit(`/dosya/${dosyaId}?tab=rezervasyon&action=new`)}
+                  onClick={() => gecisliGit(`/dosya/${dosyaId}?tab=rezervasyon&action=new${booking ? bookingAdresEki(booking.no, booking.fcl) : ""}`)}
                   className="w-full py-2.5 rounded-lg text-white font-medium text-sm transition-all hover:opacity-90"
                   style={{ backgroundColor: ACCENT }}
                 >

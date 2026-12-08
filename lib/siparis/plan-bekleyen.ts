@@ -144,3 +144,26 @@ export function navlunMetni(n: LimanNavlunu): string {
   return [`${n.acente} ${n.tutar.toLocaleString("tr-TR")} ${n.para}${n.ekipman ? ` ${n.ekipman}` : ""}`,
     n.freeTime !== null ? `FT ${n.freeTime}` : null, n.transit ? `${n.transit} gün` : null, n.tarih ? trTarih(n.tarih) : null].filter(Boolean).join(" · ");
 }
+
+/**
+ * 08.12.2026 "Rezervasyon gir" (dosyasi acilmamis siparis) kaydedilince SIRADAKI ADIM (kullanici karari "Kaydet + dosyayi ac":
+ * "Rezervasyon gir karti her dosyada ekledigimiz rezervasyon karti gibi olmali"). Booking plana yazildiktan sonra dosya
+ * hemen ACILIR; dosya sayfasi booking'i yukleme planindan rezervasyon kartina yazar (plan_rezervasyonu_karta_yaz):
+ *   siparis takibi var       -> Siparis Listesi'nde "Sevkiyat aç" penceresi (booking'li)
+ *   sistem proformasi var    -> Proforma Yukle ?proforma=&otomatik=1&booking=&fcl=
+ *   proforma sistemde yok    -> Proforma Yukle ?booking=&fcl= (PDF yuklenince dosya booking'le acilir)
+ *   dosya zaten acik         -> null (rezervasyon zaten dosya kartina yazildi)
+ */
+export type RezSonrasiAdim =
+  | { tur: "sevkiyat"; proformaNo: string; booking: string; konteyner: number | null }
+  | { tur: "git"; href: string; aciklama: string };
+
+export function rezSonrasiAdim(d: BekleyenDurum | undefined, proformaNo: string | null, booking: string, konteyner: number | null): RezSonrasiAdim | null {
+  const a = bekleyenAksiyonu(d, proformaNo);
+  if (a.tur === "rezervasyon") return null;
+  if (a.tur === "sevkiyat") return { tur: "sevkiyat", proformaNo: a.siparisProforma || proformaNo || "", booking, konteyner };
+  const ek = bookingAdresEki(booking, konteyner);
+  if (a.tur === "dosya_ac") return { tur: "git", href: a.href + ek, aciklama: "Dosya açılıyor; rezervasyon kartı bu booking ile doldurulacak." };
+  return { tur: "git", href: `/yeni-dosya${ek ? "?" + ek.slice(1) : ""}`,
+    aciklama: `${proformaNo || "Proforma"} sistemde yok: proforma PDF'ini yükleyin, dosya bu booking ile açılır.` };
+}

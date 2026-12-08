@@ -954,3 +954,10 @@ Kullanıcı: "Müşteri ismi - gemi ismi ve varış limanı eşleşiyorsa tek fa
 **08.12.2026 14:00 — Beyanname = tamamlandı** (migration 20261208160000): `siparis_dosya_ozeti` durumu: beyanname yüklendiyse YA DA ETD geçtiyse → BL / draft BL varsa "sevk edildi", yoksa "BL eksik" (ikisi de yeşil, sevk bölümü). Kullanıcı: "Dosyanın beyannamesi yüklendiyse tamamlandı olarak düşmeli, yeşile geçmeli." Canlı fark: yalnız COOL LINK IHR-2026-0139 / 0140 (ETD 13.12, beyannameli) rezervasyonlu → sevk edildi.
 
 **08.12.2026 14:10 — BL NO sütunu**: Excel'de (ve listede) BL'si olmayan REZERVASYONLU satırın BL NO hücresi booking'le dolar (`blNoGosterimi`; ekip Excel'de BL NO'yu booking'le tutuyor). Sistem dosyasından (IHR-2026-0151 Centre Ville) ve bölünmüş kısımdan (BAKEBS #rez) gelen satırlarda boş kalıyordu. BL eksik / ön ödeme satırlarına yazılmaz.
+
+**08.12.2026 14:30 — "Rezervasyon gir" = dosya kartı** (kullanıcı kararı "Kaydet + dosyayı aç"): dosyası açılmamış siparişte pencere "Kaydet ve dosyayı aç" der; booking plana yazılır ve dosya HEMEN bu booking ile açılır (`rezSonrasiAdim`, lib/siparis/plan-bekleyen.ts):
+- sipariş takibi var → aynı sayfada "Sevkiyat aç" penceresi (booking'li) → dosya rezervasyon kartına booking'le gider;
+- sistem proforması var → Proforma Yükle `?proforma=&otomatik=1&booking=&fcl=`;
+- proforma sistemde yok → Proforma Yükle `?booking=&fcl=` (PDF yüklenince dosya booking'le açılır);
+- dosya zaten açık → pencere zaten dosya kartına yazar (değişmedi).
+Proforma Yükle (`app/yeni-dosya`): booking'le gelindiyse dosya oluşunca doğrudan `/dosya/<id>?tab=rezervasyon&action=new&booking=&fcl=` açılır; kart yükleme planından doldurulur (`plan_rezervasyonu_karta_yaz`). Eskiden "Rezervasyon Ekle" düğmesi booking'i taşımıyordu (Centre Ville kopukluğu). Test: `tests/rez-sonrasi-adim.test.ts`.

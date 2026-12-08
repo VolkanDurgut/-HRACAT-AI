@@ -27,7 +27,7 @@ import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzal
 import { EslesmeyenSerit } from "@/components/siparis/eslesmeyen-serit";
 import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekleyen";
 import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
-import { limanNavlunlari, planBookingAksiyonu, type BekleyenAksiyon, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
+import { limanNavlunlari, planBookingAksiyonu, rezSonrasiAdim, type BekleyenAksiyon, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
 import { SevkiyatAcPenceresi, type SevkiyatIstegi } from "@/components/siparis/sevkiyat-ac-penceresi";
 import { siparisTamamla } from "@/lib/siparis/sevkiyat-ac";
 import { bookingParametresi } from "@/lib/siparis-devam";
@@ -778,9 +778,24 @@ function SiparisIcerik() {
     navlunKaydirildi.current = true;
     window.setTimeout(() => document.getElementById("navlun-bekleyen")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }, [sekme, navlunBekleyen]);
-  const rezKaydedildi = (mesaj: string, tur: "success" | "error") => {
+  const rezKaydedildi = (mesaj: string, tur: "success" | "error", sonraki?: { booking: string; konteyner: number | null }) => {
+    const satir = rezPencere;
     setRezPencere(null);
     if (tur === "success") { setHata(null); setBilgi(mesaj); } else { setBilgi(null); setHata(mesaj); }
+    // 08.12.2026 "Kaydet + dosyayi ac": dosyasi acilmamis siparisin booking'i plana yazildi -> dosya bu booking ile acilir,
+    // rezervasyon karti dosya sayfasinda yukleme planindan doldurulur (kopukluk kalmaz)
+    // durumlar okunmadiysa (yetki / ag) yonlendirilmez: yanlis adima gitmesin
+    const adim = tur === "success" && sonraki && satir && bekleyenDurumlari
+      ? rezSonrasiAdim(satir.proforma_no ? bekleyenDurumlari.get(satir.proforma_no) : undefined, satir.proforma_no, sonraki.booking, sonraki.konteyner)
+      : null;
+    if (adim?.tur === "sevkiyat") {
+      setBilgi(`${mesaj} Sevkiyat dosyası açılıyor; rezervasyon kartı bu booking ile doldurulacak.`);
+      setSevkiyatIstek({ proformaNo: adim.proformaNo, booking: bookingParametresi(adim.booking, adim.konteyner === null ? null : String(adim.konteyner)) });
+    } else if (adim?.tur === "git") {
+      setBilgi(`${mesaj} ${adim.aciklama}`);
+      window.location.assign(adim.href);
+      return;
+    }
     yukle();
   };
 

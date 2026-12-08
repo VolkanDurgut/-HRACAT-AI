@@ -36,7 +36,8 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
   /** Varis limaninin son teklifleri (ucuzdan) */
   navlunlar: LimanNavlunu[];
   onKapat: () => void;
-  onKaydedildi: (mesaj: string, tur: "success" | "error") => void;
+  /** sonraki: dosyasi acilmamis siparise booking girildi -> sayfa dosyayi bu booking ile acar (08.12.2026) */
+  onKaydedildi: (mesaj: string, tur: "success" | "error", sonraki?: { booking: string; konteyner: number | null }) => void;
 }) {
   const { companyId } = useAuth();
   const hedef = useMemo(() => rezervasyonHedefi(satir, durum), [satir, durum]);
@@ -128,7 +129,10 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
     try {
       if (hedef.tur === "plan_yeni" || hedef.tur === "plan_duzenle") {
         await planRezervasyonKaydet(hedef.hedef, planVerisi(form));
-        onKaydedildi(hedef.tur === "plan_yeni" ? `${form.booking_no.trim()} yükleme planına eklendi.` : `${form.booking_no.trim()} güncellendi.`, "success");
+        if (hedef.tur === "plan_yeni") {
+          const adet = Number(form.konteyner_adedi) || satir.konteyner || null;
+          onKaydedildi(`${form.booking_no.trim()} kaydedildi.`, "success", { booking: form.booking_no.trim(), konteyner: adet });
+        } else onKaydedildi(`${form.booking_no.trim()} güncellendi.`, "success");
         return;
       }
       if (!companyId || !rezDosyaId) throw new Error("Dosya bilgisi okunamadı; pencereyi kapatıp yeniden açın.");
@@ -345,7 +349,7 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
             <button onClick={onKapat} disabled={kaydediliyor} className="px-4 py-2 rounded-lg text-xs font-semibold border text-white" style={{ borderColor: CARD_BORDER }}>İptal</button>
             <button onClick={kaydet} disabled={kaydediliyor || yukleniyor || hedef.tur === "yok"} data-testid="pencere-kaydet"
               className="px-4 py-2 rounded-lg text-xs font-semibold text-white disabled:opacity-50" style={{ backgroundColor: ACCENT }}>
-              {kaydediliyor ? "Kaydediliyor…" : yeni ? "Kaydet ve plana ekle" : "Kaydet"}
+              {kaydediliyor ? "Kaydediliyor…" : hedef.tur === "plan_yeni" ? "Kaydet ve dosyayı aç" : yeni ? "Kaydet ve plana ekle" : "Kaydet"}
             </button>
           </div>
         </div>

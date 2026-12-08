@@ -393,3 +393,12 @@ Başlık yok / yanlış → hiçbir şey okunmadan 401 (eskiden anon `{"deneme":
   (UNX…293-564, 21.05-25.08.2026) devir, + 170.900 kg CRISA 2. faturası UNX…735).
 - Tekrar koruması: `diib_rapor_gonderimleri` (şirket + gün için zamanlanmış tek kayıt;
   RLS açık, yalnız service_role).
+
+## Navlun Bildirimi "Excel indir" = operasyon şablonu (08.12.2026)
+
+Kullanıcı: "Navlun bildirimi sayfasında Excel olarak ekteki şablonun kullanılmasını istiyoruz" (Navlun_Tablosu_23.11.2026.xlsx).
+- Kod: `supabase/functions/_shared/navlun-sablon.ts` (saf; `navlunSablonuHesapla` + `navlunSablonuSayfalari`), web: `lib/navlun/tablo.ts` `navlunSablonuExcel` (son 365 gün okunur: hedef fiyatı için; hücreler son 120 gün).
+- Düzen şablonla aynı: bölge sayfaları (1. ASIA & OCEANIA … 6. MIDDLE EAST, liman sırası aynen) + "Forwarders" sayfası; A1:A2 PORT; hat blokları MSC / HAPAG / MAERSK / CMA CGM / ARKAS (FREIGHT · TRANSIT · FREE TIME); forwarder blokları FREIGHT · LINE · TRANSIT · FREE TIME, başlıkta Forwarders listesinden açılır liste; Calibri 11, blok çerçevesi kalın, iç çizgi ince (`ntStil`, xlsx-yaz stil 100..133; eski stil kimlikleri değişmedi; `XlsxSayfa.dogrulama`).
+- Kararlar: her forwarder ayrı blok (DRAFT, ESNA, sonra listenin kalanı, sonra listede olmayanlar); şablon dışı hatların doğrudan teklifleri ARKAS'tan sonra ayrı blok; şablonda olmayan liman bölge sayfasının sonuna (bilinmeyen → "7. OTHER"); son 120 gün, en güncel.
+- Hücre: firmanın o limana son teklifi (20'DC önceliği); forwarder birden fazla hatla teklif verdiyse her hattın son teklifinden EN UCUZU (LINE = hat). Armatörsüz forwarder teklifi, aynı limanda tek hatla teklif verdiyse o hatta sayılır. Armatörsüz ve bilinen hat olmayan acente (Marti, Logisturkint) forwarder. "Hedefiniz uygundur" hedef fiyatıyla teklif sayılır. FREIGHT "3175 USD" metni; TRANSIT tek sayıysa sayı.
+- Eski aylık tablo (`navlun-tablosu.ts`, edge navlun-tablosu mail eki) değişmedi. Test: `tests/navlun-sablon.test.ts`.

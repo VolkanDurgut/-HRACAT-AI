@@ -137,6 +137,8 @@ function limanKey(liman: string | null, anahtar?: string | null): string | null 
   const k = anahtar || limanAnahtari(liman);
   return k ? SOZLUK.liman[k] || LIMAN_ESLER[k] || k : null;
 }
+/** 08.12.2026 navlun sablonu (navlun-sablon.ts) ayni liman eslesmesini kullanir */
+export const navlunLimanKey = (liman: string | null, anahtar?: string | null) => limanKey(liman, anahtar);
 /** Istanbul saatiyle "YYYY-MM" */
 const ayAnahtari = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.slice(0, 7) : new Date(Date.parse(iso) + 3 * 3600000).toISOString().slice(0, 7));
 

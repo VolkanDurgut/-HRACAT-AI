@@ -13,7 +13,7 @@ import { DURUM_ETIKETI, YENI_TUR_ADI, limanOzetleri, yeniBilgiler, type LimanOze
 import { navlunHataCoz, navlunVerisiOku, type NavlunVerisi, type OkunamayanMesaj } from "@/lib/navlun/veri";
 import { TeklifAdaylari } from "@/components/navlun/teklif-adaylari";
 import { YenidenOku } from "@/components/navlun/yeniden-oku";
-import { navlunTablosuExcel } from "@/lib/navlun/tablo";
+import { navlunSablonuExcel } from "@/lib/navlun/tablo";
 import { navlunNoktalari } from "@/lib/navlun/harita";
 import { NavlunHaritasi } from "@/components/navlun/navlun-haritasi";
 import { LimanMasasi } from "@/components/navlun/liman-masasi";
@@ -358,13 +358,13 @@ function NavlunIcerik() {
     setTabloIslem("excel"); setHata(null); setTabloBilgi(null);
     try {
       const bugun = bugunIst();
-      const { blob, planOkunamadi } = await navlunTablosuExcel(bugun, veri?.baglam);
+      // 08.12.2026 operasyon sablonu (bolge sayfalari + Forwarders); kullanici: "Excel indir dedigimizde ekteki sablon ile gelmeli"
+      const blob = await navlunSablonuExcel(bugun);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Navlun_Tablosu_${bugun.split("-").reverse().join(".")}.xlsx`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      if (planOkunamadi) setTabloBilgi("Excel indirildi. Yükleme planı yetkiniz olmadığı için gerçekleşen navlunlar tabloya eklenmedi.");
     } catch (e) { setHata(e instanceof Error ? e.message : "Excel oluşturulamadı."); }
     finally { setTabloIslem(null); }
   };
@@ -378,7 +378,7 @@ function NavlunIcerik() {
         aciklama="Acentelerin navlun teklifleri · operasyon yazışmalarından otomatik"
         sag={
           <div className="flex items-center gap-2">
-            <button type="button" onClick={tabloExcel} disabled={!!tabloIslem} data-testid="navlun-tablosu-excel" title="Operasyonun navlun tablosuyla aynı düzende Excel"
+            <button type="button" onClick={tabloExcel} disabled={!!tabloIslem} data-testid="navlun-tablosu-excel" title="Navlun tablosu şablonu: bölge sayfaları · hat ve forwarder blokları (son 120 gün)"
               className="h-9 px-3 inline-flex items-center gap-2 rounded-lg text-sm font-medium text-white disabled:opacity-60" style={{ backgroundColor: ACCENT }}>
               <Download size={15} /> {tabloIslem === "excel" ? "Hazırlanıyor…" : "Excel indir"}
             </button>

@@ -19,6 +19,7 @@
  * eklenen / degisen satir ayni proformanin tek adayina baglanir. Hicbir kayit silinmez.
  */
 import { baslikAnahtari, xlsxHamOku, type HamSayfa, type HucreDegeri } from "./xlsx-oku";
+import { BOLUNMUS_ISARET, KISMI_ISARET } from "@/lib/siparis/liste";
 
 export type SiparisDurumu = "onay_bekliyor" | "on_odeme_alindi" | "rezervasyonlu" | "sevk_edildi" | "bl_eksik" | "iptal";
 
@@ -117,6 +118,9 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
           if (oo >= 0) yeni.on_odeme = oo;
           const bk = anahtarlar.findIndex((x) => x === "BAKIYE");
           if (bk >= 0) yeni.bakiye = bk;
+          // 08.12.2026 sistemin kendi Excel'i: "Durum" sutunu (kismi rezervasyon isareti; bkz. KISMI_ISARET / BOLUNMUS_ISARET)
+          const dr = anahtarlar.findIndex((x) => x === "DURUM");
+          if (dr >= 0) yeni.durum_sutunu = dr;
           sutun = yeni;
         }
         continue;
@@ -144,6 +148,11 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
       if (!proforma && !firma) continue;
       if (!proforma || proforma.replace(/[^A-Za-z0-9]/g, "").length < 3) { uyarilar.push(`Satır ${no}: proforma no yok (${firma}); atlandı.`); continue; }
       if (!firma) { uyarilar.push(`Satır ${no}: ${proforma} için firma adı yok; atlandı.`); continue; }
+      // 08.12.2026 kismi rezervasyon: turetilmis satir (booking'li kisim / kalan) aktarilmaz; ana satirin miktar / tutar /
+      // konteyneri sistemdeki siparisin tamamidir (Excel'deki bolunmus adet yazilmaz)
+      const durumMetni = sutun.durum_sutunu !== undefined ? metin(h[sutun.durum_sutunu]).toLocaleLowerCase("tr") : "";
+      if (durumMetni.includes(BOLUNMUS_ISARET)) continue;
+      const kismi = durumMetni.includes(KISMI_ISARET);
       const fiyat = sayiOku(h[sutun.birim_fiyat]);
       const miktar = sayiOku(h[sutun.miktar_mt]);
       let tutar = sayiOku(h[sutun.tutar]);
@@ -169,8 +178,8 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
       }
       satirlar.push({
         sira: ++sira, satir: no, proforma_no: proforma, proforma_tarihi: proformaTarihi(proforma), firma: firma.slice(0, 200),
-        urun: deger(h[sutun.urun]), birim_fiyat: fiyat !== null && fiyat >= 0 ? fiyat : null, miktar_mt: miktar !== null && miktar >= 0 ? miktar : null,
-        tutar: tutar !== null && tutar >= 0 ? tutar : null, konteyner: kont !== null && kont >= 0 && kont <= 1000 ? Math.round(kont) : null,
+        urun: deger(h[sutun.urun]), birim_fiyat: fiyat !== null && fiyat >= 0 ? fiyat : null, miktar_mt: !kismi && miktar !== null && miktar >= 0 ? miktar : null,
+        tutar: !kismi && tutar !== null && tutar >= 0 ? tutar : null, konteyner: !kismi && kont !== null && kont >= 0 && kont <= 1000 ? Math.round(kont) : null,
         liman: deger(h[sutun.liman]), bl_no: bl, marka: deger(h[sutun.marka]), paketleme: deger(h[sutun.paketleme]), durum,
         bakiye_odendi, bakiye_tutar,
       });

@@ -11,7 +11,7 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BOLUM_BASLIGI, DURUM_ADI, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { BOLUM_BASLIGI, BOLUNMUS_ISARET, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
 import type { KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
@@ -52,6 +52,8 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
   const birlestir: string[] = [];
   // 23.11.2026 "ilk kaldigi yer": sevk edilmemis ilk siparis satiri (yoksa ilk ara bolum basligi) acilista gorunur
   let kaldigiYer = 0;
+  // 08.12.2026 kismi rezervasyon iki satir: Durum sutununda isaret (geri aktarimda turetilmis satir atlanir, ana satirin adedi korunur)
+  const anahtarlar = new Set(liste.map((x) => x.anahtar));
   for (const b of siparisBolumleri(liste)) {
     if (!b.adet) continue;
     if (satirlar.length > 1) { satirlar.push([]); yukseklik[satirlar.length - 1] = ARA; }
@@ -76,7 +78,8 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
         para(s.birim_fiyat), para(s.miktar_mt), para(s.tutar),
         { v: s.konteyner, s: slStil(ton, "tamSayi") },
         m(s.liman), o(s.bl_no), m(s.marka), m(s.paketleme),
-        m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")).trim()),
+        m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")
+          + ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })()).trim()),
         m(s.on_odeme ? (s.on_odeme_tutar !== null ? `${s.on_odeme_tutar.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${s.on_odeme_para || "USD"}` : "Alındı")
           + (s.on_odeme_tarihi ? ` ${s.on_odeme_tarihi.slice(8, 10)}.${s.on_odeme_tarihi.slice(5, 7)}` : "") : ""),
         o(s.dosya_no || (s.durum === "on_odeme_alindi" ? "Rezervasyon alınmadı" : "")), o(s.booking_no),

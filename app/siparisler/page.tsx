@@ -11,7 +11,7 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
-  BOLUM_BASLIGI, DURUM_ADI, ON_ODEME_DEGISIR, bugunIst, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
+  BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, bolumTuru, bugunIst, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
   siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
@@ -94,7 +94,8 @@ function OnOdemeHucresi({ s, yetkili, onAc, onGeriAl, mesgul, kalan }: {
   s: SiparisSatiri; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; mesgul: boolean; kalan?: KalanOdeme;
 }) {
   const [onay, setOnay] = useState(false);
-  const degisir = yetkili && ON_ODEME_DEGISIR.includes(s.durum) && !!s.proforma_no;
+  // 08.12.2026: kismi rezervasyonun turetilmis satirinda on odeme islemi yok (ana satirdan)
+  const degisir = yetkili && ON_ODEME_DEGISIR.includes(s.durum) && !!s.proforma_no && !turetilmisSatir(s.anahtar);
   if (s.durum === "onay_bekliyor") {
     return degisir ? (
       <button type="button" onClick={() => onAc(s)} disabled={mesgul} data-onodeme-ac
@@ -146,11 +147,13 @@ const SIPARIS_SUTUNLARI: Array<{ basliklar: string[]; genislik: string; sag?: bo
   { basliklar: ["Ön ödeme", "Kalan ödeme"], genislik: "9%" },
 ];
 
-function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla }: {
+function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar }: {
   satirlar: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   /** 03.12.2026: kismi sevkiyatli siparisin kalani (anahtar) -> "Siparişi tamamla" */
   tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
+  /** 08.12.2026 listenin TUM anahtarlari (kismi rezervasyonun ana / turetilmis satiri farkli bolumde olabilir) */
+  anahtarlar: ReadonlySet<string>;
 }) {
   const alt = { color: TEXT_MUTED };
   const h = "px-2 py-2 align-top break-words";
@@ -158,6 +161,7 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
     <>
       {satirlar.map((s) => {
         const sevk = s.durum === "sevk_edildi";
+        const bolum = bolumTuru(s.anahtar, anahtarlar);
         return (
           <tr key={s.anahtar} className="border-t" style={{ borderColor: CARD_BORDER, backgroundColor: sevk ? "rgba(16,185,129,0.07)" : undefined }}
             data-testid="siparis-satiri" data-proforma={s.proforma_no || ""} data-bolum={siparisBolumu(s.durum)}>
@@ -172,6 +176,12 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
                 )}
               </span>
               <span className="block text-[11px]" style={alt}>{trTarih(s.proforma_tarihi)}{s.kaynak === "sistem" ? " · sistemden" : ""}</span>
+              {bolum ? (
+                <span className="mt-0.5 inline-block px-1.5 py-0.5 rounded text-[10.5px] font-medium" data-kismi-bolum={bolum}
+                  style={bolum === "kalan" ? { backgroundColor: "rgba(245,158,11,0.12)", color: "#FCD34D" } : { backgroundColor: "rgba(59,130,246,0.12)", color: "#93C5FD" }}>
+                  {BOLUM_ETIKETI[bolum]}
+                </span>
+              ) : null}
               {/* 16.11.2026 "ayni siparis" eslestirmesi: sistem proformasi <-> Excel satiri */}
               {s.eslesik_proforma && (
                 <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px]" style={{ color: "#93C5FD" }} data-eslesik>
@@ -237,12 +247,13 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
 }
 
 /** Excel'deki gibi bölümlü sipariş listesi; her bölümde en güncel en altta. */
-function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla }: {
+function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar }: {
   liste: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null;
   /** 16.11.2026 sekmeler: yalniz bu bolumler (sekmenin satirlari zaten suzulmus gelir) */
   goster: SiparisBolumu[]; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
+  anahtarlar: ReadonlySet<string>;
 }) {
   const bolumler = useMemo(() => siparisBolumleri(liste).filter((b) => goster.includes(b.bolum)), [liste, goster]);
   return (
@@ -280,7 +291,7 @@ function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, o
                     </tr>
                   </thead>
                   <tbody>
-                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} />
+                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} anahtarlar={anahtarlar} />
                   </tbody>
                 </table>
               </div>
@@ -672,6 +683,7 @@ function SiparisIcerik() {
   };
 
   const ozet = useMemo(() => siparisOzeti(siparisler || []), [siparisler]);
+  const tumAnahtarlar = useMemo(() => new Set((siparisler || []).map((x) => x.anahtar)), [siparisler]);
   const kalanlar = useMemo(() => kalanOdemeleri(siparisler || [], bakiye), [siparisler, bakiye]);
   const q = norm(arama.trim());
   const aranan = useMemo(() => siparisAra(siparisler || [], arama), [siparisler, arama]);
@@ -709,7 +721,7 @@ function SiparisIcerik() {
     const pk = (x: string | null) => (x || "").replace(/\s/g, "").toUpperCase();
     const sevkli = new Set(l.filter((s) => s.durum === "sevk_edildi" && s.proforma_no).map((s) => pk(s.proforma_no)));
     // Kalanina booking alinmis / dosyasi acilmis satir haric (siparis_tamamla da reddeder)
-    return new Set(l.filter((s) => s.anahtar.startsWith("excel:") && (s.durum === "on_odeme_alindi" || s.durum === "rezervasyonlu")
+    return new Set(l.filter((s) => s.anahtar.startsWith("excel:") && !turetilmisSatir(s.anahtar) && (s.durum === "on_odeme_alindi" || s.durum === "rezervasyonlu")
       && !s.booking_no && !s.dosya_no && sevkli.has(pk(s.proforma_no))).map((s) => s.anahtar));
   }, [siparisler]);
   const siparisiTamamla = async () => {
@@ -958,7 +970,7 @@ function SiparisIcerik() {
                 <SiparisBolumleri liste={gorunenSiparis} yetkili={isaretleyebilir} onAc={setOnOdemeSatir} onGeriAl={onOdemeGeriAl} onSil={setSilinecek}
                   onEslestir={setEslestirilecek} onAyir={eslesmeAyir} mesgul={bekleyen}
                   goster={SEKME_BOLUMLERI[sekme]} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar}
-                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} />
+                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} anahtarlar={tumAnahtarlar} />
               ) : (
                 <EmptyState icon={<ClipboardList size={40} />} title={q ? "Bu sekmede aramayla eşleşen sipariş yok" : "Bu sekmede sipariş yok"}
                   description={digerSonuc ? `Diğer sekmelerde ${digerSonuc} sonuç var; sekme sayılarına bakın.` : undefined} />

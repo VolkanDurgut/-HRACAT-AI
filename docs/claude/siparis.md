@@ -916,3 +916,22 @@ Kullanıcı: "Rezervasyonu girilen yani kaydedilen ana panelde iş emri otomatik
 - Açık dosyalı satırın düğmesi **"Karta yaz"** (`bookingEkliAksiyon`, `lib/siparis/plan-bekleyen.ts`): `/dosya/<id>?tab=rezervasyon&booking=&fcl=`. Dosya sayfası (`components/rezervasyon-tab.tsx`) kart yoksa önce `plan_rezervasyonu_karta_yaz(dosya, booking)` ile kartı yükleme planından yazar (kural `plan_rez_hedefi_ic`, Excel aktarımıyla aynı; yalnız bu dosyaya, yalnız kart açma) + `syncDevamEdenDosyaTutari`; yazılamazsa eski davranış (booking'li form). Aynı yol "Sevkiyat aç" / "Dosya aç" ile booking'le açılan yeni dosyada da çalışır → dosya rezervasyonlu, panelde açık sevkiyat.
 - Dosyası olmayan rezervasyonlu satır: sipariş takibi varsa "Sevkiyat aç", sistem proformasıysa "Dosya aç" (booking + konteyner dolu; değişmedi).
 - `plan_rez_hedefi_ic`: kart açma tarihi ETD yoksa ardiyesiz giriş / boş ekipman tarihi (bugün / sonra).
+
+## 4.33 Otomatik birleşik fatura grubu + kısmi rezervasyonda iki satır (08.12.2026) — migration 20261208120000
+
+Kullanıcı: "Müşteri ismi - gemi ismi ve varış limanı eşleşiyorsa tek fatura talimatı tek dosyaya otomatik olarak bağlamalı." ve "Siparişi kalanlar rezervasyon alındığında alınan konteyner adeti kadar düşmeli." Kararlar: kısmi rezervasyon **iki satır**; daha önce ayrı faturalanmış dosyalara **dokunulmaz (yalnız rapor)**; sefer farklıysa **ETD ±7 gün** içinde bağlanır.
+
+**Otomatik fatura grubu** (canlıya üç parça halinde uygulandı: `otomatik_fatura_grubu`, `otomatik_fatura_grubu_tetik_duzeltme`, `siparis_listesi_kismi_iki_satir`):
+- `birlesik_fatura_eslesir` (yeni kural): aynı müşteri (önek kuralı korunur) + aynı gemi + aynı para birimi; iki liman da biliniyorsa eşit (`birlesik_fatura_liman`: "PORT" eki ve noktalama atılır); ve (aynı sefer **ya da** aynı liman + ETD farkı ≤ 7 gün).
+- `fatura_grubu_otomatik_ic(dosya)`: açık, fatura PDF'i olmayan, gerçek (test olmayan) fatura talimatı kaydı olmayan, başka grupta olmayan eşleşen dosyaları tek gruba toplar (`olusturan`/`ekleyen` = 'otomatik'). Talimatı olmayan mevcut gruba katılır; tek üyeli kalan otomatik grup silinir. Manuel gruplar korunur.
+- Tetikler: `trg_fatura_grubu_rezervasyon` (rezervasyonlar: gemi / sefer / ETD / dosya değişince), `trg_fatura_grubu_dosya` (ihracat_dosyalari: alıcı / varış limanı / para birimi). Hata olursa ana yazımı bozmaz (exception koruması).
+- fatura-onay edge değişmedi: grup tamamlanınca tek talimat.
+- Canlı durum (08.12): COOL LINK 0139/0140 kurala uyuyor ama ikisi de ayrı faturalandı → dokunulmadı. CRISA 0141/0142 zaten (elle) gruplu.
+
+**Kısmi rezervasyon iki satır** (`siparis_listesi_veri`, imza aynı):
+- r1: ön ödemesi alınmış satırın bir kısmı booking'li → ana satır kalan adede iner (miktar / tutar oranlı, booking / ETD boş) + `anahtar#rez` "Booking'li kısım" (rezervasyonlu). Booking zaten bir dosya satırında görünüyorsa `#rez` eklenmez (çift sayım yok).
+- r2: dosyaya bağlı tek Excel satırı, açık ana sipariş var, dosyadaki konteyner < satır konteyneri → satır dosyanın adedine iner + `anahtar#kalan` "Rezervasyonu alınmamış kalan" (ön ödeme alındı / onay bekliyor). `#kalan` yükleme planının bekleyenlerinde de görünür; plandan rezervasyon girilemez (önce "Sevkiyat aç").
+- Ekran (`app/siparisler/page.tsx`): türetilmiş satırda rozet, ön ödeme / tamamla / silme kapalı.
+- Excel (`_shared/siparis-xlsx.ts`): Durum hücresine " · kısmi" (ana satır) / " · bölünmüş" (türetilmiş). Geri aktarımda (`lib/siparis/siparis-excel.ts`) "bölünmüş" satır atlanır, "kısmi" satırın miktar / tutar / konteyneri yazılmaz (mevcut değer korunur).
+- Not: siparis-rapor edge'i ortak `siparis-xlsx`'i kullanır; yeniden deploy edilene kadar mail Excel'inde işaretler yok (satırlar yine doğru).
+- Test: `tests/siparis-kismi-rezervasyon.test.ts`.

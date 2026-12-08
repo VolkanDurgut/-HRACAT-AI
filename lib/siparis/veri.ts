@@ -30,7 +30,8 @@ export async function yuklemePlaniOku(): Promise<PlanSatiri[]> {
  * 12.11.2026 SATIR SILME (siparis_satiri_sil): Excel'den gelen satir (excel:) ya da dosyasi acilmamis proforma (proforma:).
  * Ihracat dosyasi acilmis satir (dosya:) silinmez. Donus: silinen proforma no.
  */
-export const siparisSilinebilir = (anahtar: string) => anahtar.startsWith("excel:") || anahtar.startsWith("proforma:");
+// 08.12.2026: kismi rezervasyonun turetilmis satiri ('#rez' / '#kalan') silinmez; islem ana satirdan
+export const siparisSilinebilir = (anahtar: string) => !anahtar.includes("#") && (anahtar.startsWith("excel:") || anahtar.startsWith("proforma:"));
 export async function siparisSatiriSil(anahtar: string): Promise<string | null> {
   const { data, error } = await supabase.rpc("siparis_satiri_sil", { p_anahtar: anahtar });
   if (error) throw new Error(error.message);
@@ -116,7 +117,7 @@ export async function siparisSistemBilgisiOku(): Promise<SiparisSistemBilgisi> {
   if (l.error) throw new Error(l.error.message);
   const dosyalar = new Map<string, { dosya_no: string; booking: string | null }>();
   for (const r of (l.data || []) as { anahtar: string; dosya_no: string | null; booking_no: string | null }[]) {
-    if (r.anahtar?.startsWith("excel:") && r.dosya_no) dosyalar.set(r.anahtar.slice(6), { dosya_no: r.dosya_no, booking: r.booking_no });
+    if (r.anahtar?.startsWith("excel:") && !r.anahtar.includes("#") && r.dosya_no) dosyalar.set(r.anahtar.slice(6), { dosya_no: r.dosya_no, booking: r.booking_no });
   }
   return { proformalar: ((p.data || []) as { proforma_no: string | null }[]).map((x) => x.proforma_no || "").filter(Boolean), dosyalar };
 }

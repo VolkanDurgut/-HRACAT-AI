@@ -44,6 +44,8 @@ export function rezervasyonHedefi(p: PlanSatiri, durum?: BekleyenDurum | null): 
     const dosyaId = p.dosya_id || durum?.dosya?.id || null;
     if (dosyaId) return { tur: "dosya_yeni", dosyaId };
     if (/^siparis:(excel|proforma):[0-9a-f-]{36}$/i.test(p.anahtar)) return { tur: "plan_yeni", hedef: p.anahtar };
+    // 08.12.2026 kismi rezervasyonun kalani (dosyali siparisin '#kalan' satiri): siparis takibinden yeni sevkiyat dosyasi acilir
+    if (p.anahtar.endsWith("#kalan")) return { tur: "yok", neden: "Kalan konteynerler sipariş takibinde: önce \"Sevkiyat aç\" ile dosyasını açın, rezervasyon dosyaya girilir." };
     return { tur: "yok", neden: "Bu siparişin dosyası bulunamadı; sayfayı yenileyin." };
   }
   if (p.kaynak === "sistem") {

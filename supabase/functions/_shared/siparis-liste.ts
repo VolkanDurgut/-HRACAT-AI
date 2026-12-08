@@ -87,6 +87,26 @@ export type PlanSatiri = {
   transit_gun?: number | null;
 };
 
+/**
+ * 08.12.2026 KISMI REZERVASYON IKI SATIR (siparis_listesi_veri r1 / r2; migration 20261208120000). Sunucu kismi rezervasyonlu
+ * siparisi iki satira boler: ana satir (ayni anahtar) + turetilmis satir '<anahtar>#rez' (booking'li kisim) ya da '#kalan'
+ * (rezervasyonu alinmamis kalan). Turetilmis satirda islem dugmesi yok (silme / on odeme / tamamla ana satirdan).
+ * Excel'de isaret: Durum sutununa "· kısmi" (ana) / "· bölünmüş" (turetilmis) eklenir; "Excel'den içeri aktar" turetilmis
+ * satiri atlar, ana satirin miktar / tutar / konteynerini degistirmez (siparis_defteri'nde siparisin tamami kalir).
+ */
+export const KISMI_ISARET = "kısmi";
+export const BOLUNMUS_ISARET = "bölünmüş";
+export const turetilmisSatir = (anahtar: string) => anahtar.includes("#");
+/** "rez" booking'li kisim, "kalan" rezervasyonsuz kalan, "ana" bolunmus siparisin ana satiri, null bolunmemis */
+export function bolumTuru(anahtar: string, anahtarlar: ReadonlySet<string>): "rez" | "kalan" | "ana" | null {
+  if (anahtar.endsWith("#rez")) return "rez";
+  if (anahtar.endsWith("#kalan")) return "kalan";
+  return anahtarlar.has(`${anahtar}#rez`) || anahtarlar.has(`${anahtar}#kalan`) ? "ana" : null;
+}
+export const BOLUM_ETIKETI: Record<"rez" | "kalan" | "ana", string> = {
+  rez: "Booking'li kısım", kalan: "Rezervasyonu alınmamış kalan", ana: "Kısmi rezervasyon",
+};
+
 export const DURUM_ADI: Record<SiparisDurum, string> = {
   onay_bekliyor: "Onay bekliyor",
   on_odeme_alindi: "Ön ödeme alındı",

@@ -131,6 +131,7 @@ export const SL_TON_RENGI: Record<SlTon, string | null> = { beyaz: null, yesil: 
 
 /** f (08.12.2026): Excel formulu ("D5*E5"; basinda "=" yok); v onbellek degeri (Excel acilinca yeniden hesaplar). */
 export type XlsxHucre = { v: string | number | Date | null | undefined; s?: number; f?: string };
+const zoom = (z: number | undefined) => (z && Number.isFinite(z) ? Math.min(400, Math.max(10, Math.round(z))) : 90);
 export type XlsxSayfa = {
   ad: string;
   sutunGenislik?: number[];
@@ -157,6 +158,8 @@ export type XlsxSayfa = {
    */
   varsayilanYukseklik?: number;
   satirYukseklik?: Record<number, number>;
+  /** 08.12.2026 acilistaki yakinlastirma yuzdesi (10..400; verilmezse 90) */
+  yakinlastirma?: number;
   /** 08.12.2026 acilir liste dogrulamasi (sqref "Q1:X1", liste "Forwarders!$A$2:$A$8") */
   dogrulama?: { sqref: string; liste: string }[];
 };
@@ -234,7 +237,7 @@ export function sayfaXml(s: XlsxSayfa): string {
     ? `<dataValidations count="${s.dogrulama.length}">${s.dogrulama.map((d) => `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="${kacis(d.sqref)}"><formula1>${kacis(d.liste)}</formula1></dataValidation>`).join("")}</dataValidations>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${s.genislikSigdir ? `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` : ""}<sheetViews><sheetView workbookViewId="0"${s.izgaraGizle ? ` showGridLines="0"` : ""} zoomScale="90" zoomScaleNormal="90"${viewUst}${gorunum ? `>${gorunum}</sheetView>` : "/>"}</sheetViews><sheetFormatPr defaultRowHeight="${s.varsayilanYukseklik ?? 15}"${s.varsayilanYukseklik ? ` customHeight="1"` : ""}/>${cols}<sheetData>${rows}</sheetData>${filtre}${merge}${dv}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${s.genislikSigdir ? `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` : ""}<sheetViews><sheetView workbookViewId="0"${s.izgaraGizle ? ` showGridLines="0"` : ""} zoomScale="${zoom(s.yakinlastirma)}" zoomScaleNormal="${zoom(s.yakinlastirma)}"${viewUst}${gorunum ? `>${gorunum}</sheetView>` : "/>"}</sheetViews><sheetFormatPr defaultRowHeight="${s.varsayilanYukseklik ?? 15}"${s.varsayilanYukseklik ? ` customHeight="1"` : ""}/>${cols}<sheetData>${rows}</sheetData>${filtre}${merge}${dv}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
 export const STIL_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

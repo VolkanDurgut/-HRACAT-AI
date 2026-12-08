@@ -12,7 +12,7 @@ import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
   BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, blNoGosterimi, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
-  siparisBolumu, siparisOzeti, tamamlananSevkiyatlar, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
+  fiyatKalemlerineBol, siparisBolumu, siparisOzeti, tamamlananSevkiyatlar, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
   aramaNorm, kismiBooking, panelBaglantisi, pazarBaglantisi, planAramaMetni, satirSekmesi, sekmeSayilari, sekmeyeAit, siparisAra, siparisSekmesi, tekrarSekmesi, VARSAYILAN_SIPARIS_SEKMESI, type ListeSekmesi, type SiparisSekme,
@@ -23,7 +23,7 @@ import { useUrlSekmesi } from "@/components/erp/use-url-sekmesi";
 import { SecilebilirOzetKarti } from "@/components/erp/ozet-karti";
 import { DAGITIM_DURUM_METNI, KILIT_METNI, type OnOdemeDagitimi } from "@/lib/on-odeme";
 import { kalanOdemeleri, kalanToplami, type BakiyeBilgisi, type KalanOdeme } from "@/lib/siparis/odeme";
-import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, yuklemedekiDosyalarOku, navlunTeklifDuzelt, type EslesmeyenSatir } from "@/lib/siparis/veri";
+import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, yuklemedekiDosyalarOku, fiyatKalemleriOku, navlunTeklifDuzelt, type EslesmeyenSatir } from "@/lib/siparis/veri";
 import { EslesmeyenSerit } from "@/components/siparis/eslesmeyen-serit";
 import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekleyen";
 import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
@@ -852,10 +852,12 @@ function SiparisIcerik() {
     try {
       // 08.12.2026 (kullanici: "Excel'de en dogru bilgi olmali"): Excel her indirmede GUNCEL veriden (ekrandaki liste bellekten
       // gelmis olabilir); ekran da yenilenir. Kalan odeme sutunlari ekranla ayni hesaptan.
-      const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }, s, p, y] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
-        siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku()]);
+      const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }, s, p, y, fk] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
+        siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku(), fiyatKalemleriOku()]);
       setSiparisler(s); setPlan(p); setYuklemede(y);
-      const blob = await xlsxOlustur([siparisSayfasi(s, "Sipariş Listesi", kalanOdemeleri(s, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun, tamamlananSevkiyatlar(s))]);
+      // 08.12.2026 birden cok fiyatli proforma Excel'de fiyata gore satirlara bolunur (ekran listesi degismez)
+      const sx = fiyatKalemlerineBol(s, fk);
+      const blob = await xlsxOlustur([siparisSayfasi(sx, "Sipariş Listesi", kalanOdemeleri(sx, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun, tamamlananSevkiyatlar(s))]);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Siparis_Listesi_ve_Yukleme_Plani_${bugun.split("-").reverse().join(".")}.xlsx`;

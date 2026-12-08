@@ -9,7 +9,7 @@ import { odemeAlindiMi } from "@/lib/odeme-takibi";
 import type { BakiyeBilgisi } from "@/lib/siparis/odeme";
 import type { BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 import { supabase } from "@/lib/supabase";
-import { planNormalize, siparisNormalize, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
+import { planNormalize, siparisNormalize, type FiyatKalemi, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
 import { aktarimSatiri, type PlanExcelSatiri, type PlanMevcut } from "@/lib/siparis/plan-excel";
 import { aktarSonucuNormalize, rezOnizlemeNormalize, type PlanAktarSonucu, type RezOnizleme } from "@/lib/siparis/plan-rezervasyon-senkron";
 import type { SiparisAktarimSatiri, SiparisMevcut, SiparisSistemBilgisi } from "@/lib/siparis/siparis-excel";
@@ -28,6 +28,15 @@ export async function yuklemedekiDosyalarOku(): Promise<Set<string>> {
   const { data, error } = await supabase.rpc("siparis_yuklemedeki_dosyalar");
   if (error) return new Set();
   return new Set(((data || []) as { dosya_no: string | null }[]).map((x) => x.dosya_no || "").filter(Boolean));
+}
+
+/** 08.12.2026 birden cok fiyatli proformalarin fiyat kalemleri (Excel'de fiyata gore satir). Okunamazsa bos (Excel yine olusur). */
+export async function fiyatKalemleriOku(): Promise<FiyatKalemi[]> {
+  const { data, error } = await supabase.rpc("siparis_fiyat_kalemleri");
+  if (error) return [];
+  return ((data || []) as { proforma_anahtar: string; urun: string | null; fiyat: number | string; mts: number | string }[])
+    .map((r) => ({ proforma_anahtar: r.proforma_anahtar, urun: r.urun, fiyat: Number(r.fiyat), mts: Number(r.mts) }))
+    .filter((r) => r.proforma_anahtar && Number.isFinite(r.fiyat) && Number.isFinite(r.mts) && r.mts > 0);
 }
 
 export async function yuklemePlaniOku(): Promise<PlanSatiri[]> {

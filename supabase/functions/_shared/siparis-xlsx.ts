@@ -11,7 +11,7 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slPara, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, planTamamlandiMi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, FIYAT_KALEMI_ISARETI, planTamamlandiMi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
 import { proformaGrubu, type KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
@@ -141,7 +141,7 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
         { v: s.konteyner, s: slStil(ton, "tamSayi") },
         m(s.liman), m(s.marka), m(s.paketleme),
         m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")
-          + isaret + (birlesik > 1 ? ` · ${BIRLESIK_ISARET} (${birlesik} satır)` : "")
+          + isaret + (birlesik > 1 ? ` · ${BIRLESIK_ISARET} (${birlesik} satır)` : "") + (s.fiyat_kalemi ? ` · ${FIYAT_KALEMI_ISARETI}` : "")
           + (yuklemeDevam ? ` · ${YUKLEME_DEVAM_ISARETI}` : "")).trim()),
         { v: onOdeme, s: slPara(ton, (!kalanlar && s.on_odeme_para) || pb) }, o(s.booking_no || s.bl_no),
         { v: tarih(s.etd), s: slStil(ton, "tarih") },
@@ -156,6 +156,8 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
     dondur: "A2", filtre: `A1:${son}${Math.max(2, satirlar.length)}`, yazdirBaslik: "1:1",
     baslangic: kaldigiYer > 1 ? `A${kaldigiYer}` : undefined,
     varsayilanYukseklik: SATIR, satirYukseklik: yukseklik, genislikSigdir: true,
+    // 08.12.2026 kullanici: siparis listesi %69 acilmali
+    yakinlastirma: 69,
   };
 }
 
@@ -214,5 +216,7 @@ export function planSayfasi(liste: PlanSatiri[], ad = "Yükleme Planı", bugun?:
     ad, sutunGenislik: [32, 28, 9, 20, 18, 12, 20, 13, 18, 23, 13, 13, 13, 13, 12, 26], satirlar, birlestir,
     baslangic: kaldigiYer > 1 ? `A${kaldigiYer}` : undefined,
     varsayilanYukseklik: SATIR, satirYukseklik: yukseklik, genislikSigdir: true,
+    // 08.12.2026 kullanici: yukleme plani sekmesi %74 acilmali
+    yakinlastirma: 74,
   };
 }

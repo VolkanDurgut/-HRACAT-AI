@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { excelBirlestir, planSayfasi, siparisSayfasi, SIPARIS_BASLIK } from "@/supabase/functions/_shared/siparis-xlsx";
 import { SL_TON_RENGI, slPara, slStil, xlsxParcalari, type XlsxHucre } from "@/supabase/functions/_shared/xlsx-yaz";
-import { BIRLESIK_ISARET, planNormalize, planTamamlandiMi, sevkOnce, siparisNormalize, tamamlananSevkiyatlar, type SiparisSatiri } from "@/supabase/functions/_shared/siparis-liste";
+import { BIRLESIK_ISARET, FIYAT_KALEMI_ISARETI, fiyatKalemlerineBol, siparisAnahtari, planNormalize, planTamamlandiMi, sevkOnce, siparisNormalize, tamamlananSevkiyatlar, type SiparisSatiri } from "@/supabase/functions/_shared/siparis-liste";
 import { kalanOdemeleri } from "@/supabase/functions/_shared/siparis-odeme";
 import { siparisOnizleme, siparisSayfasiniCoz, type SiparisMevcut } from "@/lib/siparis/siparis-excel";
 import type { HamSayfa, HucreDegeri } from "@/lib/siparis/xlsx-oku";
@@ -164,4 +164,38 @@ test("yukleme plani: faturasi yuklenmis (siparis listesinde sevk edildi) sevkiya
   assert.equal(ton("TSTBK4"), slStil("beyaz", "metin"));
   // tamamlanan verilmezse (siparis-rapor maili) eski kural: yalniz ETD
   assert.equal((planSayfasi(plan, "Yükleme Planı", bugun).satirlar.find((r) => H(r, 9)?.v === "TSTBK1")![0] as XlsxHucre).s, slStil("beyaz", "metin"));
+});
+
+test("fiyat kalemleri: birden cok fiyatli proformanin rezervasyonsuz sistem satiri fiyata gore bolunur", () => {
+  const k = [
+    { proforma_anahtar: "KRGRIG231126", urun: "HARD FLOUR", fiyat: 475, mts: 475 },
+    { proforma_anahtar: "KRGRIG231126", urun: "SOFT FLOUR", fiyat: 445, mts: 275 },
+  ];
+  assert.equal(siparisAnahtari(" krgrig231126R1"), "KRGRIG231126");
+  const ana = s({ anahtar: "dosya:x", kaynak: "sistem", proforma_no: "KRGRIG231126", firma: "KURGU", urun: "HARD + SOFT", birim_fiyat: 464, miktar_mt: 750,
+    tutar: 348000, konteyner: 30, durum: "on_odeme_alindi", on_odeme: true, dosya_no: "IHR-K-9", on_odeme_tutar: 104400, on_odeme_para: "USD" });
+  const l = fiyatKalemlerineBol([ana], k);
+  assert.deepEqual(l.map((x) => [x.anahtar, x.urun, x.birim_fiyat, x.miktar_mt, x.tutar, x.konteyner, x.fiyat_kalemi]), [
+    ["dosya:x#fiyat1", "HARD FLOUR", 475, 475, 225625, 19, true], ["dosya:x#fiyat2", "SOFT FLOUR", 445, 275, 122375, 11, true]]);
+  // booking'li, Excel kaynakli ya da proformanin bir kismi olan satir bolunmez
+  assert.equal(fiyatKalemlerineBol([{ ...ana, booking_no: "TSTBK1" }], k).length, 1);
+  assert.equal(fiyatKalemlerineBol([{ ...ana, kaynak: "excel" }], k).length, 1);
+  assert.equal(fiyatKalemlerineBol([{ ...ana, miktar_mt: 375, tutar: 174000 }], k).length, 1);
+  // Excel: iki satir, her biri kendi fiyatiyla formul; on odeme tutara oranla; Durum isareti; geri aktarimda atlanir
+  const sayfa = siparisSayfasi(l, "Sipariş Listesi", kalanOdemeleri(l));
+  const r = sayfa.satirlar.filter((x) => H(x, 0)?.v === "KRGRIG231126");
+  assert.equal(r.length, 2);
+  assert.deepEqual(r.map((x) => [H(x, 3).v, H(x, 4).v, H(x, 5).v]), [[475, 475, 225625], [445, 275, 122375]]);
+  assert.equal((H(r[0], 11).v as number) + (H(r[1], 11).v as number), 104400);
+  assert.match(String(H(r[0], 10).v), new RegExp(FIYAT_KALEMI_ISARETI));
+  const ham: HamSayfa = { ad: "S", satirlar: [[1, B, null], [2, ["ÖN ÖDEMESİ ALINMIŞ- ONAYLI REZERVASYON ALINMAMIŞ SİPARİŞLER"], "D9E1F2"],
+    [3, satir("KRGRIG231126", null, `Ön ödeme alındı · ${FIYAT_KALEMI_ISARETI}`), null], [4, satir("KRGAAA010126", null), null]] as HamSayfa["satirlar"] };
+  assert.deepEqual(siparisSayfasiniCoz([ham]).satirlar.map((x) => x.proforma_no), ["KRGAAA010126"]);
+});
+
+test("acilis yakinlastirmasi: siparis listesi %69, yukleme plani %74", () => {
+  const xml = xlsxParcalari([siparisSayfasi([s({ anahtar: "a", proforma_no: "KRGAAA010126", firma: "K", durum: "onay_bekliyor" })]),
+    planSayfasi([planNormalize({ anahtar: "p", kaynak: "excel", musteri: "K", booking_no: "B1", etd: "2026-12-20" })], "Yükleme Planı", "2026-12-08")]);
+  assert.match(xml.find((x) => x.yol === "xl/worksheets/sheet1.xml")!.icerik, /zoomScale="69" zoomScaleNormal="69"/);
+  assert.match(xml.find((x) => x.yol === "xl/worksheets/sheet2.xml")!.icerik, /zoomScale="74" zoomScaleNormal="74"/);
 });

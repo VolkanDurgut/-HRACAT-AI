@@ -37,6 +37,8 @@ export type SiparisSatiri = {
   benzer: string | null;
   /** 03.12.2026: on odeme alindi satirinda rezervasyon bekleyen adet (kismi booking'de kalan; yoksa siparisin tamami) */
   bekleyen_konteyner?: number | null;
+  /** 08.12.2026 Excel'de birden cok fiyatli proformanin fiyat kalemi satiri (fiyatKalemlerineBol) */
+  fiyat_kalemi?: boolean;
 };
 
 export type PlanKalemi = { cinsi: string | null; konteyner: number | null; cuval_markasi: string | null; ambalaj: string | null };
@@ -99,6 +101,49 @@ export const BOLUNMUS_ISARET = "bölünmüş";
 /** 08.12.2026 Excel'de ayni proforma + musteri + urun + birim fiyatli bekleyen satirlar tek satir (geri aktarimda adet yazilmaz) */
 export const BIRLESIK_ISARET = "birleşik";
 export const turetilmisSatir = (anahtar: string) => anahtar.includes("#");
+/** 08.12.2026 Excel'de fiyat kalemlerine bolunmus sistem satiri (geri aktarimda atlanir; kaynak sistem) */
+export const FIYAT_KALEMI_ISARETI = "fiyat kalemi";
+/** SQL siparis_anahtar ile ayni: bosluksuz, buyuk harf, GGAAYY sonrasindaki revize eki (R, R1) yok */
+export const siparisAnahtari = (no: string | null | undefined) =>
+  (no || "").replace(/\s/g, "").toUpperCase().replace(/([0-9]{6})R[0-9]?$/, "$1") || null;
+export type FiyatKalemi = { proforma_anahtar: string; urun: string | null; fiyat: number; mts: number };
+
+/**
+ * 08.12.2026 (kullanici: "Fiyata gore 2 satir"): birden cok birim fiyatli proformanin HENUZ REZERVASYONU OLMAYAN sistem
+ * satiri (dosya / proforma; listede ortalama fiyatla) fiyat kalemlerine bolunur: her fiyat icin urun, MT, fiyat, tutar;
+ * konteyner MT oraninda (yuvarlama farki son kaleme). Yalniz satirin miktari ve tutari kalemlerin toplamina esitse
+ * (proformanin tamami bu satirdaysa) bolunur; kismi / booking'li / Excel satirlari degismez.
+ */
+export function fiyatKalemlerineBol(liste: SiparisSatiri[], kalemler: FiyatKalemi[]): SiparisSatiri[] {
+  if (!kalemler.length) return liste;
+  const grup = new Map<string, FiyatKalemi[]>();
+  for (const k of kalemler) grup.set(k.proforma_anahtar, [...(grup.get(k.proforma_anahtar) || []), k]);
+  const yuvarla2 = (n: number) => Math.round(n * 100) / 100;
+  const pay = (toplam: number | null | undefined, oranlar: number[]): (number | null)[] => {
+    if (toplam === null || toplam === undefined) return oranlar.map(() => null);
+    let kalan = toplam;
+    return oranlar.map((o, i) => { if (i === oranlar.length - 1) return kalan; const v = Math.round(toplam * o); kalan -= v; return v; });
+  };
+  const sonuc: SiparisSatiri[] = [];
+  for (const s of liste) {
+    const k = grup.get(siparisAnahtari(s.proforma_no) || "");
+    const mt = k ? k.reduce((a, x) => a + x.mts, 0) : 0;
+    const tt = k ? k.reduce((a, x) => a + x.mts * x.fiyat, 0) : 0;
+    const uygun = !!k && k.length > 1 && s.kaynak === "sistem" && !s.booking_no && !turetilmisSatir(s.anahtar)
+      && (s.durum === "on_odeme_alindi" || s.durum === "onay_bekliyor")
+      && s.miktar_mt !== null && Math.abs(s.miktar_mt - mt) < 0.01 && s.tutar !== null && Math.abs(s.tutar - tt) < 1;
+    if (!uygun || !k) { sonuc.push(s); continue; }
+    const oran = k.map((x) => x.mts / mt);
+    const kont = pay(s.konteyner, oran);
+    const bek = pay(s.bekleyen_konteyner, oran);
+    k.forEach((x, i) => sonuc.push({
+      ...s, anahtar: `${s.anahtar}#fiyat${i + 1}`, urun: x.urun || s.urun, birim_fiyat: x.fiyat, miktar_mt: x.mts,
+      tutar: yuvarla2(x.mts * x.fiyat), konteyner: kont[i], ...(s.bekleyen_konteyner !== undefined ? { bekleyen_konteyner: bek[i] } : {}),
+      fiyat_kalemi: true,
+    }));
+  }
+  return sonuc;
+}
 /** "rez" booking'li kisim, "kalan" rezervasyonsuz kalan, "ana" bolunmus siparisin ana satiri, null bolunmemis */
 export function bolumTuru(anahtar: string, anahtarlar: ReadonlySet<string>): "rez" | "kalan" | "ana" | null {
   if (anahtar.endsWith("#rez")) return "rez";

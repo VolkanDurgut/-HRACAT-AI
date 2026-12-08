@@ -21,7 +21,7 @@
  * eklenen / degisen satir ayni proformanin tek adayina baglanir. Hicbir kayit silinmez.
  */
 import { baslikAnahtari, xlsxHamOku, type HamSayfa, type HucreDegeri } from "./xlsx-oku";
-import { BIRLESIK_ISARET, BOLUNMUS_ISARET, KISMI_ISARET } from "@/lib/siparis/liste";
+import { BIRLESIK_ISARET, BOLUNMUS_ISARET, FIYAT_KALEMI_ISARETI, KISMI_ISARET } from "@/lib/siparis/liste";
 
 export type SiparisDurumu = "onay_bekliyor" | "on_odeme_alindi" | "rezervasyonlu" | "sevk_edildi" | "bl_eksik" | "iptal";
 
@@ -165,6 +165,8 @@ export function siparisSayfasiniCoz(sayfalar: HamSayfa[]): SiparisExcelSonucu {
       // konteyneri sistemdeki siparisin tamamidir (Excel'deki bolunmus adet yazilmaz)
       const durumMetni = sutun.durum_sutunu !== undefined ? metin(h[sutun.durum_sutunu]).toLocaleLowerCase("tr") : "";
       if (durumMetni.includes(BOLUNMUS_ISARET)) continue;
+      // 08.12.2026 fiyat kalemine bolunmus sistem satiri (kaynagi dosya / proforma) aktarilmaz
+      if (durumMetni.includes(FIYAT_KALEMI_ISARETI)) continue;
       const birlesik = durumMetni.includes(BIRLESIK_ISARET);
       const kismi = durumMetni.includes(KISMI_ISARET) || birlesik;
       const fiyat = sayiOku(h[sutun.birim_fiyat]);

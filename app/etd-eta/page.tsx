@@ -13,11 +13,14 @@ import { Ship, Search, Loader2, AlertCircle, Bell, FileSpreadsheet, Wallet, Chec
 import { formatDateTR } from "@/lib/cutoff-utils";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG, alfa } from "@/lib/theme";
 import {
-  KONSIMENTO_DURUMLARI, KONSIMENTO_ETIKETI, KONSIMENTO_ACIKLAMA, konsimentoDurumuMu, odemeAlindiMi, odemeBekliyorMu, konteynerTipiYazimi,
+  KONSIMENTO_DURUMLARI, KONSIMENTO_ETIKETI, KONSIMENTO_ACIKLAMA, konsimentoDurumuMu, odemeAlindiMi, odemeBekliyorDefterli, konteynerTipiYazimi,
   SABLON_BILGI, siradakiSablon, buTurGonderildiMi, type HatirlatmaSablonu,
 } from "@/lib/odeme-takibi";
 import { OdemeHatirlatmaPenceresi, type HatirlatmaKaydi } from "@/components/odeme-hatirlatma-penceresi";
 import { TahsilatPenceresi } from "@/components/siparis/tahsilat-penceresi";
+import { bakiyeDurumuOku, siparisListesiOku } from "@/lib/siparis/veri";
+import { kalanOdemeleri } from "@/lib/siparis/odeme";
+import { dosyaOdemeDurumlari, type DosyaOdemeDurumu } from "@/lib/siparis/tahsilat";
 import { EtdExcelAktar, type ExcelYuklemeOzeti } from "@/components/etd-excel-aktar";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 // 28.11.2026 Hat Takip Asama 2: hat ETA rozeti (yalniz goruntu; ETA'yi degistirmez)
@@ -107,6 +110,18 @@ export default function EtdEtaPage() {
   const [saving, setSaving] = useState<string | null>(null);
   // Hat Takip ozeti (rezervasyon_id -> ozet). Okunamazsa / yetki yoksa bos kalir; sayfa etkilenmez.
   const [hatOzetleri, setHatOzetleri] = useBellekDurumu<Record<string, HatEtaOzeti>>(bA("hatOzetleri"), {});
+  // 08.12.2026 tahsilat defteri (dosya no -> odendi / kalan; Siparis Listesiyle ayni kalan hesabi). Yalniz siparis okuma
+  // yetkisi (proformalar / analiz) olana; okunamazsa bos kalir ve hatirlatma eski kurala (konsimento) gore calisir.
+  const [dosyaOdeme, setDosyaOdeme] = useBellekDurumu<Record<string, DosyaOdemeDurumu>>(bA("dosyaOdeme"), {});
+  const dosyaOdemeGetir = useCallback(() => {
+    if (!user?.id || !companyId || !odemeGorebilir) return;
+    Promise.all([siparisListesiOku(), bakiyeDurumuOku()])
+      .then(([liste, bakiye]) => setDosyaOdeme(dosyaOdemeDurumlari(liste, kalanOdemeleri(liste, bakiye))))
+      .catch(() => { /* ek bilgi; okunamazsa eski kural */ });
+  }, [user?.id, companyId, odemeGorebilir, setDosyaOdeme]);
+  useEffect(() => { dosyaOdemeGetir(); }, [dosyaOdemeGetir]);
+  const defterDurumu = useCallback((s: SevkiyatSatir) => (s.dosya_no && s.dosya_no !== "-" ? dosyaOdeme[s.dosya_no] : undefined), [dosyaOdeme]);
+  const odemeBekliyor = useCallback((s: SevkiyatSatir) => odemeBekliyorDefterli(s, defterDurumu(s)), [defterDurumu]);
 
   const fetchData = useCallback(async () => {
     if (!user?.id || !companyId) return; // companyId kontrolü eklendi
@@ -325,7 +340,7 @@ export default function EtdEtaPage() {
     return m;
   }, [hatirlatmalar]);
 
-  const odemeBekleyenler = useMemo(() => satirlar.filter(s => odemeBekliyorMu(s)), [satirlar]);
+  const odemeBekleyenler = useMemo(() => satirlar.filter(s => odemeBekliyor(s)), [satirlar, odemeBekliyor]);
   const bekleyenKonteyner = odemeBekleyenler.reduce((t, s) => t + (Number(s.konteyner_adedi) || 0), 0);
 
   // Hatirlatma turu: son Excel yuklemesinden bu yana. Sira: 1. -> 2. -> 3. mesaj (sevkiyat bazinda)
@@ -369,7 +384,7 @@ export default function EtdEtaPage() {
     if (etaFilter === "hatfark") rows = rows.filter((s: SevkiyatSatir) => hatFarkiVar(s.rezervasyon_id));
     if (etaFilter === "odeme") {
       // Bu turda henuz hatirlatilmayanlar uste, sonra en eski kalkis
-      rows = rows.filter(s => odemeBekliyorMu(s)).sort((a, b) =>
+      rows = rows.filter(s => odemeBekliyor(s)).sort((a, b) =>
         Number(buTurGonderildi(a.rezervasyon_id)) - Number(buTurGonderildi(b.rezervasyon_id)) || (a.etd || "").localeCompare(b.etd || ""));
     }
     if (search.trim()) {
@@ -380,7 +395,7 @@ export default function EtdEtaPage() {
       );
     }
     return rows;
-  }, [satirlar, search, etaFilter, buTurGonderildi, hatFarkiVar]);
+  }, [satirlar, search, etaFilter, buTurGonderildi, hatFarkiVar, odemeBekliyor]);
 
   const eksikEtaSayisi = satirlar.filter(s => !s.eta).length;
 
@@ -702,7 +717,9 @@ export default function EtdEtaPage() {
                       </td>
                       {odemeDestek && (() => {
                         const alindi = odemeAlindiMi(s.konsimento_durumu);
-                        const bekliyor = odemeBekliyorMu(s);
+                        const defter = defterDurumu(s);
+                        const bekliyor = odemeBekliyor(s);
+                        const defterdeOdendi = !alindi && !!defter?.odendi;
                         const gecmis = hatirlatmaHaritasi[s.rezervasyon_id] || [];
                         const son = gecmis[0];
                         const sira = siradakiSablon(gecmis.length);
@@ -735,6 +752,12 @@ export default function EtdEtaPage() {
                             <td className="px-2 py-2 whitespace-nowrap">
                               {alindi ? (
                                 <span className="text-[11px] text-emerald-400">Ödeme alındı</span>
+                              ) : defterdeOdendi ? (
+                                <span className="block text-[11px] text-emerald-400 leading-tight" data-testid={`tahsilat-odendi-${s.booking_no}`}
+                                  title="Tahsilat defterine göre sevkiyatın tamamı ödendi; konşimento durumu henüz serbest değil">
+                                  Ödeme alındı (tahsilat)
+                                  <span className="block text-[10px]" style={{ color: TEXT_MUTED }}>konşimento serbest bırakılabilir</span>
+                                </span>
                               ) : bekliyor ? (
                                 <div className="flex flex-col items-start gap-0.5">
                                   {turdaGitti ? (
@@ -762,6 +785,11 @@ export default function EtdEtaPage() {
                                   ) : (
                                     <span className="text-[10px]" style={{ color: TEXT_MUTED }}>henüz gönderilmedi</span>
                                   )}
+                                  {defter && defter.kalan.length > 0 && (
+                                    <span className="text-[10px] text-amber-300" data-testid={`tahsilat-kalan-${s.booking_no}`}>
+                                      Kalan {defter.kalan.map((k) => `${k.tutar.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${k.para}`).join(" + ")}
+                                    </span>
+                                  )}
                                 </div>
                               ) : (
                                 <span className="text-[10px]" style={{ color: TEXT_MUTED }}>{s.etd ? "Kalkış bekleniyor" : "—"}</span>
@@ -786,7 +814,7 @@ export default function EtdEtaPage() {
 
       {odemePencere && (
         <TahsilatPenceresi proformaNo={null} dosyaNo={odemePencere} yazabilir={!!yetkiler.sayfa_yetkileri.proformalar}
-          onKapat={() => setOdemePencere(null)} />
+          onKapat={() => setOdemePencere(null)} onDegisti={dosyaOdemeGetir} />
       )}
       {hatirlatmaAcik && (
         <OdemeHatirlatmaPenceresi

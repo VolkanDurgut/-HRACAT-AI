@@ -69,6 +69,15 @@ export function odemeBekliyorMu(s: { etd: string | null; konsimento_durumu: stri
   return gemiKalktiMi(s.etd, bugun) && !odemeAlindiMi(s.konsimento_durumu);
 }
 
+/**
+ * 08.12.2026 ETD/ETA: tahsilat defteri dahil. Konsimento serbest degilken defterde (avans + tahsilat / Excel Bakiye)
+ * sevkiyatin tamami odenmisse hatirlatma gerekmez. Defter bilgisi yoksa (okunamadi / yetki yok) eski kural.
+ */
+export function odemeBekliyorDefterli(s: { etd: string | null; konsimento_durumu: string | null }, defter: { odendi: boolean } | null | undefined,
+  bugun: string = bugunIso()): boolean {
+  return odemeBekliyorMu(s, bugun) && !defter?.odendi;
+}
+
 /** Booking / B/L karsilastirma anahtari: harf+rakam disi atilir ("ISB 2060276", ".ISB2060276" ayni). */
 export function numaraAnahtari(v: unknown): string {
   if (v === null || v === undefined) return "";

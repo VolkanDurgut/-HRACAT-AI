@@ -163,6 +163,8 @@ function EvrakSayaci({ dosya, className }: { dosya: DosyaWithRelations; classNam
 const YENILEME_MS = 60_000;
 // 22.11.2026 is emirleri (panel_is_emirleri ~1 sn): 5 dakikada bir + sekmeye donuldugunde
 const IS_EMRI_YENILEME_MS = 5 * 60_000;
+// 08.12.2026: sekmeye donuste is emirleri en erken son okumadan 1 dk sonra tazelenir (her donuste ~1 sn sorgu)
+const IS_EMRI_DONUS_ARALIGI_MS = 60_000;
 
 
 function PanelContent() {
@@ -207,14 +209,22 @@ function PanelContent() {
   const etdYetkisi = !!yetkiler.sayfa_yetkileri.etd_eta;
   // 30.11.2026: arsiv mail betikleri (navlun / Pazar / etiket) durursa Ana Panel'de serit; Navlun ya da Pazar yetkisi olana
   const betikSagligi = useBetikSagligi(!!user?.id && !!companyId && (!!yetkiler.sayfa_yetkileri.navlun || !!yetkiler.sayfa_yetkileri.pazar));
+  // 08.12.2026 (Ana Panel yavasligi): ayni anda tek okuma; sekmeye her donuste degil, son okumadan 1 dk sonra
+  const isEmriOkumasi = useRef<{ ucusta: boolean; son: number }>({ ucusta: false, son: 0 });
   const isEmirleriniGetir = useCallback(async () => {
     if (!user?.id || !companyId) return;
-    // Biri okunamazsa (yetki / ag) digeri yine gelir; okunamayan grup listede gorunmez, dosyalar etkilenmez
-    const [ie, od, gc, fl] = await Promise.allSettled([isEmirleriOku(), odemeBekleyenleriOku(), yuklemeGecmisiOku(companyId), filoDurumuOku()]);
-    if (ie.status === "fulfilled") setIsEmirleri(ie.value);
-    if (od.status === "fulfilled") setOdemeler(od.value);
-    if (gc.status === "fulfilled") { setKapasite(kapasiteHesapla(gc.value)); setYuklemeGunleri(gc.value); }
-    if (fl.status === "fulfilled") setFiloVerisi(fl.value);
+    if (isEmriOkumasi.current.ucusta) return;
+    isEmriOkumasi.current.ucusta = true;
+    try {
+      // Biri okunamazsa (yetki / ag) digeri yine gelir; okunamayan grup listede gorunmez, dosyalar etkilenmez
+      const [ie, od, gc, fl] = await Promise.allSettled([isEmirleriOku(), odemeBekleyenleriOku(), yuklemeGecmisiOku(companyId), filoDurumuOku()]);
+      if (ie.status === "fulfilled") setIsEmirleri(ie.value);
+      if (od.status === "fulfilled") setOdemeler(od.value);
+      if (gc.status === "fulfilled") { setKapasite(kapasiteHesapla(gc.value)); setYuklemeGunleri(gc.value); }
+      if (fl.status === "fulfilled") setFiloVerisi(fl.value);
+    } finally {
+      isEmriOkumasi.current = { ucusta: false, son: Date.now() };
+    }
   }, [user?.id, companyId, setIsEmirleri, setOdemeler, setKapasite, setYuklemeGunleri, setFiloVerisi]);
   // Hat ozeti ayri okunur: mevcut panel sorgulari etkilenmez; ayni yenileme araligi (sekme gorunurken)
   useEffect(() => {
@@ -231,9 +241,12 @@ function PanelContent() {
   useEffect(() => {
     isEmirleriniGetir();
     const yenile = () => { if (document.visibilityState === "visible") isEmirleriniGetir(); };
+    const donus = () => {
+      if (document.visibilityState === "visible" && Date.now() - isEmriOkumasi.current.son >= IS_EMRI_DONUS_ARALIGI_MS) isEmirleriniGetir();
+    };
     const zamanlayici = window.setInterval(yenile, IS_EMRI_YENILEME_MS);
-    document.addEventListener("visibilitychange", yenile);
-    return () => { window.clearInterval(zamanlayici); document.removeEventListener("visibilitychange", yenile); };
+    document.addEventListener("visibilitychange", donus);
+    return () => { window.clearInterval(zamanlayici); document.removeEventListener("visibilitychange", donus); };
   }, [isEmirleriniGetir]);
 
   const fetchDosyalar = useCallback(async () => {

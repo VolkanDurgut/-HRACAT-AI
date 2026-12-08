@@ -27,6 +27,8 @@ import { bookingKarari, bookingParametresi, mtsdenFcl, type BookingBilgisi } fro
 import { testOrtami } from "@/lib/ortam";
 import { provaKalemleri } from "@/lib/prova";
 import { ProvaPenceresi, type ProvaOzeti } from "@/components/prova-penceresi";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ayniProformaAcikTekDosyalar, type AcikTekDosya } from "@/lib/dosya/veri";
 
 // 25.10.2026: sayfa "Proforma Yukle" (AI asistan gorunumu); adres ve yetki anahtari (yeni_dosya) degismedi.
 type Step = "upload" | "reading" | "ana_siparis_check" | "success" | "reservation_choice" | "review";
@@ -71,6 +73,9 @@ export default function YeniDosyaPage() {
 
   // Ana siparis state'leri
   const [mevcutAnaSiparis, setMevcutAnaSiparis] = useState<AnaSiparis | null>(null);
+  // 08.12.2026 ayni proformadan acik TEK SEFERLIK dosya(lar): ikinci dosya acmadan once uyari + onay
+  const [acikTekDosyalar, setAcikTekDosyalar] = useState<AcikTekDosya[]>([]);
+  const [ciftOnay, setCiftOnay] = useState<(() => void) | null>(null);
   const [gonderilmisMts, setGonderilmisMts] = useState<number>(0);
   const [yeniSiparisMts, setYeniSiparisMts] = useState<string>("");
   // 18.11.2026 SEVKIYAT SECIMI: siparis takibi baslatilirken / siparise devam edilirken ilk dosya
@@ -159,6 +164,8 @@ export default function YeniDosyaPage() {
     setProformData(null);
     setVarisLimaniNotu(null);
     setMevcutAnaSiparis(null);
+    setAcikTekDosyalar([]);
+    setCiftOnay(null);
     setMevcutKalemler(null);
     setSevkiyatPenceresi(null);
     setGonderilmisMts(0);
@@ -220,6 +227,7 @@ export default function YeniDosyaPage() {
       // Ayni proforma_no'ya sahip ve AYNI ŞİRKETE ait bir ana siparis var mi kontrol et
       setAsama("siparis");
       if (extracted.proforma_no) {
+        setAcikTekDosyalar(companyId ? await ayniProformaAcikTekDosyalar(companyId, extracted.proforma_no) : []);
         const { data: existingAnaSiparis } = await supabase
           .from("ana_siparisler")
           .select("*")
@@ -477,6 +485,12 @@ export default function YeniDosyaPage() {
     ).kalemler;
   };
 
+  /** 08.12.2026 Ayni proformanin acik tek seferlik dosyasi varken yeni dosya: once onay (cift dosya olmasin) */
+  const ciftKontrol = (calistir: () => void) => {
+    if (acikTekDosyalar.length > 0 && !prova) { setCiftOnay(() => calistir); return; }
+    calistir();
+  };
+
   /** "Siparis Takibini Baslat" / "Evet, Siparisin Devami": once sevkiyat secimi (kalem yoksa eski akis). */
   const sevkiyatSecimiAc = (tur: "yeni" | "devam") => {
     const kalemler = tur === "yeni" ? yeniSiparisKalemleri() : mevcutKalemler || [];
@@ -588,6 +602,28 @@ export default function YeniDosyaPage() {
         {step === "ana_siparis_check" && proformData && (
           <ProformaOkumaOzeti veri={proformData} toplamMts={getProformaMts(proformData)} uyari={varisLimaniNotu} />
         )}
+        {step === "ana_siparis_check" && proformData && acikTekDosyalar.length > 0 && (
+          <div className="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm mb-4" role="alert" data-testid="acik-dosya-uyarisi"
+            style={{ borderColor: "rgba(245,158,11,0.40)", backgroundColor: "rgba(245,158,11,0.08)", color: "#FCD34D" }}>
+            <Package size={16} className="shrink-0 mt-0.5" />
+            <span>
+              Bu proforma için açık dosya var:{" "}
+              {acikTekDosyalar.map((d, i) => (
+                <span key={d.id}>{i ? ", " : ""}<a href={`/dosya/${d.id}`} className="font-semibold underline">{d.dosya_no}</a>{d.mts ? ` (${d.mts.toLocaleString("tr-TR")} MTS)` : ""}</span>
+              ))}
+              . Tek seferlik sevkiyatsa yeni dosya açmayın; mevcut dosyadan devam edin.
+            </span>
+          </div>
+        )}
+        <ConfirmDialog
+          open={!!ciftOnay}
+          onOpenChange={(a) => { if (!a) setCiftOnay(null); }}
+          title="Bu proforma için açık dosya var"
+          description={`${acikTekDosyalar.map((d) => d.dosya_no + (d.mts ? ` (${d.mts.toLocaleString("tr-TR")} MTS)` : "")).join(", ")} açık. Yeni dosya açarsanız aynı sipariş iki kez sayılır. Yine de yeni dosya açılsın mı?`}
+          confirmLabel="Yine de yeni dosya aç"
+          cancelLabel="Vazgeç"
+          onConfirm={() => { const f = ciftOnay; setCiftOnay(null); if (f) f(); }}
+        />
         {step === "ana_siparis_check" && proformData && booking && (() => {
           // 22.11.2026 booking'e gore oneri: yeni sipariste hedef proformanin tamami, devam eden sipariste acik miktar
           const acik = mevcutKalemler ? mevcutKalemler.reduce((t, k) => t + k.acikMts, 0) : Math.max(0, (mevcutAnaSiparis?.toplam_mts || 0) - gonderilmisMts);
@@ -604,16 +640,16 @@ export default function YeniDosyaPage() {
             metin = <>Booking ({k.bookingFcl} FCL) {hedefAdi.toLocaleLowerCase("tr-TR")} miktardan ({s2(k.hedefFcl)} FCL) büyük. Otomatik karar verilmedi; proformayı ve Yükleme Planı&apos;nı kontrol edip aşağıdan seçin.</>;
           } else if (!mevcutAnaSiparis && k.tur === "tek") {
             metin = <><b>Tek sevkiyat:</b> proformanın tamamı ({s2(k.hedefMts)} MTS) bu booking ile gidiyor. Sipariş takibi açılmaz.</>;
-            dugme = { etiket: "Onayla · Tek Seferlik Dosya", calistir: () => createDosya(proformData, null) };
+            dugme = { etiket: "Onayla · Tek Seferlik Dosya", calistir: () => ciftKontrol(() => createDosya(proformData, null)) };
           } else if (!mevcutAnaSiparis) {
             metin = <><b>Kısmi sevkiyat:</b> sipariş takibi başlar (toplam {s2(k.hedefMts)} MTS). Bu dosya {k.bookingFcl} FCL = {s2(k.sevkiyatMts)} MTS; kalan {s2(k.hedefFcl - k.bookingFcl)} FCL siparişte açık kalır.</>;
-            dugme = { etiket: "Onayla · Sipariş Takibini Başlat", calistir: () => sevkiyatSecimiAc("yeni") };
+            dugme = { etiket: "Onayla · Sipariş Takibini Başlat", calistir: () => ciftKontrol(() => sevkiyatSecimiAc("yeni")) };
           } else if (k.tur === "tek") {
             metin = <><b>Siparişin kalanı:</b> açık {s2(k.hedefMts)} MTS bu booking ile gidiyor.</>;
-            dugme = { etiket: "Onayla · Siparişin Devamı", calistir: () => sevkiyatSecimiAc("devam") };
+            dugme = { etiket: "Onayla · Siparişin Devamı", calistir: () => ciftKontrol(() => sevkiyatSecimiAc("devam")) };
           } else {
             metin = <><b>Siparişe devam:</b> bu dosya {k.bookingFcl} FCL = {s2(k.sevkiyatMts)} MTS; kalan {s2(k.hedefFcl - k.bookingFcl)} FCL siparişte açık kalır.</>;
-            dugme = { etiket: "Onayla · Siparişin Devamı", calistir: () => sevkiyatSecimiAc("devam") };
+            dugme = { etiket: "Onayla · Siparişin Devamı", calistir: () => ciftKontrol(() => sevkiyatSecimiAc("devam")) };
           }
           const uyarili = k.tur === "fazla" || k.tur === "belirsiz";
           return (
@@ -684,7 +720,7 @@ export default function YeniDosyaPage() {
 
                 <div className="flex gap-3">
                   <button
-                    onClick={() => sevkiyatSecimiAc("devam")}
+                    onClick={() => ciftKontrol(() => sevkiyatSecimiAc("devam"))}
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-lg text-white font-medium text-sm transition-all hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                     style={{ backgroundColor: ACCENT }}
@@ -693,7 +729,7 @@ export default function YeniDosyaPage() {
                     Evet, Siparişin Devamı
                   </button>
                   <button
-                    onClick={() => createDosya(proformData, null)}
+                    onClick={() => ciftKontrol(() => createDosya(proformData, null))}
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-lg font-medium text-sm border hover:bg-white/5 transition-all disabled:opacity-50"
                     style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}
@@ -732,7 +768,7 @@ export default function YeniDosyaPage() {
 
                 <div className="flex gap-3">
                   <button
-                    onClick={() => sevkiyatSecimiAc("yeni")}
+                    onClick={() => ciftKontrol(() => sevkiyatSecimiAc("yeni"))}
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-lg text-white font-medium text-sm transition-all hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                     style={{ backgroundColor: ACCENT }}
@@ -741,7 +777,7 @@ export default function YeniDosyaPage() {
                     Sipariş Takibini Başlat
                   </button>
                   <button
-                    onClick={() => createDosya(proformData, null)}
+                    onClick={() => ciftKontrol(() => createDosya(proformData, null))}
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-lg font-medium text-sm border hover:bg-white/5 transition-all disabled:opacity-50"
                     style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}

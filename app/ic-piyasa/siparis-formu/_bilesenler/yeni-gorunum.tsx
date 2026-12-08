@@ -148,9 +148,9 @@ export function SiparisFormuYeniGorunum({ klasigeGec }: { klasigeGec: () => void
         gelenUygula={(ok) => { const hedef = d.onayFormu; d.setOnayFormu(null); if (hedef) d.onayDegerleriniUygula(hedef, ok); }}
         acildi={async (no, id) => {
           d.setOnayFormu(null);
-          showToast(`${no} iş emri açıldı. İş Emirleri'ne yönlendiriliyorsunuz.`, "success");
+          showToast(`${no} iş emri açıldı. Sipariş sayfasına yönlendiriliyorsunuz.`, "success");
           await d.yukle();
-          router.push(`/ic-piyasa/is-emirleri?is_emri=${encodeURIComponent(id)}`);
+          router.push(`/ic-piyasa/siparis/${encodeURIComponent(id)}`);
         }}
       />
     </AppShell>

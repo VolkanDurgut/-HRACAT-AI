@@ -13,8 +13,14 @@ import { METIN, PAGE_BG } from "@/lib/theme";
 const TemaBaglami = createContext<"acik" | "koyu">("koyu");
 export const useUaTema = () => useContext(TemaBaglami);
 
+/**
+ * 08.12.2026 KARAR (kullanici: "Ful koyu tema yapalim"): acik tema kullanilmiyor; yeni duzen (liste + cekmece) koyu
+ * temada. Acik jetonlar globals.css'te duruyor; tekrar istenirse yalniz bu bayrak true yapilir.
+ */
+export const ACIK_TEMA_KULLANIMDA = false;
+
 export function TemaKapsami({ acik, children }: { acik: boolean; children: React.ReactNode }) {
-  if (!acik) return <TemaBaglami.Provider value="koyu">{children}</TemaBaglami.Provider>;
+  if (!acik || !ACIK_TEMA_KULLANIMDA) return <TemaBaglami.Provider value="koyu">{children}</TemaBaglami.Provider>;
   return (
     <TemaBaglami.Provider value="acik">
       <div

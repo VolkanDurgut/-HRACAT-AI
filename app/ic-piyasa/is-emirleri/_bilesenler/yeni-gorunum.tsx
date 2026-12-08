@@ -111,7 +111,7 @@ export function IsEmirleriYeniGorunum({ klasigeGec }: { klasigeGec: () => void }
           </> : undefined}
           baslik={e?.ic_musteriler?.unvan || "-"}
           altBaslik={e ? [e.urun, e.teslim, e.siparis_tarihi ? `Sipariş ${gunAyYil(e.siparis_tarihi)}` : null].filter(Boolean).join(" · ") : undefined}
-          alt={e && h ? <IsEmriEylemleri e={e} ss={ss} h={h} eylem={eylem} /> : undefined}
+          alt={e && h ? <IsEmriEylemleri e={e} ss={ss} h={h} eylem={eylem} sayfaLinki /> : undefined}
         >
           {e && h && (
             <IsEmriDetayi e={e} ss={ss} h={h} bildirim={d.bildirimMap.get(e.id)}

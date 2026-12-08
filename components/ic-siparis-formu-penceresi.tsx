@@ -12,6 +12,7 @@ import { AZAMI_FORM_BAYT, NAKLIYE_ETIKET, SiparisEki, isEmriOnDolum, musteriEsle
 import { ODEME_SECENEKLERI, TESLIM_SECENEKLERI, VADE_SECENEKLERI, fiyatYazi, vadeYazi } from "@/lib/ic-piyasa/fiyat-formu";
 import { trSayiOku } from "@/lib/ic-piyasa/irsaliye-oku";
 import { isEmriniFormlaAc } from "@/lib/ic-piyasa/is-emri-ac";
+import { gemiSecenekleriOku, teslimYerindenGemi, type GemiSecenegi } from "@/lib/ic-piyasa/gemi-satis-veri";
 
 /**
  * Sipariş Formundan İş Emri (21.10.2026).
@@ -36,9 +37,14 @@ type Props = {
   /** Musteri karti olusturuldu / guncellendi -> listeyi yenile */
   musterilerDegisti: () => Promise<void> | void;
   devam: (musteriId: string, ek: SiparisEki) => void;
-  /** Tek adimda is emri acildi -> listeyi yenile */
-  acildi: () => void;
+  /** Tek adimda is emri acildi -> listeyi yenile (08.12.2026: no + id; Sipariş Formu Yükle detay sayfasina gider) */
+  acildi: (isEmriNo?: string, isEmriId?: string) => void;
+  /** 08.12.2026 Sipariş Formu Yükle: sayfaya birakilan dosya pencere acilinca hemen okunur */
+  ilkDosya?: File | null;
 };
+
+/** Gemiden satista teslim secenegi (is emri formuyla ayni metin) */
+const GEMI_TESLIM = "Liman Teslim (Supalan)";
 
 /** Pencerede duzenlenen is emri alanlari (metin; kayitta sayiya cevrilir) */
 type Hizli = { urun: string; ambalaj: string; ton: string; fiyat: string; kdv: "haric" | "dahil"; vade: string; odeme: string; teslim: string; nakliye: "" | "alici" | "satici"; teslim_suresi: string; siparis_tarihi: string };
@@ -65,7 +71,7 @@ type YeniKart = { unvan: string; vergi_dairesi: string; vergi_no: string; adres:
 const inputSinif = "w-full px-3 py-2 rounded-lg border text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40";
 const inputStil = { backgroundColor: "#0F131A", borderColor: CARD_BORDER } as const;
 
-export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDegisti, devam, acildi }: Props) {
+export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDegisti, devam, acildi, ilkDosya }: Props) {
   const { companyId, user } = useAuth();
   const { showToast } = useToast();
   const [dosya, setDosya] = useState<File | null>(null);
@@ -80,11 +86,26 @@ export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDeg
   const [surukle, setSurukle] = useState(false);
   const [hizli, setHizli] = useState<Hizli | null>(null);
   const okumaSira = useRef(0);
+  // 08.12.2026 gemiden satis (is emri formuyla ayni kural): siparis formunun Teslim Yeri'nde acik bir geminin adi geciyorsa
+  // gemi kendiliginden secilir; kullanici degistirebilir. gemi_id bos = normal satis.
+  const [gemiler, setGemiler] = useState<GemiSecenegi[]>([]);
+  const [gemiId, setGemiId] = useState("");
+  const gemiElle = useRef(false);
+  const ilkDosyaRef = useRef<File | null | undefined>(ilkDosya);
+  ilkDosyaRef.current = ilkDosya;
 
   useEffect(() => {
     if (!acik) return;
     setDosya(null); setOkuma(null); setOkumaHatasi(null); setSecilenMusteri(""); setYeniKart(null); setKartGuncelle(false); setMukerrer([]); setIsleniyor(false); setHizli(null);
+    setGemiId(""); gemiElle.current = false;
   }, [acik]);
+
+  useEffect(() => {
+    if (!acik || !companyId) return;
+    let iptal = false;
+    gemiSecenekleriOku(companyId).then((l) => { if (!iptal) setGemiler(l); });
+    return () => { iptal = true; };
+  }, [acik, companyId]);
 
   const aktifMusteriler = useMemo(() => musteriler.filter((m) => m.aktif), [musteriler]);
   const eslesen = useMemo(() => (okuma ? musteriEsle(musteriler, okuma.alici) : null), [okuma, musteriler]);
@@ -129,6 +150,28 @@ export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDeg
     } finally {
       if (sira === okumaSira.current) setOkuyor(false);
     }
+  };
+
+  // Sipariş Formu Yükle sayfasina birakilan dosya: pencere acilinca (sifirlamadan SONRA) okunur
+  useEffect(() => {
+    if (!acik || !ilkDosyaRef.current) return;
+    const f = ilkDosyaRef.current;
+    const z = window.setTimeout(() => { void dosyaSec(f); }, 0);
+    return () => window.clearTimeout(z);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acik, ilkDosya]);
+
+  // Gemi on secimi: okunan Teslim Yeri'nde acik bir geminin adi geciyorsa (kullanici elle secmediyse)
+  useEffect(() => {
+    if (!okuma || gemiElle.current) return;
+    const g = teslimYerindenGemi(okuma.teslimYeri, gemiler.filter((x) => x.durum !== "tamamlandi"));
+    setGemiId(g ? g.id : "");
+    if (g) setHizli((h) => (h && (!h.teslim || h.teslim === "Fabrika Teslim") ? { ...h, teslim: GEMI_TESLIM } : h));
+  }, [okuma, gemiler]);
+  const gemiSec = (v: string) => {
+    gemiElle.current = true;
+    setGemiId(v);
+    setHizli((h) => (h ? { ...h, teslim: v && (!h.teslim || h.teslim === "Fabrika Teslim") ? GEMI_TESLIM : !v && h.teslim === GEMI_TESLIM ? "Fabrika Teslim" : h.teslim } : h));
   };
 
   /**
@@ -240,12 +283,13 @@ export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDeg
         nakliye: hizli.nakliye || null,
         teslim_suresi_gun: ts,
         urun_ozellikleri: ozellikler.length ? ozellikler : null,
+        gemi_id: gemiId || null,
       },
     });
     setIsleniyor(false);
     if (!sonuc.tamam) { showToast(`İş emri açılamadı: ${sonuc.hata}`, "error"); return; }
     showToast(`${sonuc.isEmriNo} açıldı. Kantar Panelinde görünür; "Siparişiniz alındı" mesajı Bildirimler'de hazır.`, "success");
-    acildi();
+    acildi(sonuc.isEmriNo, sonuc.isEmriId);
   };
 
   if (!acik) return null;
@@ -333,6 +377,14 @@ export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDeg
                 </Alan>
                 <Alan etiket="Teslim süresi (gün)"><input value={hizli.teslim_suresi} onChange={(e) => hizliDegistir("teslim_suresi", e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" className={`${inputSinif} text-right`} style={inputStil} /></Alan>
                 <Alan etiket="Sipariş tarihi"><input type="date" value={hizli.siparis_tarihi} onChange={(e) => hizliDegistir("siparis_tarihi", e.target.value)} className={inputSinif} style={{ ...inputStil, colorScheme: "dark" }} /></Alan>
+                {gemiler.some((g) => g.durum !== "tamamlandi") && (
+                  <Alan etiket="Gemiden satış" genis>
+                    <select value={gemiId} onChange={(e) => gemiSec(e.target.value)} className={inputSinif} style={inputStil} data-testid="sf-pencere-gemi">
+                      <option value="">Hayır, normal satış</option>
+                      {gemiler.filter((g) => g.durum !== "tamamlandi" || g.id === gemiId).map((g) => <option key={g.id} value={g.id}>{g.gemi_adi}</option>)}
+                    </select>
+                  </Alan>
+                )}
                 {okuma.ozellikler.length > 0 && (
                   <div className="col-span-2 sm:col-span-4 text-xs">
                     <span style={{ color: TEXT_MUTED }}>Ürün özellikleri: </span>

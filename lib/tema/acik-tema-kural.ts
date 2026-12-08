@@ -9,9 +9,12 @@ export const ACIK_TEMA_PILOT_EPOSTALARI = ["execution@unex.com.tr", "lojistik@un
 
 export type GorunumTercihi = "yeni" | "klasik";
 
+/**
+ * 08.12.2026 KARAR (kullanici onayi): yeni duzen (koyu tema, liste + cekmece) artik HERKESE varsayilan; her kullanici
+ * "Klasik görünüm" ile bugunku ekrana donebilir. Pilot listesi kayit icin duruyor, artik kontrol edilmiyor.
+ */
 export function acikTemaIzinli(email: string | null | undefined): boolean {
-  if (!email) return false;
-  return (ACIK_TEMA_PILOT_EPOSTALARI as readonly string[]).includes(email.trim().toLowerCase());
+  return !!email && !!email.trim();
 }
 
 /** Izinli kullanici + tercihi "klasik" degil -> yeni (acik, Master-Detail) gorunum. */

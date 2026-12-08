@@ -34,6 +34,8 @@ export const KABUKLU_SAYFALAR: readonly string[] = [
   "/ic-piyasa/musteriler",
   "/ic-piyasa/rapor",
   "/ic-piyasa/siparis-formu",
+  "/ic-piyasa/siparis-yukle",
+  "/ic-piyasa/siparis/[id]",
   "/ihracatlar",
   "/navlun",
   "/panel",

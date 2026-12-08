@@ -7,7 +7,7 @@
  */
 import React from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRightLeft, Bell, CheckCircle2, Copy, FileText, History, Link2, Pencil, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Bell, CheckCircle2, Copy, ExternalLink, FileText, History, Link2, Pencil, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { ACCENT, BASARI, CARD_BG, CARD_BORDER, HATA, METIN, PAGE_BG, TEXT_MUTED, UYARI, alfa } from "@/lib/theme";
 import { KalanRozet } from "@/components/ic-kalan-rozet";
 import { KantarBekleyenSatiri, KantarliCubuk } from "@/components/kantar-canli-seridi";
@@ -46,34 +46,33 @@ function Bilgi({ etiket, deger, genis }: { etiket: string; deger: string; genis?
   );
 }
 
-export function IsEmriDetayi({ e, ss, h, bildirim, devirler, emirler, kantarPlakalar, isleniyor, belgeAc, cikisIsle, sevkSilIste, takipKopyala, devirGeriAlIste }: {
-  e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi;
-  bildirim: { alindi: string | null; bekleyen: number } | undefined;
-  devirler: IcDevir[]; emirler: EmirSatiri[]; kantarPlakalar: string[]; isleniyor: boolean;
-  belgeAc: (yol: string, ad?: string) => void;
-  cikisIsle: (s: IcSevk, islem: CikisIslemi, saat?: string) => Promise<boolean>;
-  sevkSilIste: (s: IcSevk) => void;
-  takipKopyala: (token: string) => void;
-  devirGeriAlIste: (d: IcDevir) => void;
+type BelgeAc = (yol: string, ad?: string) => void;
+
+/** Dikkat isteyenler: kapanmis is emrinde cikis bekleyen arac, irsaliye uyarisi, bekleyen mesaj, kantarda bekleyen arac */
+export function IsEmriUyarilari({ e, ss, h, bildirim, kantarPlakalar }: {
+  e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi; bildirim: { alindi: string | null; bekleyen: number } | undefined; kantarPlakalar: string[];
 }) {
   const kapanisUyari = kapanisCikisUyarisi(e, ss);
+  if (!(kapanisUyari || h.irsaliyeUyarisi || !!bildirim?.bekleyen || h.kd.kantarKg > 0)) return null;
+  return (
+      <div className="flex flex-col gap-2">
+        {kapanisUyari && <Uyari ikon={<AlertTriangle size={15} />} testId="kapanis-cikis-uyarisi">{kapanisUyari.metin}</Uyari>}
+        {h.irsaliyeUyarisi && <Uyari ikon={<AlertTriangle size={15} />}>Bir ya da daha fazla irsaliyede kontrol uyarısı var; araç kartlarına bakın.</Uyari>}
+        {!!bildirim?.bekleyen && (
+          <Uyari ikon={<Bell size={15} />}>
+            {bildirim.bekleyen} müşteri mesajı gönderilmeyi bekliyor. <Link href="/ic-piyasa/bildirimler" className="underline font-semibold">Bildirimler</Link>
+          </Uyari>
+        )}
+        {h.kd.kantarKg > 0 && <KantarBekleyenSatiri kg={h.kd.kantarKg} arac={h.kd.kantarArac} plakalar={kantarPlakalar} />}
+      </div>
+  );
+}
+
+/** Hedef / yuklenen / tutar kutulari, ilerleme cubugu ve durum adimlari */
+export function IsEmriOzeti({ e, ss, h, bildirim }: { e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi; bildirim: { alindi: string | null; bekleyen: number } | undefined }) {
   const adimlar = durumAdimlari(e, h, ss.length, bildirim?.alindi);
-  const ozellikler = ozellikleriOku(e.urun_ozellikleri);
   return (
     <>
-      {(kapanisUyari || h.irsaliyeUyarisi || !!bildirim?.bekleyen || h.kd.kantarKg > 0) && (
-        <div className="flex flex-col gap-2">
-          {kapanisUyari && <Uyari ikon={<AlertTriangle size={15} />} testId="kapanis-cikis-uyarisi">{kapanisUyari.metin}</Uyari>}
-          {h.irsaliyeUyarisi && <Uyari ikon={<AlertTriangle size={15} />}>Bir ya da daha fazla irsaliyede kontrol uyarısı var; araç kartlarına bakın.</Uyari>}
-          {!!bildirim?.bekleyen && (
-            <Uyari ikon={<Bell size={15} />}>
-              {bildirim.bekleyen} müşteri mesajı gönderilmeyi bekliyor. <Link href="/ic-piyasa/bildirimler" className="underline font-semibold">Bildirimler</Link>
-            </Uyari>
-          )}
-          {h.kd.kantarKg > 0 && <KantarBekleyenSatiri kg={h.kd.kantarKg} arac={h.kd.kantarArac} plakalar={kantarPlakalar} />}
-        </div>
-      )}
-
       <div className="grid grid-cols-3 gap-2">
         <Kutu etiket="Hedef">{hedefYazi(e)}</Kutu>
         <Kutu etiket="Yüklenen">{ilerlemeYazi(e, h.kd.kg, h.kd.arac)}</Kutu>
@@ -101,32 +100,51 @@ export function IsEmriDetayi({ e, ss, h, bildirim, devirler, emirler, kantarPlak
         })}
       </ol>
 
-      <section aria-label="Araçlar" className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold">Araçlar · {ss.length}{h.bekleyenCikis > 0 && <span className="font-normal" style={{ color: TEXT_MUTED }}> · {h.bekleyenCikis} çıkış bekliyor</span>}</h3>
-        <SevkListesi sevkler={ss} birimFiyat={e.birim_fiyat === null ? null : Number(e.birim_fiyat)} cikisAcik={e.durum !== "iptal"} isleniyor={isleniyor}
-          belgeAc={(y) => belgeAc(y)} cikisIsle={cikisIsle} silIste={sevkSilIste} />
+    </>
+  );
+}
+
+export function IsEmriAraclari({ e, ss, h, isleniyor, belgeAc, cikisIsle, sevkSilIste }: {
+  e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi; isleniyor: boolean; belgeAc: BelgeAc;
+  cikisIsle: (s: IcSevk, islem: CikisIslemi, saat?: string) => Promise<boolean>;
+  sevkSilIste: (s: IcSevk) => void;
+}) {
+  return (
+    <section aria-label="Araçlar" className="flex flex-col gap-2">
+      <h3 className="text-[13px] font-semibold">Araçlar · {ss.length}{h.bekleyenCikis > 0 && <span className="font-normal" style={{ color: TEXT_MUTED }}> · {h.bekleyenCikis} çıkış bekliyor</span>}</h3>
+      <SevkListesi sevkler={ss} birimFiyat={e.birim_fiyat === null ? null : Number(e.birim_fiyat)} cikisAcik={e.durum !== "iptal"} isleniyor={isleniyor}
+        belgeAc={(y) => belgeAc(y)} cikisIsle={cikisIsle} silIste={sevkSilIste} />
+    </section>
+
+  );
+}
+
+export function IsEmriDevirleri({ e, devirler, emirler, devirGeriAlIste }: { e: EmirSatiri; devirler: IcDevir[]; emirler: EmirSatiri[]; devirGeriAlIste: (d: IcDevir) => void }) {
+  if (devirler.length === 0) return null;
+  return (
+      <section aria-label="Tonaj devri" className="flex flex-col gap-1.5" data-testid="devir-listesi">
+        <h3 className="text-[13px] font-semibold flex items-center gap-1.5"><ArrowRightLeft size={13} aria-hidden="true" /> Tonaj devri</h3>
+        {devirler.map((d) => {
+          const giden = d.kaynak_id === e.id;
+          const karsi = emirler.find((x) => x.id === (giden ? d.hedef_id : d.kaynak_id));
+          return (
+            <div key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] rounded-[10px] border px-3 py-2" style={{ borderColor: CARD_BORDER }}>
+              <span className="font-semibold tabular-nums" style={{ color: giden ? UYARI : BASARI }}>{giden ? "−" : "+"}{kgYazi(Number(d.miktar_kg))}</span>
+              <span>{giden ? "→" : "←"} {karsi?.is_emri_no || "başka sipariş"}</span>
+              <span className="text-xs" style={{ color: TEXT_MUTED }}>{tarihSaatYazi(d.olusturma)}{d.aciklama ? ` · ${d.aciklama}` : ""}</span>
+              <button type="button" onClick={() => devirGeriAlIste(d)} className="ml-auto text-xs font-semibold" style={{ color: HATA }}>Geri al</button>
+            </div>
+          );
+        })}
       </section>
+  );
+}
 
-      {devirler.length > 0 && (
-        <section aria-label="Tonaj devri" className="flex flex-col gap-1.5" data-testid="devir-listesi">
-          <h3 className="text-[13px] font-semibold flex items-center gap-1.5"><ArrowRightLeft size={13} aria-hidden="true" /> Tonaj devri</h3>
-          {devirler.map((d) => {
-            const giden = d.kaynak_id === e.id;
-            const karsi = emirler.find((x) => x.id === (giden ? d.hedef_id : d.kaynak_id));
-            return (
-              <div key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] rounded-[10px] border px-3 py-2" style={{ borderColor: CARD_BORDER }}>
-                <span className="font-semibold tabular-nums" style={{ color: giden ? UYARI : BASARI }}>{giden ? "−" : "+"}{kgYazi(Number(d.miktar_kg))}</span>
-                <span>{giden ? "→" : "←"} {karsi?.is_emri_no || "başka sipariş"}</span>
-                <span className="text-xs" style={{ color: TEXT_MUTED }}>{tarihSaatYazi(d.olusturma)}{d.aciklama ? ` · ${d.aciklama}` : ""}</span>
-                <button type="button" onClick={() => devirGeriAlIste(d)} className="ml-auto text-xs font-semibold" style={{ color: HATA }}>Geri al</button>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      <details className="rounded-[10px] border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}>
-        <summary className="text-[13px] font-semibold cursor-pointer select-none">Sipariş bilgileri ve bağlantılar</summary>
+/** Siparis bilgileri ve baglantilar. katlanir=false: detay sayfasinda acik bolum (cekmecede katlanir). */
+export function IsEmriSiparisBilgileri({ e, belgeAc, takipKopyala, katlanir = true }: { e: EmirSatiri; belgeAc: BelgeAc; takipKopyala: (token: string) => void; katlanir?: boolean }) {
+  const ozellikler = ozellikleriOku(e.urun_ozellikleri);
+  const govde = (
+    <>
         <dl className="grid grid-cols-2 gap-3 mt-3">
           <Bilgi etiket="Müşteri" deger={e.ic_musteriler?.unvan || "-"} genis />
           <Bilgi etiket="Fiyat" deger={e.birim_fiyat !== null ? `${fiyatYazi(Number(e.birim_fiyat))} TL/kg · ${kdvYazi(e.kdv_dahil)}` : "Fiyat yok"} />
@@ -155,13 +173,40 @@ export function IsEmriDetayi({ e, ss, h, bildirim, devirler, emirler, kantarPlak
             <Copy size={13} aria-hidden="true" /> Bağlantıyı kopyala
           </button>
         </div>
+    </>
+  );
+  if (!katlanir) return <section aria-label="Sipariş bilgileri" className="rounded-[10px] border px-4 py-3" style={{ borderColor: CARD_BORDER }}>{govde}</section>;
+  return (
+      <details className="rounded-[10px] border px-3 py-2.5" style={{ borderColor: CARD_BORDER }}>
+        <summary className="text-[13px] font-semibold cursor-pointer select-none">Sipariş bilgileri ve bağlantılar</summary>
+        {govde}
       </details>
+  );
+}
+
+export function IsEmriDetayi({ e, ss, h, bildirim, devirler, emirler, kantarPlakalar, isleniyor, belgeAc, cikisIsle, sevkSilIste, takipKopyala, devirGeriAlIste }: {
+  e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi;
+  bildirim: { alindi: string | null; bekleyen: number } | undefined;
+  devirler: IcDevir[]; emirler: EmirSatiri[]; kantarPlakalar: string[]; isleniyor: boolean;
+  belgeAc: BelgeAc;
+  cikisIsle: (s: IcSevk, islem: CikisIslemi, saat?: string) => Promise<boolean>;
+  sevkSilIste: (s: IcSevk) => void;
+  takipKopyala: (token: string) => void;
+  devirGeriAlIste: (d: IcDevir) => void;
+}) {
+  return (
+    <>
+      <IsEmriUyarilari e={e} ss={ss} h={h} bildirim={bildirim} kantarPlakalar={kantarPlakalar} />
+      <IsEmriOzeti e={e} ss={ss} h={h} bildirim={bildirim} />
+      <IsEmriAraclari e={e} ss={ss} h={h} isleniyor={isleniyor} belgeAc={belgeAc} cikisIsle={cikisIsle} sevkSilIste={sevkSilIste} />
+      <IsEmriDevirleri e={e} devirler={devirler} emirler={emirler} devirGeriAlIste={devirGeriAlIste} />
+      <IsEmriSiparisBilgileri e={e} belgeAc={belgeAc} takipKopyala={takipKopyala} />
     </>
   );
 }
 
 /** Alt bant: sonraki adim + diger islemler (klasikteki "Eylem" dugmelerinin tamami). */
-export function IsEmriEylemleri({ e, ss, h, eylem }: { e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi; eylem: (t: DetayEylemi) => void }) {
+export function IsEmriEylemleri({ e, ss, h, eylem, sayfaLinki }: { e: EmirSatiri; ss: IcSevk[]; h: EmirHesabi; eylem: (t: DetayEylemi) => void; sayfaLinki?: boolean }) {
   const birincil = "inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-sm font-semibold text-white hover:brightness-110";
   const ikincil = "inline-flex items-center gap-1.5 h-10 px-3.5 rounded-[10px] border text-sm hover:opacity-80";
   const ik = { borderColor: CARD_BORDER, color: METIN, backgroundColor: CARD_BG };
@@ -175,6 +220,11 @@ export function IsEmriEylemleri({ e, ss, h, eylem }: { e: EmirSatiri; ss: IcSevk
       )}
       {e.durum !== "acik" && (
         <button type="button" onClick={() => eylem("yeniden_ac")} className={ikincil} style={ik}><RotateCcw size={15} aria-hidden="true" /> Yeniden aç</button>
+      )}
+      {sayfaLinki && (
+        <Link href={`/ic-piyasa/siparis/${e.id}`} className={ikincil} style={ik} data-testid="detay-siparis-sayfasi">
+          <ExternalLink size={15} aria-hidden="true" /> Sipariş sayfası
+        </Link>
       )}
       {e.siparis_formu_id && (
         <Link href={`/ic-piyasa/siparis-formu?form=${encodeURIComponent(e.siparis_formu_id)}`} className={ikincil} style={ik} data-testid="detay-siparis-formu">

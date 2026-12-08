@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Users, ClipboardList, Bell, PackageOpen, Sheet, Ship, FileSignature } from "lucide-react";
+import { FileText, Users, ClipboardList, Bell, PackageOpen, Sheet, Ship, FileSignature, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
@@ -20,7 +20,10 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 // Excel'i) eklendi. Sekme SADECE yetkisi olana gorunur.
 // 02.12.2026: "Sipariş Formu Oluştur" ilk sekme (ihracattaki Proforma Oluştur karsiligi; onayla is emri acilir). Menude
 // artik tek "İç Piyasa" ogesi var; Alis da bu sekmelerden acilir.
+// 08.12.2026: "Sipariş Formu Yükle" ilk sekme (ihracattaki Proforma Yükle karsiligi; formu birak -> kontrol -> siparisi ac).
+// Siparis detay sayfasi (/ic-piyasa/siparis/<id>) Is Emirleri sekmesinin altinda sayilir.
 const SEKMELER: { href: string; etiket: string; ikon: typeof FileText; yetki: "ic_piyasa" | "ic_alis" }[] = [
+  { href: "/ic-piyasa/siparis-yukle", etiket: "Sipariş Formu Yükle", ikon: Upload, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/siparis-formu", etiket: "Sipariş Formu Oluştur", ikon: FileSignature, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/is-emirleri", etiket: "İş Emirleri", ikon: ClipboardList, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/alis", etiket: "Alış", ikon: PackageOpen, yetki: "ic_alis" },
@@ -61,7 +64,8 @@ export function IcPiyasaSekmeler() {
   return (
     <nav className="mb-5 flex flex-wrap gap-1 rounded-xl border p-1 w-fit max-w-full" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }} aria-label="İç Piyasa bölümleri">
       {SEKMELER.filter((x) => !!yetkiler.sayfa_yetkileri[x.yetki]).map(({ href, etiket, ikon: Ikon }) => {
-        const aktif = href === "/ic-piyasa" ? pathname === "/ic-piyasa" : pathname.startsWith(href);
+        const aktif = href === "/ic-piyasa" ? pathname === "/ic-piyasa"
+          : href === "/ic-piyasa/is-emirleri" ? pathname.startsWith(href) || pathname.startsWith("/ic-piyasa/siparis/") : pathname.startsWith(href);
         const rozet = href === "/ic-piyasa/bildirimler" && bekleyen > 0;
         return (
           <Link

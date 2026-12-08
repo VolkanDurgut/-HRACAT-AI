@@ -147,7 +147,7 @@ export function SiparisFormuEylemleri({ f, ieNo, paylasilabilir, eylem }: {
       {f.durum === "taslak" && dugme("gonderildi", "b", <Send size={15} aria-hidden="true" />, "Gönderildi olarak işaretle", "sf-gonderildi")}
       {acik && dugme("onay", adim === "onay" ? "b" : "i", <ClipboardCheck size={15} aria-hidden="true" />, "Onay geldi · İş emri aç", "sf-onay-geldi")}
       {f.durum === "onaylandi" && f.is_emri_id && (
-        <Link href={`/ic-piyasa/is-emirleri?is_emri=${encodeURIComponent(f.is_emri_id)}`} className={adim === "is_emri" ? birincil : ikincil}
+        <Link href={`/ic-piyasa/siparis/${encodeURIComponent(f.is_emri_id)}`} className={adim === "is_emri" ? birincil : ikincil}
           style={adim === "is_emri" ? { backgroundColor: ACCENT } : ik} data-testid="sf-is-emrine-git">
           <ExternalLink size={15} aria-hidden="true" /> {ieNo || "İş emri"}
         </Link>

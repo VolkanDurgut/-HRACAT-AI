@@ -1075,3 +1075,24 @@ Sorun: Logo'nun tarayıcı sürümü (GoWings) e-İrsaliye PDF'ini **metinsiz, t
 - Ortak: `IcGelenFormPaneli` ve `MetinListesiEditor` koyu sabit renkleri jetona çevrildi (koyu temada görünüm aynı).
   Çekmece açıkken "Sorun Bildir" düğmesi gizlenir (alt banttaki Kaydet'i örtüyordu; `body[data-ua-cekmece]`).
   Klasik görünümdeki "Yeni görünüm" düğmesi Sorun Bildir'in üstüne alındı (İş Emirleri'nde de altında kalıyordu).
+
+## Tam koyu tema + Sipariş Formu Yükle + Sipariş detay sayfası — Paket 1 (08.12.2026 akşam)
+Kullanıcı: "Ful koyu tema yapalım … iç piyasada 'sipariş formu yükle' yani proforma yükle gibi bir alan olacak … ihracattaki
+gibi bir detay bölümü … en fazla 3 adımda büyük sonuca ulaşabilmeli." Kararlar (onaylandı): yeni düzen HERKESE (klasik
+görünüm düğmesi kalır), İş Emirleri'ndeki "Sipariş formundan aç" da kalır (aynı pencere).
+- Tema: `components/ua/tema-kapsami.tsx` `ACIK_TEMA_KULLANIMDA = false` → yeni düzen koyu. Açık jetonlar globals.css'te
+  duruyor (geri istenirse yalnız bayrak). `acikTemaIzinli` artık oturumu olan herkes (`lib/tema/acik-tema-kural.ts`).
+- `/ic-piyasa/siparis-yukle` (ilk sekme): formu bırak → aynı `IcSiparisFormuPenceresi` (yeni `ilkDosya` prop'u ile dosya
+  hemen okunur) → "İş Emrini Aç" → `/ic-piyasa/siparis/<id>`. Pencereye **gemiden satış** seçimi eklendi (iş emri
+  formuyla aynı kural: Teslim Yeri'nde açık geminin adı → gemi + "Liman Teslim (Supalan)"; `IsEmriKaydi.gemi_id`).
+  `isEmriniFormlaAc` artık `isEmriId` de döndürür. Okunamayan formda tam iş emri formu (devam) aynen.
+- `/ic-piyasa/siparis/[id]`: ihracat dosyasının karşılığı (kayıt = iş emri). Üst kart: müşteri, rozetler (durum, gemi),
+  uyarılar, hedef/yüklenen/tutar, ilerleme, durum adımları, "sonraki adım" düğmeleri (İş Emirleri çekmecesiyle AYNI
+  `IsEmriEylemleri` ve `IsEmriPencereleri`). Sekmeler (`?sekme=`): Araçlar ve yükleme · Sipariş bilgileri · Evraklar
+  (sipariş formu + irsaliyeler) · Geçmiş (açılış, mesaj, araç, çıkış, devir, kapanış zaman çizelgesi + takip bağlantısı).
+  Veri `useIsEmirleri` (yeni sorgu yok). Silinen kayıtta listeye döner.
+- `is-emri-detayi.tsx` bölümlere ayrıldı (IsEmriUyarilari / Ozeti / Araclari / Devirleri / SiparisBilgileri); çekmece
+  aynı sırayla aynı içeriği gösterir. Çekmecede "Sipariş sayfası" bağlantısı; Sipariş Formu'nda "İş emrine git" ve
+  onaydan sonra yönlendirme sipariş sayfasına.
+- Sırada: Paket 2 fatura + ödeme takibi (yeni tablolar, önce canlıda geri alınan senaryo), Paket 3 Ana Panel İç Piyasa
+  filtresi + vade uyarıları.

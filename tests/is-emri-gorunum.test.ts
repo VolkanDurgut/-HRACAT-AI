@@ -84,10 +84,10 @@ test("aramayaUyar: no, urun, musteri, plaka, irsaliye; Turkce buyuk/kucuk harf",
   assert.equal(aramayaUyar(e, ss, "mısır"), false);
 });
 
-test("acik tema kurali: yalniz execution@ ve lojistik@, klasik tercihi geri dondurur", () => {
+test("yeni duzen kurali (08.12.2026): oturumu olan herkes, klasik tercihi geri dondurur", () => {
   assert.equal(acikTemaIzinli("execution@unex.com.tr"), true);
-  assert.equal(acikTemaIzinli("  Lojistik@Unex.com.tr "), true);
-  assert.equal(acikTemaIzinli("bbt@unex.com.tr"), false);
+  assert.equal(acikTemaIzinli("bbt@ornek.com"), true);
+  assert.equal(acikTemaIzinli("  "), false);
   assert.equal(acikTemaIzinli(null), false);
   assert.equal(yeniGorunumMu(true, null), true);
   assert.equal(yeniGorunumMu(true, "klasik"), false);

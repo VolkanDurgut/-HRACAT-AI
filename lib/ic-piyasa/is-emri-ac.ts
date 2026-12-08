@@ -27,12 +27,14 @@ export type IsEmriKaydi = {
   nakliye: "alici" | "satici" | null;
   teslim_suresi_gun: number | null;
   urun_ozellikleri: UrunOzelligi[] | null;
+  /** 08.12.2026 gemiden satis (ic_gemi_tahliyeleri; tetikleyici ayni sirketi denetler) */
+  gemi_id?: string | null;
 };
 
 export async function isEmriniFormlaAc(
   supabase: SupabaseClient,
   p: { companyId: string; email: string | null; kayit: IsEmriKaydi; dosya: File }
-): Promise<{ tamam: true; isEmriNo: string } | { tamam: false; hata: string }> {
+): Promise<{ tamam: true; isEmriNo: string; isEmriId: string } | { tamam: false; hata: string }> {
   const yol = siparisFormuYolu(p.companyId);
   const { error: yHata } = await supabase.storage.from(IC_BELGE_BUCKET).upload(yol, p.dosya, { contentType: "application/pdf", upsert: false });
   if (yHata) return { tamam: false, hata: `Sipariş formu yüklenemedi: ${yHata.message}` };
@@ -51,5 +53,6 @@ export async function isEmriniFormlaAc(
     await supabase.storage.from(IC_BELGE_BUCKET).remove([yol]);
     return { tamam: false, hata: hataMesaji({ message: hata }) };
   }
-  return { tamam: true, isEmriNo: (data as { is_emri_no: string }[])[0]?.is_emri_no || "" };
+  const satir = (data as { id: string; is_emri_no: string }[])[0];
+  return { tamam: true, isEmriNo: satir?.is_emri_no || "", isEmriId: satir?.id || "" };
 }

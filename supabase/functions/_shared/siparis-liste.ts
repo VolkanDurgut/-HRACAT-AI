@@ -107,6 +107,11 @@ export const BOLUM_ETIKETI: Record<"rez" | "kalan" | "ana", string> = {
   rez: "Booking'li kısım", kalan: "Rezervasyonu alınmamış kalan", ana: "Kısmi rezervasyon",
 };
 
+/** 08.12.2026 Ana Panel'de "Yukleme basladi" (sari) olan sevkiyatin rezervasyonlu satiri: listede / Excel'de mavi bolumde SARI */
+export function yuklemeDevamMi(s: Pick<SiparisSatiri, "durum" | "dosya_no">, yuklemede?: ReadonlySet<string>): boolean {
+  return s.durum === "rezervasyonlu" && !!s.dosya_no && !!yuklemede?.has(s.dosya_no);
+}
+
 export const DURUM_ADI: Record<SiparisDurum, string> = {
   onay_bekliyor: "Onay bekliyor",
   on_odeme_alindi: "Ön ödeme alındı",

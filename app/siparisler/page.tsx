@@ -11,7 +11,7 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
-  BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, bolumTuru, bugunIst, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
+  BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
   siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
@@ -23,7 +23,7 @@ import { useUrlSekmesi } from "@/components/erp/use-url-sekmesi";
 import { SecilebilirOzetKarti } from "@/components/erp/ozet-karti";
 import { DAGITIM_DURUM_METNI, KILIT_METNI, type OnOdemeDagitimi } from "@/lib/on-odeme";
 import { kalanOdemeleri, kalanToplami, type BakiyeBilgisi, type KalanOdeme } from "@/lib/siparis/odeme";
-import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, navlunTeklifDuzelt, type EslesmeyenSatir } from "@/lib/siparis/veri";
+import { bakiyeDurumuOku, planBekleyenDurumlariOku, eslesmeyenleriOku, onayImzaliKaydet, onOdemeDagilimiOku, onOdemeKaydet, siparisEslesmeKaldir, siparisListesiOku, siparisSatiriSil, siparisSilinebilir, yuklemePlaniOku, yuklemedekiDosyalarOku, navlunTeklifDuzelt, type EslesmeyenSatir } from "@/lib/siparis/veri";
 import { EslesmeyenSerit } from "@/components/siparis/eslesmeyen-serit";
 import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekleyen";
 import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
@@ -147,13 +147,15 @@ const SIPARIS_SUTUNLARI: Array<{ basliklar: string[]; genislik: string; sag?: bo
   { basliklar: ["Ön ödeme", "Kalan ödeme"], genislik: "9%" },
 ];
 
-function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar }: {
+function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede }: {
   satirlar: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   /** 03.12.2026: kismi sevkiyatli siparisin kalani (anahtar) -> "Siparişi tamamla" */
   tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
   /** 08.12.2026 listenin TUM anahtarlari (kismi rezervasyonun ana / turetilmis satiri farkli bolumde olabilir) */
   anahtarlar: ReadonlySet<string>;
+  /** 08.12.2026 Ana Panel'de "Yukleme basladi" olan dosyalar (dosya no): rezervasyonlu satir sari */
+  yuklemede: ReadonlySet<string>;
 }) {
   const alt = { color: TEXT_MUTED };
   const h = "px-2 py-2 align-top break-words";
@@ -162,8 +164,10 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
       {satirlar.map((s) => {
         const sevk = s.durum === "sevk_edildi";
         const bolum = bolumTuru(s.anahtar, anahtarlar);
+        const yukleniyor = yuklemeDevamMi(s, yuklemede);
         return (
-          <tr key={s.anahtar} className="border-t" style={{ borderColor: CARD_BORDER, backgroundColor: sevk ? "rgba(16,185,129,0.07)" : undefined }}
+          <tr key={s.anahtar} className="border-t" style={{ borderColor: CARD_BORDER, backgroundColor: sevk ? "rgba(16,185,129,0.07)" : yukleniyor ? "rgba(245,158,11,0.10)" : undefined }}
+            data-yukleme-devam={yukleniyor ? "1" : undefined}
             data-testid="siparis-satiri" data-proforma={s.proforma_no || ""} data-bolum={siparisBolumu(s.durum)}>
             <td className={h}>
               <span className="flex items-start gap-1">
@@ -182,6 +186,10 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
                   {BOLUM_ETIKETI[bolum]}
                 </span>
               ) : null}
+              {yukleniyor && (
+                <span className="mt-0.5 ml-1 inline-block px-1.5 py-0.5 rounded text-[10.5px] font-medium" data-yukleme-rozet
+                  style={{ backgroundColor: "rgba(245,158,11,0.16)", color: "#FCD34D" }}>Yükleme devam ediyor</span>
+              )}
               {/* 16.11.2026 "ayni siparis" eslestirmesi: sistem proformasi <-> Excel satiri */}
               {s.eslesik_proforma && (
                 <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px]" style={{ color: "#93C5FD" }} data-eslesik>
@@ -247,13 +255,13 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
 }
 
 /** Excel'deki gibi bölümlü sipariş listesi; her bölümde en güncel en altta. */
-function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar }: {
+function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede }: {
   liste: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null;
   /** 16.11.2026 sekmeler: yalniz bu bolumler (sekmenin satirlari zaten suzulmus gelir) */
   goster: SiparisBolumu[]; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
-  anahtarlar: ReadonlySet<string>;
+  anahtarlar: ReadonlySet<string>; yuklemede: ReadonlySet<string>;
 }) {
   const bolumler = useMemo(() => siparisBolumleri(liste).filter((b) => goster.includes(b.bolum)), [liste, goster]);
   return (
@@ -291,7 +299,7 @@ function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, o
                     </tr>
                   </thead>
                   <tbody>
-                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} anahtarlar={anahtarlar} />
+                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} anahtarlar={anahtarlar} yuklemede={yuklemede} />
                   </tbody>
                 </table>
               </div>
@@ -623,6 +631,8 @@ function SiparisIcerik() {
   const [bekleyenDurumlari, setBekleyenDurumlari] = useBellekDurumu<Map<string, BekleyenDurum> | null>(bA("bekleyenDurumlari"), null);
   const [siparisler, setSiparisler] = useBellekDurumu<SiparisSatiri[] | null>(bA("liste"), null);
   const [plan, setPlan] = useBellekDurumu<PlanSatiri[] | null>(bA("plan"), null);
+  // 08.12.2026 Ana Panel'de yuklemesi suren dosyalar (rezervasyonlu satir sari; Excel'de de)
+  const [yuklemede, setYuklemede] = useState<Set<string>>(() => new Set());
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [onOdemeSatir, setOnOdemeSatir] = useState<SiparisSatiri | null>(null);
@@ -649,8 +659,8 @@ function SiparisIcerik() {
   const yukle = useCallback(async () => {
     setYukleniyor(true); setHata(null);
     try {
-      const [s, p] = await Promise.all([siparisListesiOku(), yuklemePlaniOku()]);
-      setSiparisler(s); setPlan(p);
+      const [s, p, y] = await Promise.all([siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku()]);
+      setSiparisler(s); setPlan(p); setYuklemede(y);
       tutarsizliklariOku()
         .then((t) => setKaynakUyari(t.kalemler.filter((k) => k.tur === "kaynak_eski" && k.baglanti === "/siparisler")))
         .catch(() => setKaynakUyari([]));
@@ -825,8 +835,12 @@ function SiparisIcerik() {
     if (!siparisler || !plan) return;
     setIndiriliyor(true);
     try {
-      const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx")]);
-      const blob = await xlsxOlustur([siparisSayfasi(siparisler, "Sipariş Listesi", kalanlar), planSayfasi(plan, "Yükleme Planı", bugun)]);
+      // 08.12.2026 (kullanici: "Excel'de en dogru bilgi olmali"): Excel her indirmede GUNCEL veriden (ekrandaki liste bellekten
+      // gelmis olabilir); ekran da yenilenir. Kalan odeme sutunlari ekranla ayni hesaptan.
+      const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }, s, p, y] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
+        siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku()]);
+      setSiparisler(s); setPlan(p); setYuklemede(y);
+      const blob = await xlsxOlustur([siparisSayfasi(s, "Sipariş Listesi", kalanOdemeleri(s, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun)]);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Siparis_Listesi_ve_Yukleme_Plani_${bugun.split("-").reverse().join(".")}.xlsx`;
@@ -970,7 +984,7 @@ function SiparisIcerik() {
                 <SiparisBolumleri liste={gorunenSiparis} yetkili={isaretleyebilir} onAc={setOnOdemeSatir} onGeriAl={onOdemeGeriAl} onSil={setSilinecek}
                   onEslestir={setEslestirilecek} onAyir={eslesmeAyir} mesgul={bekleyen}
                   goster={SEKME_BOLUMLERI[sekme]} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar}
-                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} anahtarlar={tumAnahtarlar} />
+                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} anahtarlar={tumAnahtarlar} yuklemede={yuklemede} />
               ) : (
                 <EmptyState icon={<ClipboardList size={40} />} title={q ? "Bu sekmede aramayla eşleşen sipariş yok" : "Bu sekmede sipariş yok"}
                   description={digerSonuc ? `Diğer sekmelerde ${digerSonuc} sonuç var; sekme sayılarına bakın.` : undefined} />

@@ -83,3 +83,22 @@ test("Excel: Durum isareti; geri aktarimda turetilmis satir atlanir, ana satirin
   assert.equal(k3.konteyner, 2);
   assert.equal(k3.tutar, 9000);
 });
+
+test("Ana Panel'de yuklemesi suren sevkiyat: rezervasyonlu satir mavi bolumde sari + isaret", async () => {
+  const { satirTonu, YUKLEME_DEVAM_ISARETI } = await import("@/supabase/functions/_shared/siparis-xlsx");
+  const { yuklemeDevamMi } = await import("@/supabase/functions/_shared/siparis-liste");
+  const yuklemede = new Set(["IHR-K-1"]);
+  assert.equal(yuklemeDevamMi(LISTE[0], yuklemede), true);
+  assert.equal(satirTonu(LISTE[0], yuklemede), "sari");
+  assert.equal(satirTonu(LISTE[0]), "mavi");
+  assert.equal(satirTonu(LISTE[2], yuklemede), "sari"); // on odeme alindi zaten sari (baska bolum)
+  assert.equal(yuklemeDevamMi(LISTE[3], yuklemede), false); // dosyasiz booking'li satir
+  const sayfa = siparisSayfasi(LISTE, "Sipariş Listesi", undefined, yuklemede);
+  const ds = (sayfa.satirlar[0] as { v: unknown }[]).findIndex((h) => h?.v === "Durum");
+  const satir = sayfa.satirlar.find((r) => (r[0] as { v?: unknown } | null)?.v === "KURGU1" && String((r[ds] as { v?: unknown })?.v).startsWith("Rezervasyonlu"))!;
+  assert.equal(String((satir[ds] as { v?: unknown }).v), `Rezervasyonlu · kısmi · ${YUKLEME_DEVAM_ISARETI}`);
+  assert.equal((satir[0] as { s?: number }).s, slStil("sari", "metin"));
+  // bolum: hala rezervasyon (mavi) bolumu; geri aktarimda durum yesil degil -> rezervasyonlu kalir
+  const geri = siparisSayfasiniCoz([hamSayfa(sayfa, "Sipariş Listesi")]);
+  assert.equal(geri.satirlar.find((x) => x.proforma_no === "KURGU1")?.konteyner, null);
+});

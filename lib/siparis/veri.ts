@@ -20,6 +20,16 @@ export async function siparisListesiOku(): Promise<SiparisSatiri[]> {
   return ((data || []) as Record<string, unknown>[]).map(siparisNormalize);
 }
 
+/**
+ * 08.12.2026 Ana Panel'de "Yukleme basladi" olan acik dosyalar (siparis_yuklemedeki_dosyalar; kural Ana Panel ile ayni):
+ * siparis listesinde / Excel'de rezervasyonlu (mavi) bolumde SARI gosterilir. Okunamazsa bos (renk yalniz bilgi).
+ */
+export async function yuklemedekiDosyalarOku(): Promise<Set<string>> {
+  const { data, error } = await supabase.rpc("siparis_yuklemedeki_dosyalar");
+  if (error) return new Set();
+  return new Set(((data || []) as { dosya_no: string | null }[]).map((x) => x.dosya_no || "").filter(Boolean));
+}
+
 export async function yuklemePlaniOku(): Promise<PlanSatiri[]> {
   const { data, error } = await supabase.rpc("yukleme_plani");
   if (error) throw new Error(error.message);

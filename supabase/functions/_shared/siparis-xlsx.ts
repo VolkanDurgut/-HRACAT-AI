@@ -11,7 +11,7 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BOLUM_BASLIGI, BOLUNMUS_ISARET, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { BOLUM_BASLIGI, BOLUNMUS_ISARET, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
 import type { KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
@@ -44,7 +44,15 @@ const SIPARIS_BASLIK = ["Proforma", "Firma Adı", "Ürün", "Fiyat", "Miktar", "
  * 21.11.2026: kalanlar verilirse sona "Ön Ödeme Payı" ve "Kalan Ödeme" sutunlari eklenir (lib/siparis/odeme.ts;
  * sayfayla ayni hesap). Verilmezse (siparis-rapor maili) bu iki sutun yok.
  */
-export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", kalanlar?: Map<string, KalanOdeme>): XlsxSayfa {
+/** 08.12.2026 Ana Panel'de yuklemesi suren (sari) sevkiyatin Durum hucresine eklenen isaret */
+export const YUKLEME_DEVAM_ISARETI = "yükleme devam ediyor";
+/** Rezervasyonlu satir, dosyasi Ana Panel'de "Yukleme basladi" ise sari (mavi bolumde); digerleri siparisTonu */
+export function satirTonu(s: Pick<SiparisSatiri, "durum" | "dosya_no">, yuklemede?: ReadonlySet<string>): SlTon {
+  if (yuklemeDevamMi(s, yuklemede)) return "sari";
+  return siparisTonu(s.durum);
+}
+
+export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", kalanlar?: Map<string, KalanOdeme>, yuklemede?: ReadonlySet<string>): XlsxSayfa {
   const baslik = kalanlar ? [...SIPARIS_BASLIK, "Ön Ödeme Payı", "Kalan Ödeme"] : SIPARIS_BASLIK;
   const son = kalanlar ? "R" : "P";
   const satirlar: (XlsxHucre | null)[][] = [baslik.map((b) => ({ v: b, s: XS.slBaslik }))];
@@ -63,7 +71,8 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
     birlestir.push(`A${satirlar.length}:${son}${satirlar.length}`);
     if (!kaldigiYer && b.bolum !== "rezervasyon") kaldigiYer = satirlar.length;
     for (const s of b.satirlar) {
-      const ton = siparisTonu(s.durum);
+      const ton = satirTonu(s, yuklemede);
+      const yuklemeDevam = yuklemeDevamMi(s, yuklemede);
       if (!kaldigiYer && ton !== "yesil") kaldigiYer = satirlar.length + 1;
       const m = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "metin") });
       const o = (v: string | null | undefined) => ({ v: tekSatir(v), s: slStil(ton, "orta") });
@@ -79,7 +88,8 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
         { v: s.konteyner, s: slStil(ton, "tamSayi") },
         m(s.liman), o(s.bl_no), m(s.marka), m(s.paketleme),
         m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")
-          + ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })()).trim()),
+          + ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })()
+          + (yuklemeDevam ? ` · ${YUKLEME_DEVAM_ISARETI}` : "")).trim()),
         m(s.on_odeme ? (s.on_odeme_tutar !== null ? `${s.on_odeme_tutar.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${s.on_odeme_para || "USD"}` : "Alındı")
           + (s.on_odeme_tarihi ? ` ${s.on_odeme_tarihi.slice(8, 10)}.${s.on_odeme_tarihi.slice(5, 7)}` : "") : ""),
         o(s.dosya_no || (s.durum === "on_odeme_alindi" ? "Rezervasyon alınmadı" : "")), o(s.booking_no),

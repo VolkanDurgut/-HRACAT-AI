@@ -19,6 +19,7 @@ export const NAVLUN_GIRIS_YOLU = "/siparisler?sekme=plan#navlun-bekleyen";
 export const NAVLUN_LOKAL_VARSAYILAN = 400;
 /** Alici operation@unex.com.tr = Volkan Bey (kullanici, 08.12.2026) */
 export const NAVLUN_GIRIS_HITAP = "Volkan Bey merhaba,";
+export const NAVLUN_GIRIS_DUGMESI = "Navlunları Gir";
 
 export type NavlunGirisSatiri = {
   plan_id: string; booking_no: string; musteri: string | null; varis_limani: string | null; acente: string | null;
@@ -75,7 +76,6 @@ function tablo(l: NavlunGirisSatiri[]): string {
 }
 
 export function navlunGirisMailHtml(l: NavlunGirisSatiri[], o: { site: string; test: boolean; canliAlicilar?: string[] }): string {
-  const yeni = yeniSatirlar(l).length;
   return operasyonMailHtml({
     site: o.site,
     ustEtiket: OP_UNEX_AI_ETIKETI,
@@ -84,10 +84,12 @@ export function navlunGirisMailHtml(l: NavlunGirisSatiri[], o: { site: string; t
       ? `TEST MAİLİ — yalnız test adresine gönderildi.${o.canliAlicilar && o.canliAlicilar.length ? ` Canlıda alıcı: ${o.canliAlicilar.join(", ")}` : ""}`
       : null,
     hitap: NAVLUN_GIRIS_HITAP,
-    girisHtml: `Güncel yükleme planı sisteme yüklendi. Aşağıdaki <b>${l.length} booking</b> (${kont(l)} konteyner) için bu haftaki güncel navlun tutarlarını rica ederiz`
-      + `${yeni && yeni < l.length ? ` (<b>${yeni}</b> yeni booking)` : ""}.<br>Tutarları aşağıdaki düğmeyle konteyner başına girebilirsiniz; lokal masraf <b>${NAVLUN_LOKAL_VARSAYILAN}</b> olarak gelir, farklıysa değiştirebilirsiniz.`,
+    // 08.12.2026 kullanicinin onayladigi metin (paragraflar <br><br>)
+    girisHtml: `Güncel yükleme planına göre bu hafta <b>${l.length} booking</b> (${kont(l)} konteyner) için navlun tutarları henüz girilmedi.`
+      + `<br><br>Fatura talimatlarının zamanında hazırlanabilmesi için tutarları iletmenizi rica ederiz.`
+      + `<br><br>Konteyner başına navlunu ve lokal masrafı "${NAVLUN_GIRIS_DUGMESI}" düğmesinden kaydedebilirsiniz.`,
     ekHtml: tablo(l),
-    dugmeler: [{ metin: "Navlun Tutarlarını Gir", href: `${o.site}${NAVLUN_GIRIS_YOLU}`, birincil: true }],
+    dugmeler: [{ metin: NAVLUN_GIRIS_DUGMESI, href: `${o.site}${NAVLUN_GIRIS_YOLU}`, birincil: true }],
     dugmeNotuHtml: "Sipariş Listesi › Yükleme Planı › Navlun Girişi Bekleyen Yüklemeler (oturum gerekir). Son navlun teklifleri ekranda listelenir.",
     altNotHtml: "İyi çalışmalar dileriz.<br>Bu mail güncel yükleme planı sisteme yüklendiğinde otomatik gönderilir; navlunu girilen booking listeden düşer.",
   });

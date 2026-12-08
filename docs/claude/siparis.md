@@ -935,3 +935,7 @@ Kullanıcı: "Müşteri ismi - gemi ismi ve varış limanı eşleşiyorsa tek fa
 - Excel (`_shared/siparis-xlsx.ts`): Durum hücresine " · kısmi" (ana satır) / " · bölünmüş" (türetilmiş). Geri aktarımda (`lib/siparis/siparis-excel.ts`) "bölünmüş" satır atlanır, "kısmi" satırın miktar / tutar / konteyneri yazılmaz (mevcut değer korunur).
 - Not: siparis-rapor edge'i ortak `siparis-xlsx`'i kullanır; yeniden deploy edilene kadar mail Excel'inde işaretler yok (satırlar yine doğru).
 - Test: `tests/siparis-kismi-rezervasyon.test.ts`.
+
+**08.12.2026 öğle düzeltmeleri** (migration 20261208140000, edge navlun-giris-bildirim v4):
+- Kullanıcı: "Sipariş listesinden Excel aldığımda booking no kısımları boş geldi (BAKEBS, UNIVERSAL)." BAKEBS: kısmi booking'in (594600111866) dosyası IHR-0144 siparişe eşleşmemiş ayrı bir sistem satırı olarak (proforma UNEXBSC…, Excel'deki UNEXSIM…) görünüyordu; siparişin kendi satırında booking boştu. Artık r1'de booking'in ayrı `dosya:` satırı varsa o satır siparişin `#rez` satırına taşınır (Excel proformasının altında booking / dosya / ETD / durum dolu; ayrı satır kalkar). Toplamlar değişmedi (215 satır, 1368 konteyner). UNIVERSAL: 20 booking'li (277246316, IHR-0147) + 20 kalan (booking henüz yok — doğru).
+- Navlun maili giriş metni kullanıcının onayladığı metinle değişti ("Güncel yükleme planına göre bu hafta N booking (K konteyner) için navlun tutarları henüz girilmedi. …"), düğme "Navlunları Gir" (`NAVLUN_GIRIS_DUGMESI`).

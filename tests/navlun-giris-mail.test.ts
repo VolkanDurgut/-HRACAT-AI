@@ -16,14 +16,15 @@ test("navlun girisi maili: bant, liste, yeni, kacis, dugme", () => {
   assert.match(html, /UNEX AI · İHRACAT OPERASYON/);
   assert.match(html, /Navlun tutarları talebi/);
   assert.match(html, /Volkan Bey merhaba,/);
-  assert.match(html, /<b>2 booking<\/b> \(10 konteyner\) için bu haftaki güncel navlun tutarlarını rica ederiz/);
-  assert.match(html, /\(<b>1<\/b> yeni booking\)/);
+  assert.match(html, /Güncel yükleme planına göre bu hafta <b>2 booking<\/b> \(10 konteyner\) için navlun tutarları henüz girilmedi\./);
+  assert.match(html, /Fatura talimatlarının zamanında hazırlanabilmesi için tutarları iletmenizi rica ederiz\./);
+  assert.match(html, /Konteyner başına navlunu ve lokal masrafı "Navlunları Gir" düğmesinden kaydedebilirsiniz\./);
+  assert.match(html, />Navlunları Gir</);
   assert.ok(html.indexOf("KONT.") < html.indexOf("ACENTE") && html.indexOf("ACENTE") < html.indexOf(">ETD<") && html.indexOf(">ETD<") < html.indexOf("VARIŞ LİMANI"));
   assert.equal((html.match(/>YENİ</g) || []).length, 1);
   assert.match(html, /ORNEK ALICI &lt;LTD&gt;/);
   assert.match(html, /IHR-2026-0001/);
   assert.match(html, /Dosya açılmadı/);
-  assert.match(html, /lokal masraf <b>400<\/b>/);
   assert.ok(html.includes(`href="https://ornek.test${NAVLUN_GIRIS_YOLU}"`));
   assert.doesNotMatch(html, /TEST MAİLİ/);
   assert.equal(yeniSatirlar(l).length, 1);

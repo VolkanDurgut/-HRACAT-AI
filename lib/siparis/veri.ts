@@ -5,8 +5,8 @@
  * siparis_listesi_aktar (hepsi "proformalar" yetkisi). 08.12.2026: + yukleme_plani_rez_onizle (kart onizlemesi).
  */
 import { dagitimOku, type OnOdemeDagitimi } from "@/lib/on-odeme";
-import { odemeAlindiMi } from "@/lib/odeme-takibi";
 import type { BakiyeBilgisi } from "@/lib/siparis/odeme";
+import { bakiyeCoz, type TahsilatOzeti, type TahsilatTuru } from "@/lib/siparis/tahsilat";
 import type { BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 import { supabase } from "@/lib/supabase";
 import { planNormalize, siparisNormalize, type FiyatKalemi, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
@@ -148,15 +148,41 @@ export async function siparisSistemBilgisiOku(): Promise<SiparisSistemBilgisi> {
 export async function bakiyeDurumuOku(): Promise<BakiyeBilgisi> {
   const { data, error } = await supabase.rpc("siparis_bakiye_durumu");
   if (error) throw new Error(error.message);
-  const d = (data || {}) as { defter?: { anahtar: string; odendi: boolean | null; tutar: number | string | null }[]; dosyalar?: { dosya_no: string; konsimento: (string | null)[] | null }[] };
-  const defter = new Map<string, { odendi: boolean | null; tutar: number | null }>();
-  for (const r of d.defter || []) defter.set(r.anahtar, { odendi: r.odendi ?? null, tutar: r.tutar === null || r.tutar === undefined || r.tutar === "" ? null : Number(r.tutar) });
-  const dosyaOdendi = new Map<string, boolean>();
-  for (const r of d.dosyalar || []) {
-    const k = r.konsimento || [];
-    dosyaOdendi.set(r.dosya_no, k.length > 0 && k.every((x) => odemeAlindiMi(x)));
-  }
-  return { defter, dosyaOdendi };
+  return bakiyeCoz(data);
+}
+
+/** 08.12.2026 Odeme penceresi: proformanin satirlari + avans + tahsilat defteri (proforma no ya da yalniz dosya no). */
+export async function tahsilatOzetiOku(proformaNo: string | null, dosyaNo: string | null = null): Promise<TahsilatOzeti> {
+  const { data, error } = await supabase.rpc("siparis_tahsilat_ozeti", { p_proforma_no: proformaNo, p_dosya_no: dosyaNo });
+  if (error) throw new Error(error.message);
+  const d = (data || {}) as Record<string, unknown>;
+  const sayi = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const av = d.avans as Record<string, unknown> | null;
+  return {
+    proformaAnahtar: String(d.proforma_anahtar || ""),
+    satirlar: ((d.satirlar || []) as Record<string, unknown>[]).map(siparisNormalize),
+    avans: av ? { alindi: !!av.alindi, tutar: sayi(av.tutar), para: (av.para as string) || null, tarih: (av.tarih as string) || null, giren: (av.giren as string) || null } : null,
+    tahsilatlar: ((d.tahsilatlar || []) as Record<string, unknown>[]).map((t) => ({
+      id: String(t.id), dosya_no: (t.dosya_no as string) || null, tur: t.tur === "ara" ? "ara" : "bakiye", tarih: String(t.tarih), tutar: Number(t.tutar),
+      para: String(t.para), aciklama: (t.aciklama as string) || null, giren: (t.giren as string) || null, olusturma: String(t.olusturma), iptal: !!t.iptal,
+      iptal_eden: (t.iptal_eden as string) || null, iptal_tarihi: (t.iptal_tarihi as string) || null, iptal_nedeni: (t.iptal_nedeni as string) || null,
+    })),
+    konsimento: (d.konsimento || {}) as Record<string, (string | null)[]>,
+    defter: ((d.defter || []) as { anahtar: string; odendi: boolean | null; tutar: number | string | null }[])
+      .map((r) => ({ anahtar: r.anahtar, odendi: r.odendi ?? null, tutar: sayi(r.tutar) })),
+  };
+}
+
+export async function tahsilatEkle(g: { proformaNo: string | null; dosyaNo: string | null; tur: TahsilatTuru; tutar: number; para: string; tarih: string; aciklama?: string }): Promise<void> {
+  const { error } = await supabase.rpc("siparis_tahsilat_ekle", {
+    p_proforma_no: g.proformaNo, p_dosya_no: g.dosyaNo, p_tur: g.tur, p_tutar: g.tutar, p_para_birimi: g.para, p_tarih: g.tarih, p_aciklama: g.aciklama || null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function tahsilatIptal(id: string, neden: string): Promise<void> {
+  const { error } = await supabase.rpc("siparis_tahsilat_iptal", { p_id: id, p_neden: neden });
+  if (error) throw new Error(error.message);
 }
 
 /** 21.11.2026 Yukleme Plani rezervasyon bekleyenler: proforma basina sistem proformasi / rezervasyonsuz acik dosya / siparis takibi. */

@@ -17,6 +17,7 @@ import {
   SABLON_BILGI, siradakiSablon, buTurGonderildiMi, type HatirlatmaSablonu,
 } from "@/lib/odeme-takibi";
 import { OdemeHatirlatmaPenceresi, type HatirlatmaKaydi } from "@/components/odeme-hatirlatma-penceresi";
+import { TahsilatPenceresi } from "@/components/siparis/tahsilat-penceresi";
 import { EtdExcelAktar, type ExcelYuklemeOzeti } from "@/components/etd-excel-aktar";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 // 28.11.2026 Hat Takip Asama 2: hat ETA rozeti (yalniz goruntu; ETA'yi degistirmez)
@@ -84,6 +85,9 @@ function kalanGun(eta: string): number {
 
 export default function EtdEtaPage() {
   const { user, companyId, yetkiler, loading: authLoading } = useAuth(); // Global context'ten companyId alındı
+  // 08.12.2026 tahsilat defteri penceresi (dosya no); okuma siparis yetkisi (proformalar / analiz) ister
+  const [odemePencere, setOdemePencere] = useState<string | null>(null);
+  const odemeGorebilir = !!(yetkiler.sayfa_yetkileri.proformalar || yetkiler.sayfa_yetkileri.analiz);
   const router = useRouter();
   const { showToast } = useToast();
   // Faz 1 adim 4 (04.12.2026): ekran bellegi - geri donuste son liste aninda, okuma arkada tazeler (lib/bellek.ts)
@@ -762,6 +766,11 @@ export default function EtdEtaPage() {
                               ) : (
                                 <span className="text-[10px]" style={{ color: TEXT_MUTED }}>{s.etd ? "Kalkış bekleniyor" : "—"}</span>
                               )}
+                              {/* 08.12.2026 tahsilat defteri: gelen odemeyi bu sevkiyata gir / gor (Sipariş listesiyle ayni pencere) */}
+                              {odemeGorebilir && s.dosya_no && s.dosya_no !== "-" && (
+                                <button type="button" onClick={() => setOdemePencere(s.dosya_no)} data-testid={`odemeler-${s.booking_no}`}
+                                  className="block mt-1 text-[11px] underline" style={{ color: ACCENT }}>Ödemeler</button>
+                              )}
                             </td>
                           </>
                         );
@@ -775,6 +784,10 @@ export default function EtdEtaPage() {
         </div>
       )}
 
+      {odemePencere && (
+        <TahsilatPenceresi proformaNo={null} dosyaNo={odemePencere} yazabilir={!!yetkiler.sayfa_yetkileri.proformalar}
+          onKapat={() => setOdemePencere(null)} />
+      )}
       {hatirlatmaAcik && (
         <OdemeHatirlatmaPenceresi
           sevkiyat={hatirlatmaAcik}

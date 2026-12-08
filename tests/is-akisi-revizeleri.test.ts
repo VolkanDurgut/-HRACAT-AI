@@ -108,8 +108,8 @@ test("kalan odeme: on odeme proforma toplamina oranla satirlara dagitilir", () =
     ss("excel:b", "DEMOAQI051126", "on_odeme_alindi", 134875, { on_odeme_tutar: 31125, on_odeme_para: "USD" }),
   ];
   const k = kalanOdemeleri(liste);
-  assert.deepEqual(k.get("excel:a"), { onOdemePayi: 4150, kalan: 16600, para: "USD", durum: "bekliyor", not: null });
-  assert.deepEqual(k.get("excel:b"), { onOdemePayi: 26975, kalan: 107900, para: "USD", durum: "bekliyor", not: null });
+  assert.deepEqual(k.get("excel:a"), { onOdemePayi: 4150, kalan: 16600, para: "USD", durum: "bekliyor", not: null, alinan: 4150, tahsilat: 0 });
+  assert.deepEqual(k.get("excel:b"), { onOdemePayi: 26975, kalan: 107900, para: "USD", durum: "bekliyor", not: null, alinan: 26975, tahsilat: 0 });
   assert.equal((k.get("excel:a")!.onOdemePayi || 0) + (k.get("excel:b")!.onOdemePayi || 0), 31125, "pay toplami on odemeye esit");
 });
 
@@ -153,7 +153,7 @@ test("Excel indir (08.12.2026): tek On Odeme sutunu (sayi) + Kalan Ödeme = Tuta
   const yeni = siparisSayfasi(liste, "Sipariş Listesi", kalanOdemeleri(liste));
   const baslik = yeni.satirlar[0]!.map((h) => (h as { v: unknown }).v);
   assert.equal(baslik.length, 15);
-  assert.deepEqual([baslik[11], baslik[14]], ["Ön Ödeme", "Kalan Ödeme"]);
+  assert.deepEqual([baslik[11], baslik[14]], ["Alınan Ödeme", "Kalan Ödeme"]);
   assert.ok(!baslik.includes("Ön Ödeme Payı") && !baslik.includes("BL NO") && !baslik.includes("Dosya No"));
   const i = yeni.satirlar.findIndex((r) => r && (r[0] as { v: unknown } | null)?.v === "DEMOAQI051126");
   const veri = yeni.satirlar[i] as { v: unknown; f?: string }[];

@@ -39,6 +39,7 @@ import { EvrakIkonYuvasi } from "@/components/evrak-ikon-yuvasi";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import SayfaYukleniyor, { useSayfaYukleniyor } from "@/components/sayfa-yukleniyor";
 import { bookingParametresi } from "@/lib/siparis-devam";
+import { TahsilatPenceresi } from "@/components/siparis/tahsilat-penceresi";
 
 type TabKey = "proforma" | "evraklar" | "rezervasyon" | "konteynerler";
 
@@ -78,6 +79,8 @@ function DosyaDetailContent() {
   const { showToast } = useToast();
   const [dosya, setDosya] = useState<Dosya | null>(null);
   const [rezervasyonlar, setRezervasyonlar] = useState<Rezervasyon[]>([]);
+  // 08.12.2026 tahsilat defteri penceresi
+  const [odemeAcik, setOdemeAcik] = useState(false);
   const [konteynerler, setKonteynerler] = useState<Konteyner[]>([]);
   const [loading, setLoading] = useState(true);
   // Ilk yukleme perde arkasinda beklenir; iskelet yalniz yavas yuklemede gorunur (06.11.2026)
@@ -227,6 +230,9 @@ function DosyaDetailContent() {
         loadingLabel="Kapatılıyor..."
       />
 
+      {odemeAcik && dosya.dosya_no && (
+        <TahsilatPenceresi proformaNo={null} dosyaNo={dosya.dosya_no} yazabilir={!!yetkiler.sayfa_yetkileri.proformalar} onKapat={() => setOdemeAcik(false)} />
+      )}
       <div className="mb-6">
         <div className="flex items-start justify-between">
           {/* Sayfa basligi standardi (components/sayfa-basligi.tsx) ile ayni gorunum */}
@@ -248,6 +254,13 @@ function DosyaDetailContent() {
                 }`}
               >
                 {(dosya.durum === "Açık" || dosya.durum === "Acik") ? "Dosyayı Kapat" : "Dosyayı Yeniden Aç"}
+              </button>
+            )}
+            {/* 08.12.2026 tahsilat defteri: bu sevkiyatin odemeleri (Siparis listesi / ETD-ETA ile ayni pencere) */}
+            {(yetkiler.sayfa_yetkileri.proformalar || yetkiler.sayfa_yetkileri.analiz) && dosya.dosya_no && (
+              <button onClick={() => setOdemeAcik(true)} data-testid="dosya-odemeler"
+                className="px-3 py-1.5 rounded-lg text-xs font-medium border hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+                Ödemeler
               </button>
             )}
             {gorunenSekme === "konteynerler" && (() => {

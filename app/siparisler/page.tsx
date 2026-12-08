@@ -29,6 +29,7 @@ import { RezervasyonBekleyenPaneli } from "@/components/siparis/rezervasyon-bekl
 import { PlanRezervasyonPenceresi } from "@/components/siparis/plan-rezervasyon-penceresi";
 import { limanNavlunlari, planBookingAksiyonu, rezSonrasiAdim, type BekleyenAksiyon, type BekleyenDurum, type NavlunTeklifi } from "@/lib/siparis/plan-bekleyen";
 import { SevkiyatAcPenceresi, type SevkiyatIstegi } from "@/components/siparis/sevkiyat-ac-penceresi";
+import { TahsilatPenceresi } from "@/components/siparis/tahsilat-penceresi";
 import { siparisTamamla } from "@/lib/siparis/sevkiyat-ac";
 import { bookingParametresi } from "@/lib/siparis-devam";
 import { adresiGuncelle, adresParametresi } from "@/lib/url-durumu";
@@ -79,20 +80,31 @@ const paraIsareti = (p: string | null) => (p === "EUR" ? "€" : p === "TRY" ? "
 
 /** On odeme hucresi: bekleyen satirda "On odeme alindi" butonu; alinmis satirda tutar + tarih (+ geri al). */
 /** 21.11.2026 kalan odeme satiri (lib/siparis/odeme.ts): bakiye alindi / kalan tutar / bilinmiyor */
-function KalanSatiri({ k }: { k: KalanOdeme | undefined }) {
+function KalanSatiri({ k, onOdeme }: { k: KalanOdeme | undefined; onOdeme?: () => void }) {
   if (!k || k.durum === "tamami") return null;
-  if (k.durum === "odendi") return <span className="block text-[11px] text-emerald-300" title={k.not || ""} data-kalan="odendi">Bakiye alındı ✓</span>;
-  if (k.kalan === null) return <span className="block text-[11px] text-amber-300" title={k.not || ""} data-kalan="bilinmiyor">Kalan: ? <span style={{ color: TEXT_MUTED }}>({k.not})</span></span>;
+  // 08.12.2026 tahsilat defteri: "Ödemeler" penceresi (gelen ödemeyi gir / gör)
+  const baglanti = onOdeme ? (
+    <button type="button" onClick={onOdeme} className="block text-[11px] underline mt-0.5" style={{ color: ACCENT }} data-odemeler-ac>Ödemeler</button>
+  ) : null;
+  if (k.durum === "odendi") return <><span className="block text-[11px] text-emerald-300" title={k.not || ""} data-kalan="odendi">Bakiye alındı ✓</span>{baglanti}</>;
+  if (k.kalan === null) return <><span className="block text-[11px] text-amber-300" title={k.not || ""} data-kalan="bilinmiyor">Kalan: ? <span style={{ color: TEXT_MUTED }}>({k.not})</span></span>{baglanti}</>;
+  const ipucu = [k.onOdemePayi !== null ? `Ön ödeme payı ${sayiGoster(k.onOdemePayi, 2)} ${paraIsareti(k.para)}` : null,
+    k.tahsilat > 0 ? `Gelen ödeme ${sayiGoster(k.tahsilat, 2)} ${paraIsareti(k.para)}` : null, k.not].filter(Boolean).join(" · ");
   return (
-    <span className="block text-[11px] tabular-nums" title={k.onOdemePayi !== null ? `Ön ödeme payı ${sayiGoster(k.onOdemePayi, 2)} ${paraIsareti(k.para)}${k.not ? ` · ${k.not}` : ""}` : k.not || ""} data-kalan="bekliyor">
-      <span style={{ color: TEXT_MUTED }}>Kalan </span><span className="text-amber-200 font-medium">{sayiGoster(k.kalan, 2)} {paraIsareti(k.para)}</span>
-    </span>
+    <>
+      <span className="block text-[11px] tabular-nums" title={ipucu} data-kalan="bekliyor">
+        <span style={{ color: TEXT_MUTED }}>Kalan </span><span className="text-amber-200 font-medium">{sayiGoster(k.kalan, 2)} {paraIsareti(k.para)}</span>
+      </span>
+      {baglanti}
+    </>
   );
 }
 
-function OnOdemeHucresi({ s, yetkili, onAc, onGeriAl, mesgul, kalan }: {
+function OnOdemeHucresi({ s, yetkili, onAc, onGeriAl, mesgul, kalan, onOdeme }: {
   s: SiparisSatiri; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; mesgul: boolean; kalan?: KalanOdeme;
+  onOdeme?: (s: SiparisSatiri) => void;
 }) {
+  const odemeAc = onOdeme && s.proforma_no ? () => onOdeme(s) : undefined;
   const [onay, setOnay] = useState(false);
   // 08.12.2026: kismi rezervasyonun turetilmis satirinda on odeme islemi yok (ana satirdan)
   const degisir = yetkili && ON_ODEME_DEGISIR.includes(s.durum) && !!s.proforma_no && !turetilmisSatir(s.anahtar);
@@ -104,14 +116,14 @@ function OnOdemeHucresi({ s, yetkili, onAc, onGeriAl, mesgul, kalan }: {
       </button>
     ) : <span className="text-xs" style={{ color: TEXT_MUTED }}>—</span>;
   }
-  if (!s.on_odeme) return kalan && kalan.durum !== "tamami" ? <div className="text-xs"><KalanSatiri k={kalan} /></div> : <span className="text-xs" style={{ color: TEXT_MUTED }}>—</span>;
+  if (!s.on_odeme) return kalan && kalan.durum !== "tamami" ? <div className="text-xs"><KalanSatiri k={kalan} onOdeme={odemeAc} /></div> : <span className="text-xs" style={{ color: TEXT_MUTED }}>—</span>;
   return (
     <div className="text-xs" data-onodeme>
       <span className="text-sky-300 font-medium tabular-nums">
         {s.on_odeme_tutar !== null ? `${sayiGoster(s.on_odeme_tutar, 2)} ${paraIsareti(s.on_odeme_para)}` : "Alındı"}
       </span>
       {s.on_odeme_tarihi ? <span className="block text-[11px]" style={{ color: TEXT_MUTED }}>{trTarih(s.on_odeme_tarihi)}</span> : null}
-      <KalanSatiri k={kalan} />
+      <KalanSatiri k={kalan} onOdeme={odemeAc} />
       {degisir && s.durum === "on_odeme_alindi" && (
         onay ? (
           <span className="block mt-0.5 text-[11px]">
@@ -147,7 +159,7 @@ const SIPARIS_SUTUNLARI: Array<{ basliklar: string[]; genislik: string; sag?: bo
   { basliklar: ["Ön ödeme", "Kalan ödeme"], genislik: "9%" },
 ];
 
-function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede }: {
+function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede, onOdeme }: {
   satirlar: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   /** 03.12.2026: kismi sevkiyatli siparisin kalani (anahtar) -> "Siparişi tamamla" */
@@ -156,6 +168,8 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
   anahtarlar: ReadonlySet<string>;
   /** 08.12.2026 Ana Panel'de "Yukleme basladi" olan dosyalar (dosya no): rezervasyonlu satir sari */
   yuklemede: ReadonlySet<string>;
+  /** 08.12.2026 tahsilat defteri penceresi */
+  onOdeme?: (s: SiparisSatiri) => void;
 }) {
   const alt = { color: TEXT_MUTED };
   const h = "px-2 py-2 align-top break-words";
@@ -246,7 +260,7 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
               {s.booking_no ? <span className="block break-all">{s.booking_no}</span> : null}
               {s.etd ? <span className="block">ETD {trTarih(s.etd)}</span> : null}
             </td>
-            <td className={h}><OnOdemeHucresi s={s} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} mesgul={mesgul === s.anahtar} kalan={kalanlar.get(s.anahtar)} /></td>
+            <td className={h}><OnOdemeHucresi s={s} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} mesgul={mesgul === s.anahtar} kalan={kalanlar.get(s.anahtar)} onOdeme={onOdeme} /></td>
           </tr>
         );
       })}
@@ -255,13 +269,13 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
 }
 
 /** Excel'deki gibi bölümlü sipariş listesi; her bölümde en güncel en altta. */
-function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede }: {
+function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, onAyir, mesgul, goster, pazarYetkisi, kalanlar, tamamlanabilir, onTamamla, anahtarlar, yuklemede, onOdeme }: {
   liste: SiparisSatiri[]; yetkili: boolean; onAc: (s: SiparisSatiri) => void; onGeriAl: (s: SiparisSatiri) => void; onSil: (s: SiparisSatiri) => void;
   onEslestir: (s: SiparisSatiri) => void; onAyir: (s: SiparisSatiri) => void; mesgul: string | null;
   /** 16.11.2026 sekmeler: yalniz bu bolumler (sekmenin satirlari zaten suzulmus gelir) */
   goster: SiparisBolumu[]; pazarYetkisi: boolean; kalanlar: Map<string, KalanOdeme>;
   tamamlanabilir: Set<string>; onTamamla: (s: SiparisSatiri) => void;
-  anahtarlar: ReadonlySet<string>; yuklemede: ReadonlySet<string>;
+  anahtarlar: ReadonlySet<string>; yuklemede: ReadonlySet<string>; onOdeme?: (s: SiparisSatiri) => void;
 }) {
   const bolumler = useMemo(() => siparisBolumleri(liste).filter((b) => goster.includes(b.bolum)), [liste, goster]);
   return (
@@ -299,7 +313,7 @@ function SiparisBolumleri({ liste, yetkili, onAc, onGeriAl, onSil, onEslestir, o
                     </tr>
                   </thead>
                   <tbody>
-                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} anahtarlar={anahtarlar} yuklemede={yuklemede} />
+                    <SiparisSatirlari satirlar={gorunen} yetkili={yetkili} onAc={onAc} onGeriAl={onGeriAl} onSil={onSil} onEslestir={onEslestir} onAyir={onAyir} mesgul={mesgul} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar} tamamlanabilir={tamamlanabilir} onTamamla={onTamamla} anahtarlar={anahtarlar} yuklemede={yuklemede} onOdeme={onOdeme} />
                   </tbody>
                 </table>
               </div>
@@ -626,6 +640,8 @@ function SiparisIcerik() {
   const [eslesmeyen, setEslesmeyen] = useBellekDurumu<EslesmeyenSatir[]>(bA("eslesmeyen"), []);
   // 21.11.2026 kalan odeme girdisi (okunamazsa yalniz sistem on odemesiyle hesaplanir)
   const [bakiye, setBakiye] = useBellekDurumu<BakiyeBilgisi | undefined>(bA("bakiye"), undefined);
+  // 08.12.2026 tahsilat defteri penceresi (Kalan hucresindeki "Ödemeler")
+  const [odemePencere, setOdemePencere] = useState<{ proformaNo: string | null; dosyaNo: string | null } | null>(null);
   // 21.11.2026 Yukleme Plani ustu "Rezervasyon bekleyen" paneli: navlun teklifleri + proforma basina aksiyon
   const [navlunTeklifleri, setNavlunTeklifleri] = useState<NavlunTeklifi[] | null>(null); // bellege alinmaz: yalniz bosken okunur
   const [bekleyenDurumlari, setBekleyenDurumlari] = useBellekDurumu<Map<string, BekleyenDurum> | null>(bA("bekleyenDurumlari"), null);
@@ -991,6 +1007,10 @@ function SiparisIcerik() {
               {eslestirilecek && (
                 <SiparisEslestirFormu s={eslestirilecek} onKapat={() => setEslestirilecek(null)} onEslesti={(m) => { setEslestirilecek(null); setBilgi(m); yukle(); }} />
               )}
+              {odemePencere && (
+                <TahsilatPenceresi proformaNo={odemePencere.proformaNo} dosyaNo={odemePencere.dosyaNo} yazabilir={isaretleyebilir}
+                  onKapat={() => setOdemePencere(null)} onDegisti={() => { bakiyeDurumuOku().then(setBakiye).catch(() => undefined); }} />
+              )}
               {onOdemeSatir && (
                 <OnOdemeFormu s={onOdemeSatir} onKapat={() => setOnOdemeSatir(null)} onKaydet={(t, p, d, ek) => onOdemeKaydetFn(onOdemeSatir, t, p, d, ek)}
                   onImzali={(d) => onayImzaliFn(onOdemeSatir, d)}
@@ -1001,7 +1021,8 @@ function SiparisIcerik() {
                 <SiparisBolumleri liste={gorunenSiparis} yetkili={isaretleyebilir} onAc={setOnOdemeSatir} onGeriAl={onOdemeGeriAl} onSil={setSilinecek}
                   onEslestir={setEslestirilecek} onAyir={eslesmeAyir} mesgul={bekleyen}
                   goster={SEKME_BOLUMLERI[sekme]} pazarYetkisi={pazarYetkisi} kalanlar={kalanlar}
-                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} anahtarlar={tumAnahtarlar} yuklemede={yuklemede} />
+                  tamamlanabilir={tamamlanabilir} onTamamla={setTamamlanacak} anahtarlar={tumAnahtarlar} yuklemede={yuklemede}
+                  onOdeme={(s) => setOdemePencere({ proformaNo: s.proforma_no, dosyaNo: s.dosya_no })} />
               ) : (
                 <EmptyState icon={<ClipboardList size={40} />} title={q ? "Bu sekmede aramayla eşleşen sipariş yok" : "Bu sekmede sipariş yok"}
                   description={digerSonuc ? `Diğer sekmelerde ${digerSonuc} sonuç var; sekme sayılarına bakın.` : undefined} />

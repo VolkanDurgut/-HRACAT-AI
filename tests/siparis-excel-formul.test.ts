@@ -15,9 +15,9 @@ import type { HamSayfa, HucreDegeri } from "@/lib/siparis/xlsx-oku";
 const s = (k: Record<string, unknown>): SiparisSatiri => siparisNormalize({ kaynak: "excel", ...k });
 const H = (r: (XlsxHucre | null)[] | undefined, i: number) => r?.[i] as XlsxHucre;
 
-test("basliklar: Dosya No ve BL NO yok, tek Ön Ödeme, Booking var", () => {
+test("basliklar: Dosya No ve BL NO yok, tek Alınan Ödeme, Booking var", () => {
   assert.deepEqual(SIPARIS_BASLIK, ["Proforma", "Firma Adı", "Ürün", "Fiyat", "Miktar", "Tutar", "Konteyner", "Liman", "Marka", "Paketleme",
-    "Durum", "Ön Ödeme", "Booking", "ETD"]);
+    "Durum", "Alınan Ödeme", "Booking", "ETD"]);
 });
 
 test("para birimli stil: USD / EUR / TRY ayri bicim; bilinmeyen para eski para stili", () => {

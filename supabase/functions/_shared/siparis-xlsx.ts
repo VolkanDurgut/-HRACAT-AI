@@ -38,9 +38,10 @@ const SATIR = 18, BASLIK = 30, BANT = 22, ARA = 8;
  * 08.12.2026 kullanici revizesi: Dosya No ve BL NO sutunlari kalkti (booking "Booking" sutununda; sevk edilmis eski satirda
  * BL); Fiyat / Tutar / On Odeme / Kalan PARA BIRIMIYLE ("#,##0.00 USD"); On Odeme TEK sutun (satira dusen tutar, sayi);
  * Tutar = Fiyat x Miktar ve Kalan Odeme = Tutar - On Odeme Excel FORMULU (Excel'de tutar duzeltilince kalan kendiliginden).
+ * 08.12.2026 tahsilat defteri: tek sutun "Alınan Ödeme" = avans payi + sonradan gelen odemeler (kullanici: tek "Alinan" sutunu).
  */
 export const SIPARIS_BASLIK = ["Proforma", "Firma Adı", "Ürün", "Fiyat", "Miktar", "Tutar", "Konteyner", "Liman", "Marka", "Paketleme",
-  "Durum", "Ön Ödeme", "Booking", "ETD"];
+  "Durum", "Alınan Ödeme", "Booking", "ETD"];
 export const KALAN_BASLIK = "Kalan Ödeme";
 const KALAN_GIRILMEMIS = "Ön ödeme tutarı girilmemiş";
 
@@ -86,9 +87,12 @@ export function excelBirlestir(satirlar: SiparisSatiri[], kalanlar?: Map<string,
     t.konteyner = t.konteyner === null && s.konteyner === null ? null : (t.konteyner || 0) + (s.konteyner || 0);
     t.bekleyen_konteyner = t.bekleyen_konteyner === null && s.bekleyen_konteyner === null ? null : (t.bekleyen_konteyner || 0) + (s.bekleyen_konteyner || 0);
     if (var_.k) {
-      const pay = var_.k.onOdemePayi !== null && k?.onOdemePayi !== null && k?.onOdemePayi !== undefined ? yuvarla2(var_.k.onOdemePayi + k.onOdemePayi) : null;
-      var_.k = { ...var_.k, onOdemePayi: pay, kalan: pay !== null && t.tutar !== null ? yuvarla2(t.tutar - pay) : null,
-        durum: pay === null ? "bilinmiyor" : var_.k.durum, not: pay === null ? (var_.k.not || k?.not || KALAN_GIRILMEMIS) : var_.k.not };
+      const top2 = (a: number | null | undefined, b: number | null | undefined) => (a !== null && a !== undefined && b !== null && b !== undefined ? yuvarla2(a + b) : null);
+      const pay = top2(var_.k.onOdemePayi, k?.onOdemePayi);
+      const alinan = top2(var_.k.alinan, k?.alinan);
+      var_.k = { ...var_.k, onOdemePayi: pay, alinan, tahsilat: yuvarla2(var_.k.tahsilat + (k?.tahsilat || 0)),
+        kalan: alinan !== null && t.tutar !== null ? yuvarla2(Math.max(0, t.tutar - alinan)) : null,
+        durum: alinan === null ? "bilinmiyor" : var_.k.durum, not: alinan === null ? (var_.k.not || k?.not || KALAN_GIRILMEMIS) : var_.k.not };
     }
     var_.birlesik++;
   }
@@ -125,9 +129,9 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
       // Tutar = Fiyat x Miktar (sistemdeki tutar kurusuna kadar tutuyorsa formul; degilse sistemdeki tutar aynen, Excel degeri degistirmez)
       const formulTutar = s.birim_fiyat !== null && s.miktar_mt !== null && s.tutar !== null && Math.abs(s.birim_fiyat * s.miktar_mt - s.tutar) < 0.01;
       const tutarHucre: XlsxHucre = formulTutar ? { v: s.tutar, s: slPara(ton, pb), f: `D${r}*E${r}` } : para(s.tutar);
-      // On Odeme (satira dusen; sayi) + Kalan = Tutar - On Odeme (formul); bakiye alindi -> "Alındı"
+      // Alinan Odeme (avans payi + tahsilat defterinden gelen; sayi) + Kalan = Tutar - Alinan (formul); bakiye alindi -> "Alındı"
       const onOdeme: number | null = kalanlar
-        ? (k?.durum === "tamami" ? 0 : k?.onOdemePayi ?? null)
+        ? (k?.durum === "tamami" && !k.tahsilat ? 0 : k?.alinan ?? null)
         : (s.on_odeme ? s.on_odeme_tutar : null);
       const kalanHucre: XlsxHucre[] = !kalanlar ? [] : !k ? [m("")] : k.durum === "odendi" ? [o("Alındı")] : [{
         v: onOdeme !== null && s.tutar !== null ? yuvarla2(s.tutar - onOdeme) : (k.not || KALAN_GIRILMEMIS),

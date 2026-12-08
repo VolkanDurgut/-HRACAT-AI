@@ -12,6 +12,9 @@
  *    (Telex / Seawaybill / Vesaik; tum rezervasyonlarinda).
  *  - Onay bekleyen: henuz odeme yok, kalan = tutar ("tamami").
  *  - On odemesi alindi ama tutari girilmemis: Excel'e yazilmis kalan tutar varsa o, yoksa "bilinmiyor".
+ *  - 08.12.2026 TAHSILAT DEFTERI (siparis_tahsilatlari): sonradan gelen odemeler (bakiye / ara odeme). Sevkiyata (dosya)
+ *    bagli odeme o dosyanin satirlarina, proforma geneli odeme proformanin satirlarina TUTAR ORANINDA dagilir (yalniz ayni
+ *    para birimi). Alinan = avans payi + tahsilat payi; Kalan = tutar - alinan; kalan kurusa inince "odendi".
  */
 import type { SiparisSatiri } from "./siparis-liste.ts";
 
@@ -20,7 +23,10 @@ export type BakiyeBilgisi = {
   defter: Map<string, { odendi: boolean | null; tutar: number | null }>;
   /** dosya no -> sistemde odeme alindi mi (konsimento) */
   dosyaOdendi: Map<string, boolean>;
+  /** 08.12.2026 tahsilat defteri (iptal disi): proforma anahtari (SQL siparis_anahtar), sevkiyat dosyasi (yoksa proforma geneli) */
+  tahsilat?: Tahsilat[];
 };
+export type Tahsilat = { proforma_anahtar: string; dosya_no: string | null; tutar: number; para: string };
 
 export type KalanDurumu = "odendi" | "bekliyor" | "tamami" | "bilinmiyor";
 export type KalanOdeme = {
@@ -28,6 +34,10 @@ export type KalanOdeme = {
   onOdemePayi: number | null;
   /** Kalan tutar (satirin para biriminde; bilinmiyorsa null) */
   kalan: number | null;
+  /** 08.12.2026 alinan toplam = avans payi + tahsilat payi (odendi -> satir tutari; bilinmiyorsa null) */
+  alinan: number | null;
+  /** 08.12.2026 tahsilat defterinden satira dusen (avans haric) */
+  tahsilat: number;
   para: string;
   durum: KalanDurumu;
   /** Kisa aciklama (ipucu / Excel) */
@@ -39,22 +49,69 @@ export const proformaGrubu = (no: string | null | undefined) => (no || "").repla
 
 type Satir = Pick<SiparisSatiri, "anahtar" | "proforma_no" | "durum" | "tutar" | "para_birimi" | "on_odeme" | "on_odeme_tutar" | "on_odeme_para" | "dosya_no">;
 
+const tahsilatAnahtari = (no: string | null | undefined) =>
+  (no || "").replace(/\s/g, "").toUpperCase().replace(/([0-9]{6})R[0-9]?$/, "$1");
+
 export function kalanOdemeleri(liste: Satir[], bakiye: BakiyeBilgisi = { defter: new Map(), dosyaOdendi: new Map() }): Map<string, KalanOdeme> {
   const toplam = new Map<string, number>();
   const onOdeme = new Map<string, { tutar: number; para: string | null }>();
+  // tahsilat dagitimi icin: proforma (SQL anahtari) ve dosya basina ayni para birimindeki satir tutari toplami
+  const pkToplam = new Map<string, number>();
+  const dosyaToplam = new Map<string, number>();
   for (const s of liste) {
     if (s.durum === "iptal") continue;
     const g = proformaGrubu(s.proforma_no);
     if (!g) continue;
     toplam.set(g, (toplam.get(g) || 0) + (s.tutar || 0));
     if (s.on_odeme && s.on_odeme_tutar !== null && s.on_odeme_tutar > 0 && !onOdeme.has(g)) onOdeme.set(g, { tutar: s.on_odeme_tutar, para: s.on_odeme_para });
+    const para = s.para_birimi || "USD";
+    const pk = `${tahsilatAnahtari(s.proforma_no)}|${para}`;
+    pkToplam.set(pk, (pkToplam.get(pk) || 0) + (s.tutar || 0));
+    if (s.dosya_no) dosyaToplam.set(`${s.dosya_no}|${para}`, (dosyaToplam.get(`${s.dosya_no}|${para}`) || 0) + (s.tutar || 0));
   }
+  // tahsilat: dosya bazinda ve proforma geneli (ayni para birimi)
+  const tDosya = new Map<string, number>();
+  const tProforma = new Map<string, number>();
+  for (const t of bakiye.tahsilat || []) {
+    if (!(t.tutar > 0)) continue;
+    if (t.dosya_no) tDosya.set(`${t.dosya_no}|${t.para}`, (tDosya.get(`${t.dosya_no}|${t.para}`) || 0) + t.tutar);
+    else tProforma.set(`${tahsilatAnahtari(t.proforma_anahtar)}|${t.para}`, (tProforma.get(`${tahsilatAnahtari(t.proforma_anahtar)}|${t.para}`) || 0) + t.tutar);
+  }
+  const tahsilatPayi = (s: Satir, para: string): number => {
+    if (!s.tutar || s.tutar <= 0) return 0;
+    let p = 0;
+    if (s.dosya_no) {
+      const k = `${s.dosya_no}|${para}`;
+      const top = dosyaToplam.get(k) || 0;
+      if (top > 0) p += ((tDosya.get(k) || 0) * s.tutar) / top;
+    }
+    const k2 = `${tahsilatAnahtari(s.proforma_no)}|${para}`;
+    const top2 = pkToplam.get(k2) || 0;
+    if (top2 > 0) p += ((tProforma.get(k2) || 0) * s.tutar) / top2;
+    return yuvarla(p);
+  };
   const sonuc = new Map<string, KalanOdeme>();
   for (const s of liste) {
     if (s.durum === "iptal") continue;
     const para = s.para_birimi || "USD";
     const defter = bakiye.defter.get(s.anahtar);
-    const ekle = (k: Omit<KalanOdeme, "para">) => sonuc.set(s.anahtar, { ...k, para });
+    const tp = tahsilatPayi(s, para);
+    const ekle = (k: Omit<KalanOdeme, "para" | "alinan" | "tahsilat">) => {
+      // tahsilat: bilinen kalandan duser; kalan kurusa inerse odendi. Bilinmeyen kalanda tahsilat tutarin tamamini karsiliyorsa odendi.
+      if (k.durum === "odendi") { sonuc.set(s.anahtar, { ...k, para, alinan: s.tutar, tahsilat: tp }); return; }
+      if (tp > 0 && s.tutar !== null) {
+        const pay = k.onOdemePayi ?? (k.kalan !== null ? yuvarla(s.tutar - k.kalan) : null);
+        if (pay !== null || tp >= s.tutar - 0.01) {
+          const alinan = yuvarla((pay ?? 0) + tp);
+          const kalan = yuvarla(Math.max(0, s.tutar - alinan));
+          if (kalan <= 0.01) { sonuc.set(s.anahtar, { onOdemePayi: k.onOdemePayi, kalan: 0, durum: "odendi", not: "Ödeme tamam (tahsilat)", para, alinan: s.tutar, tahsilat: tp }); return; }
+          sonuc.set(s.anahtar, { onOdemePayi: k.onOdemePayi, kalan, durum: "bekliyor", not: k.not, para, alinan, tahsilat: tp });
+          return;
+        }
+      }
+      const alinan = k.onOdemePayi !== null ? yuvarla(k.onOdemePayi + tp) : k.kalan !== null && s.tutar !== null ? yuvarla(s.tutar - k.kalan + tp) : null;
+      sonuc.set(s.anahtar, { ...k, para, alinan, tahsilat: tp });
+    };
     if (s.tutar === null) { ekle({ onOdemePayi: null, kalan: null, durum: "bilinmiyor", not: "Satır tutarı yok" }); continue; }
     const odendi = defter?.odendi === true || (!!s.dosya_no && bakiye.dosyaOdendi.get(s.dosya_no) === true);
     if (odendi) { ekle({ onOdemePayi: null, kalan: 0, durum: "odendi", not: defter?.odendi === true ? "Bakiye alındı (Excel)" : "Bakiye alındı (konşimento)" }); continue; }

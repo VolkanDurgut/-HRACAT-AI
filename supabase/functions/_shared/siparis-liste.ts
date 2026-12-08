@@ -107,6 +107,17 @@ export const BOLUM_ETIKETI: Record<"rez" | "kalan" | "ana", string> = {
   rez: "Booking'li kısım", kalan: "Rezervasyonu alınmamış kalan", ana: "Kısmi rezervasyon",
 };
 
+/**
+ * 08.12.2026 BL NO hucresi (liste + Excel): BL yoksa rezervasyonlu satirda booking (kullanici: "BAKEBS ve MOHAMED ILMI
+ * KOUMANE icin booking satirlari bos"; Excel'de rezervasyonlu satirlarin BL NO sutunu booking'le tutulur, sistem dosyasindan
+ * / bolunmus kisimdan gelen satirlarda bos kaliyordu). BL eksik (sevk edilmis, BL'siz) satira booking YAZILMAZ.
+ */
+export function blNoGosterimi(s: Pick<SiparisSatiri, "bl_no" | "booking_no" | "durum">): string | null {
+  const bl = (s.bl_no || "").trim();
+  if (bl) return bl;
+  return s.durum === "rezervasyonlu" ? (s.booking_no || "").trim() || null : null;
+}
+
 /** 08.12.2026 Ana Panel'de "Yukleme basladi" (sari) olan sevkiyatin rezervasyonlu satiri: listede / Excel'de mavi bolumde SARI */
 export function yuklemeDevamMi(s: Pick<SiparisSatiri, "durum" | "dosya_no">, yuklemede?: ReadonlySet<string>): boolean {
   return s.durum === "rezervasyonlu" && !!s.dosya_no && !!yuklemede?.has(s.dosya_no);

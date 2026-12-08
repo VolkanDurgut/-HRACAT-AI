@@ -11,7 +11,7 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
-  BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
+  BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, blNoGosterimi, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
   siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
@@ -220,7 +220,7 @@ function SiparisSatirlari({ satirlar, yetkili, onAc, onGeriAl, onSil, onEslestir
             <td className={`${h} text-right tabular-nums`} style={{ color: "#C9D1DC" }}>{sayiGoster(s.konteyner)}</td>
             <td className={h} style={{ color: "#C9D1DC" }}>
               {s.liman || "—"}
-              <span className="block font-mono text-[11px] break-all" style={alt}>{s.bl_no || "—"}</span>
+              <span className="block font-mono text-[11px] break-all" style={alt}>{blNoGosterimi(s) || "—"}</span>
             </td>
             <td className={h}>
               {s.durum === "onay_bekliyor" ? <span className="text-xs" style={alt} data-durum={s.durum}>—</span> : <DurumRozeti d={s.durum} />}

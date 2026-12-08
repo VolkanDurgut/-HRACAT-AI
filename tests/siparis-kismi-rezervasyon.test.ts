@@ -102,3 +102,16 @@ test("Ana Panel'de yuklemesi suren sevkiyat: rezervasyonlu satir mavi bolumde sa
   const geri = siparisSayfasiniCoz([hamSayfa(sayfa, "Sipariş Listesi")]);
   assert.equal(geri.satirlar.find((x) => x.proforma_no === "KURGU1")?.konteyner, null);
 });
+
+test("BL NO: BL yoksa rezervasyonlu satirda booking; BL eksik / on odeme satirinda bos", async () => {
+  const { blNoGosterimi } = await import("@/supabase/functions/_shared/siparis-liste");
+  assert.equal(blNoGosterimi({ bl_no: null, booking_no: "TSTBK2", durum: "rezervasyonlu" }), "TSTBK2");
+  assert.equal(blNoGosterimi({ bl_no: "BLX1", booking_no: "TSTBK2", durum: "rezervasyonlu" }), "BLX1");
+  assert.equal(blNoGosterimi({ bl_no: null, booking_no: "TSTBK3", durum: "bl_eksik" }), null);
+  assert.equal(blNoGosterimi({ bl_no: null, booking_no: null, durum: "on_odeme_alindi" }), null);
+  const sayfa = siparisSayfasi(LISTE, "Sipariş Listesi");
+  const bas = sayfa.satirlar[0] as { v: unknown }[];
+  const bl = bas.findIndex((h) => h?.v === "BL NO");
+  const rez = sayfa.satirlar.find((r) => (r[0] as { v?: unknown } | null)?.v === "KURGU2" && (r[bl] as { v?: unknown } | null)?.v);
+  assert.equal((rez![bl] as { v?: unknown }).v, "TSTBK2");
+});

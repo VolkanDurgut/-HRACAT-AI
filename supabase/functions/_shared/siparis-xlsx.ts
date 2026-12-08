@@ -11,7 +11,7 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BOLUM_BASLIGI, BOLUNMUS_ISARET, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { BOLUM_BASLIGI, BOLUNMUS_ISARET, blNoGosterimi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
 import type { KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
@@ -86,7 +86,7 @@ export function siparisSayfasi(liste: SiparisSatiri[], ad = "Sipariş Listesi", 
         m(s.proforma_no), m(s.firma), m(s.urun),
         para(s.birim_fiyat), para(s.miktar_mt), para(s.tutar),
         { v: s.konteyner, s: slStil(ton, "tamSayi") },
-        m(s.liman), o(s.bl_no), m(s.marka), m(s.paketleme),
+        m(s.liman), o(blNoGosterimi(s)), m(s.marka), m(s.paketleme),
         m(((s.durum === "onay_bekliyor" ? "" : DURUM_ADI[s.durum]) + (s.benzer && s.kaynak === "sistem" ? ` (olası tekrar: ${s.benzer})` : "")
           + ((): string => { const t = bolumTuru(s.anahtar, anahtarlar); return t === "ana" ? ` · ${KISMI_ISARET}` : t ? ` · ${BOLUNMUS_ISARET}` : ""; })()
           + (yuklemeDevam ? ` · ${YUKLEME_DEVAM_ISARETI}` : "")).trim()),

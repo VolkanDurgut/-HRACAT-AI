@@ -2,7 +2,7 @@
 
 import React, { useLayoutEffect, useRef } from "react";
 import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
-import { CARD_BORDER, TEXT_MUTED } from "@/lib/theme";
+import { CARD_BORDER, METIN, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
 
 /**
  * Sirali metin listesi duzenleyici (17.10.2026): evrak listesi, ozel sartlar,
@@ -96,8 +96,8 @@ function OtomatikKutu({ deger, degis, enAzSatir, yerTutucu, etiket }: { deger: s
       rows={enAzSatir}
       placeholder={yerTutucu}
       maxLength={1000}
-      className="w-full px-2.5 py-1.5 rounded-lg border text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-none overflow-hidden"
-      style={{ backgroundColor: "#0F131A", borderColor: CARD_BORDER }}
+      className="w-full px-2.5 py-1.5 rounded-lg border text-sm placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-none overflow-hidden"
+      style={{ backgroundColor: ROW_HEADER_BG, borderColor: CARD_BORDER, color: METIN }}
       aria-label={etiket}
     />
   );

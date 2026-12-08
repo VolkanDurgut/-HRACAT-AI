@@ -112,7 +112,7 @@ export default function DestekWidget() {
       {!acik && (
         <button
           onClick={() => setAcik(true)}
-          className="fixed bottom-5 right-5 z-[70] flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full shadow-xl border transition-transform hover:scale-105"
+          className="ua-destek-dugme fixed bottom-5 right-5 z-[70] flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full shadow-xl border transition-transform hover:scale-105"
           style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER, boxShadow: `0 6px 24px -4px ${alfa(ACCENT, "66")}` }}
         >
           <span className="relative shrink-0 w-10 h-10">

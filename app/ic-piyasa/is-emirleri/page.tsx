@@ -29,7 +29,7 @@ export default function IsEmirleriPage() {
       <IsEmirleriEskiGorunum />
       {tema.izinli && (
         <button type="button" onClick={tema.yeniyeGec} data-testid="yeni-gorunum"
-          className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-semibold text-white shadow-lg hover:brightness-110"
+          className="fixed bottom-20 right-5 z-30 inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-semibold text-white shadow-lg hover:brightness-110"
           style={{ backgroundColor: "#047857" }}>
           Yeni görünüm
         </button>

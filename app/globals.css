@@ -57,6 +57,8 @@ html, body {
 .ua-cekmece-gir { animation: ua-cekmece-gir 200ms cubic-bezier(.2,.8,.2,1) both; }
 .ua-perde-gir { animation: ua-perde-gir 160ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .ua-cekmece-gir, .ua-perde-gir { animation: none; } }
+/* 08.12.2026: cekmece acikken "Sorun Bildir" dugmesi gizli (cekmecenin alt bandindaki Kaydet / Vazgec dugmelerini ortuyordu) */
+body[data-ua-cekmece] .ua-destek-dugme { display: none; }
 /* Ozet satiri (components/ua/ozet-liste.tsx): telefonda yalniz "mobil" sutunlar, masaustunde tum sutunlar */
 .ua-ozet-satir { grid-template-columns: var(--ua-izgara-mobil); }
 @media (min-width: 768px) { .ua-ozet-satir { grid-template-columns: var(--ua-izgara); } }

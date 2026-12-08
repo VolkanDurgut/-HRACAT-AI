@@ -1053,3 +1053,25 @@ Sorun: Logo'nun tarayıcı sürümü (GoWings) e-İrsaliye PDF'ini **metinsiz, t
 - Açık tema kontrastı: vurgu/başarı #047857 (#10B981 beyazda 2.5:1, metinde kullanma), uyarı #9A4A00,
   hata #C4141E, bilgi #0060C0, zemin #F5F5F7. Rozet zemini %10, nötr rozet metni METIN.
 - Çekmece portal kullanmaz (tema kapsamını miras alır), z-40; eski pencereler z-50 ile üstte kalır.
+
+## Sipariş Formu yeni görünüm — Faz 2 adım 2 (08.12.2026)
+- Pilotla aynı düzen ve aynı anahtar: açık tema YALNIZ execution@ ve lojistik@; "Klasik görünüm" / "Yeni görünüm" seçimi
+  İş Emirleri ile ortak (localStorage `ua-gorunum`). Diğer herkes klasik ekranı görür.
+- Dosyalar: `app/ic-piyasa/siparis-formu/page.tsx` yalnız görünüm seçer. `_bilesenler/eski-gorunum.tsx` eski sayfanın
+  BİREBİR kopyası (geçici; onaydan sonra silinecek). Yeni: `use-siparis-formlari.ts` (durum + eylemler; sorgular yine
+  `lib/ic-piyasa/siparis-formu-veri.ts`), `siparis-formu-listesi.tsx`, `siparis-formu-detayi.tsx` (çekmece içeriği + alt
+  band), `siparis-formu-formu.tsx` (geniş form çekmecesi), `yeni-gorunum.tsx`. Saf hesaplar
+  `lib/ic-piyasa/siparis-formu-gorunum.ts` (test: `tests/siparis-formu-gorunum.test.ts`).
+- Sekmeler: Açık (taslak + gönderildi) · Onay bekliyor · Onaylandı · Onaylı form eksik (iş emri açılmış, imzalı form yok)
+  · İptal · Tümü. Satır: form no + tarih · müşteri · ürün · ton · durum (+ iş emri no).
+- Zincir (çekmece alt bandı): Gönderildi olarak işaretle → Onay geldi · İş emri aç (klasikteki pencere) → İş emrine git;
+  onaylı form yoksa "Onaylı formu ekle"; iş emri silinmişse "İş emrini yeniden aç"; iptalde "Yeniden aç".
+- Korunan davranış (kontrol listesi): `?form=<id>` detayı açar (bulunduğu sekme seçilir), gelen formdan doldur (SF no'lu
+  belge o formu açar; onaylı / iptal form değiştirilmez), ürün özelliklerinin otomatik gelmesi ve elle değişenin
+  korunması, Kırık Buğday KDV dahil, PDF önizle / indir / paylaş (kaşe-imza), onay penceresindeki farkları forma uygula,
+  iptal / sil onay metinleri, onaylı ve iptal formda düzenleme yok, kaydedilmemiş değişiklik sorusu (form çekmecesi).
+- Fark: yeni formda "Gönderildi" artık kayıttan sonra detaydan işaretlenir (klasikte kaydetmeden de basılabiliyordu);
+  sonuç aynı (`durum = gonderildi`).
+- Ortak: `IcGelenFormPaneli` ve `MetinListesiEditor` koyu sabit renkleri jetona çevrildi (koyu temada görünüm aynı).
+  Çekmece açıkken "Sorun Bildir" düğmesi gizlenir (alt banttaki Kaydet'i örtüyordu; `body[data-ua-cekmece]`).
+  Klasik görünümdeki "Yeni görünüm" düğmesi Sorun Bildir'in üstüne alındı (İş Emirleri'nde de altında kalıyordu).

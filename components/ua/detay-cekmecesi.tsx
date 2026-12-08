@@ -35,6 +35,9 @@ export function DetayCekmecesi({ acik, kapat, ust, baslik, altBaslik, alt, genis
     const onceki = document.activeElement as HTMLElement | null;
     const govdeTasma = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // 08.12.2026: acik cekmece sayisi; "Sorun Bildir" dugmesi cekmecenin alt bandini (Kaydet) ortmesin diye gizlenir
+    const govde = document.body.dataset;
+    govde.uaCekmece = String(Number(govde.uaCekmece || 0) + 1);
     kapatDugme.current?.focus();
     // Esc yalniz odak cekmecenin icindeyken: ustte acilan eski pencerenin Esc'i cekmeceyi kapatmasin
     const tus = (e: KeyboardEvent) => {
@@ -44,6 +47,8 @@ export function DetayCekmecesi({ acik, kapat, ust, baslik, altBaslik, alt, genis
     return () => {
       document.removeEventListener("keydown", tus);
       document.body.style.overflow = govdeTasma;
+      const kalan = Number(govde.uaCekmece || 1) - 1;
+      if (kalan > 0) govde.uaCekmece = String(kalan); else delete govde.uaCekmece;
       if (onceki && document.contains(onceki)) onceki.focus();
     };
   }, [acik]);

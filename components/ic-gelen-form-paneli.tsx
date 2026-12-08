@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { FileUp, Loader2, ScanText, X, ClipboardPaste, Sparkles } from "lucide-react";
-import { CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
+import { CARD_BORDER, TEXT_MUTED, ACCENT, METIN, ROW_HEADER_BG } from "@/lib/theme";
 import { GELEN_DOSYA_TURLERI, GELEN_EN_FAZLA_BAYT, gelenFormuOku, type GelenOkuma } from "@/lib/ic-piyasa/siparis-formu-gelen";
 
 /**
@@ -65,12 +65,12 @@ export function IcGelenFormPaneli({ okundu, aciklama, dugme = "Oku ve forma uygu
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") girdi.current?.click(); }}
           data-testid="gelen-form-birak"
           className="flex min-h-[112px] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-center transition-colors"
-          style={{ borderColor: surukle ? ACCENT : CARD_BORDER, backgroundColor: surukle ? "rgba(16,185,129,0.06)" : "#0F131A" }}
+          style={{ borderColor: surukle ? ACCENT : CARD_BORDER, backgroundColor: surukle ? "rgba(16,185,129,0.06)" : ROW_HEADER_BG }}
         >
           <input ref={girdi} type="file" accept={GELEN_DOSYA_TURLERI.join(",")} className="hidden" data-testid="gelen-form-dosya"
             onChange={(e) => { dosyaAl(e.target.files?.[0]); e.target.value = ""; }} />
           {dosya ? (
-            <div className="flex items-center gap-2 text-sm text-white">
+            <div className="flex items-center gap-2 text-sm" style={{ color: METIN }}>
               <FileUp size={16} style={{ color: ACCENT }} />
               <span className="max-w-[220px] truncate">{dosya.name}</span>
               <button type="button" onClick={(e) => { e.stopPropagation(); setDosya(null); }} aria-label="Dosyayı kaldır" className="rounded p-0.5 hover:bg-white/10"><X size={14} /></button>
@@ -78,7 +78,7 @@ export function IcGelenFormPaneli({ okundu, aciklama, dugme = "Oku ve forma uygu
           ) : (
             <>
               <FileUp size={20} style={{ color: TEXT_MUTED }} />
-              <span className="text-sm text-white">Formu bırakın ya da seçin</span>
+              <span className="text-sm" style={{ color: METIN }}>Formu bırakın ya da seçin</span>
               <span className="text-[11px]" style={{ color: TEXT_MUTED }}>PDF, fotoğraf, ekran görüntüsü · Ctrl+V ile yapıştırabilirsiniz</span>
             </>
           )}
@@ -90,8 +90,8 @@ export function IcGelenFormPaneli({ okundu, aciklama, dugme = "Oku ve forma uygu
           placeholder={"Mail / WhatsApp metni (isteğe bağlı)\nÖrnek: 25 ton razmol, 13,50 TL/kg + KDV, 30 gün vade, alıcı nakliyesi"}
           aria-label="Sipariş metni"
           data-testid="gelen-form-metin"
-          className="w-full rounded-lg border px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-          style={{ backgroundColor: "#0F131A", borderColor: CARD_BORDER }}
+          className="w-full rounded-lg border px-3 py-2 text-sm placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          style={{ backgroundColor: ROW_HEADER_BG, borderColor: CARD_BORDER, color: METIN }}
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">

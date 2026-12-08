@@ -919,10 +919,10 @@ Kullanıcı: "Rezervasyonu girilen yani kaydedilen ana panelde iş emri otomatik
 
 ## 4.33 Otomatik birleşik fatura grubu + kısmi rezervasyonda iki satır (08.12.2026) — migration 20261208120000
 
-Kullanıcı: "Müşteri ismi - gemi ismi ve varış limanı eşleşiyorsa tek fatura talimatı tek dosyaya otomatik olarak bağlamalı." ve "Siparişi kalanlar rezervasyon alındığında alınan konteyner adeti kadar düşmeli." Kararlar: kısmi rezervasyon **iki satır**; daha önce ayrı faturalanmış dosyalara **dokunulmaz (yalnız rapor)**; sefer farklıysa **ETD ±7 gün** içinde bağlanır.
+Kullanıcı: "Müşteri ismi - gemi ismi ve varış limanı eşleşiyorsa tek fatura talimatı tek dosyaya otomatik olarak bağlamalı." ve "Siparişi kalanlar rezervasyon alındığında alınan konteyner adeti kadar düşmeli." Kararlar: kısmi rezervasyon **iki satır**; daha önce ayrı faturalanmış dosyalara **dokunulmaz (yalnız rapor)**; gemi adı **ve sefer numarası** aynı olmalı (ilk sürümdeki "ETD ±7 gün" kuralı kullanıcı isteğiyle 08.12 08:55'te kaldırıldı — migration 20261208130000).
 
 **Otomatik fatura grubu** (canlıya üç parça halinde uygulandı: `otomatik_fatura_grubu`, `otomatik_fatura_grubu_tetik_duzeltme`, `siparis_listesi_kismi_iki_satir`):
-- `birlesik_fatura_eslesir` (yeni kural): aynı müşteri (önek kuralı korunur) + aynı gemi + aynı para birimi; iki liman da biliniyorsa eşit (`birlesik_fatura_liman`: "PORT" eki ve noktalama atılır); ve (aynı sefer **ya da** aynı liman + ETD farkı ≤ 7 gün).
+- `birlesik_fatura_eslesir`: aynı müşteri (önek kuralı korunur) + aynı gemi adı + aynı sefer numarası (boşsa bağlanmaz) + aynı para birimi; iki liman da biliniyorsa eşit (`birlesik_fatura_liman`: "PORT" eki ve noktalama atılır). Aynı kural dosya sayfasındaki elle birleştirme adaylarında da geçerli (`birlesik_fatura_adaylari` / `birlesik_fatura_kur`).
 - `fatura_grubu_otomatik_ic(dosya)`: açık, fatura PDF'i olmayan, gerçek (test olmayan) fatura talimatı kaydı olmayan, başka grupta olmayan eşleşen dosyaları tek gruba toplar (`olusturan`/`ekleyen` = 'otomatik'). Talimatı olmayan mevcut gruba katılır; tek üyeli kalan otomatik grup silinir. Manuel gruplar korunur.
 - Tetikler: `trg_fatura_grubu_rezervasyon` (rezervasyonlar: gemi / sefer / ETD / dosya değişince), `trg_fatura_grubu_dosya` (ihracat_dosyalari: alıcı / varış limanı / para birimi). Hata olursa ana yazımı bozmaz (exception koruması).
 - fatura-onay edge değişmedi: grup tamamlanınca tek talimat.

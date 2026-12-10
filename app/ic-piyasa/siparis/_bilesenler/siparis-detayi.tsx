@@ -62,6 +62,7 @@ export function SiparisDetayi({ id }: { id: string }) {
     else if (t === "tamamen_sil") p.setDurumIslem({ emir: e, hedef: "tamamen_sil" });
     else if (t === "duzenle") p.duzenle(e);
     else if (t === "gecmis_arac") p.setGecmisEmir({ id: e.id, is_emri_no: e.is_emri_no, urun: e.urun, musteri: e.ic_musteriler?.unvan || "-" });
+    else if (t === "pdf_ekle") p.setPdfEmir({ id: e.id, is_emri_no: e.is_emri_no });
     else if (t === "devir") p.setDevirKaynak(e);
   };
 

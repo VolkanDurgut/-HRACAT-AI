@@ -179,3 +179,19 @@ export async function alisTeslimPdfEkle(p: { companyId: string; alisId: string; 
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// Is Emri > Irsaliye PDF'lerini ekle (satis; 10.12.2026, migration 20261210150000)
+// ---------------------------------------------------------------------------
+/** PDF depoya (<sirket>/irsaliye/<is emri>/...) -> ic_sevk_pdf_ekle; hata olursa PDF geri silinir */
+export async function satisSevkPdfEkle(p: { companyId: string; isEmriId: string; sevkId: string; dosya: File }): Promise<string | null> {
+  const yol = `${p.companyId}/irsaliye/${p.isEmriId}/${Date.now()}-${Math.random().toString(16).slice(2, 8)}.pdf`;
+  const { error: yHata } = await supabase.storage.from(IC_BELGE_BUCKET).upload(yol, p.dosya, { contentType: "application/pdf", upsert: false });
+  if (yHata) return `Yüklenemedi: ${yHata.message}`;
+  const { error } = await supabase.rpc("ic_sevk_pdf_ekle", { p_sevk_id: p.sevkId, p_yol: yol, p_ad: p.dosya.name.slice(0, 255) });
+  if (error) {
+    await supabase.storage.from(IC_BELGE_BUCKET).remove([yol]);
+    return hataMesaji(error);
+  }
+  return null;
+}

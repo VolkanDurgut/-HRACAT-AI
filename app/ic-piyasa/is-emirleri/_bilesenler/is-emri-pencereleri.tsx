@@ -12,6 +12,7 @@ import { IcIsEmriForm } from "@/components/ic-is-emri-form";
 import { IcSiparisFormuPenceresi } from "@/components/ic-siparis-formu-penceresi";
 import { IcGecmisSevkPenceresi, type GecmisSevkEmri } from "@/components/ic-gecmis-sevk-penceresi";
 import { IcDevirPenceresi } from "@/components/ic-devir-penceresi";
+import { IcSevkPdfEklePenceresi } from "@/components/ic-sevk-pdf-ekle";
 import { kgYazi, yuklenenKg, type IcDevir, type IcIsEmri, type IcSevk } from "@/lib/ic-piyasa/is-emri";
 import type { SiparisEki } from "@/lib/ic-piyasa/siparis-formu";
 import type { DurumHedefi, EmirSatiri } from "@/lib/ic-piyasa/is-emri-veri";
@@ -27,9 +28,10 @@ export function usePencereler() {
   const [gecmisEmir, setGecmisEmir] = useState<GecmisSevkEmri | null>(null);
   const [devirKaynak, setDevirKaynak] = useState<EmirSatiri | null>(null);
   const [geriAlinacak, setGeriAlinacak] = useState<IcDevir | null>(null);
+  const [pdfEmir, setPdfEmir] = useState<{ id: string; is_emri_no: string } | null>(null);
   return {
-    formAcik, duzenlenen, onDolum, siparisPencere, durumIslem, silinecekSevk, gecmisEmir, devirKaynak, geriAlinacak,
-    setFormAcik, setDuzenlenen, setOnDolum, setSiparisPencere, setDurumIslem, setSilinecekSevk, setGecmisEmir, setDevirKaynak, setGeriAlinacak,
+    formAcik, duzenlenen, onDolum, siparisPencere, durumIslem, silinecekSevk, gecmisEmir, devirKaynak, geriAlinacak, pdfEmir,
+    setFormAcik, setDuzenlenen, setOnDolum, setSiparisPencere, setDurumIslem, setSilinecekSevk, setGecmisEmir, setDevirKaynak, setGeriAlinacak, setPdfEmir,
     yeniForm: () => { setDuzenlenen(null); setOnDolum(null); setFormAcik(true); },
     duzenle: (e: IcIsEmri) => { setOnDolum(null); setDuzenlenen(e); setFormAcik(true); },
   };
@@ -74,6 +76,11 @@ export function IsEmriPencereleri({ d, p }: { d: IsEmirleriDurumu; p: Pencereler
         <IcGecmisSevkPenceresi emir={p.gecmisEmir} companyId={d.companyId}
           onKapat={() => p.setGecmisEmir(null)}
           onKaydedildi={() => { p.setGecmisEmir(null); d.getir(); }} />
+      )}
+
+      {p.pdfEmir && (
+        <IcSevkPdfEklePenceresi emir={p.pdfEmir} sevkler={d.sevkMap.get(p.pdfEmir.id) || []}
+          kapat={() => p.setPdfEmir(null)} eklendi={d.getir} />
       )}
 
       <ConfirmDialog

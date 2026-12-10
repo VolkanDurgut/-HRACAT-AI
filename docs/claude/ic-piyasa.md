@@ -1096,3 +1096,13 @@ görünüm düğmesi kalır), İş Emirleri'ndeki "Sipariş formundan aç" da ka
   onaydan sonra yönlendirme sipariş sayfasına.
 - Sırada: Paket 2 fatura + ödeme takibi (yeni tablolar, önce canlıda geri alınan senaryo), Paket 3 Ana Panel İç Piyasa
   filtresi + vade uyarıları.
+
+## Satış aracına irsaliye PDF'i sonradan ekleme (10.12.2026)
+- Alıştaki "İrsaliye PDF'lerini ekle"nin satış karşılığı. PDF'siz girilmiş araçlar (sohbetten / e-postadan işlenen,
+  sistem öncesi) için iş emri çekmecesinde, sipariş sayfasında ve klasik görünümde "İrsaliye PDF'lerini ekle (n eksik)".
+  İptal dışındaki her durumda (tamamlanmış dahil) görünür.
+- Eşleşme irsaliye numarasıyla (önce dosya adı, yoksa PDF metni): `lib/ic-piyasa/irsaliye-pdf-eslestir.ts` (saf; test
+  `tests/irsaliye-pdf-eslestir.test.ts`). Yalnız PDF'siz araçla, bir kez eşleşir; PDF'i olan için "zaten var".
+- Yazma yalnız `ic_sevk_pdf_ekle(sevk, yol, ad)` (migration `20261210150000_ic_sevk_pdf_ekle.sql`, canlıya önce
+  uygulandı): boş `irsaliye_dosya_yolu` bir kez dolar + "PDF yüklenmedi" uyarıları silinir; plaka, kg, irsaliye no,
+  çıkış, geçmiş DEĞİŞMEZ; bildirim gitmez. Yol `<şirket>/irsaliye/<iş emri>/…pdf`. Hata olursa PDF depodan geri silinir.

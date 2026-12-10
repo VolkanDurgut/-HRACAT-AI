@@ -64,6 +64,7 @@ export function IsEmirleriYeniGorunum({ klasigeGec }: { klasigeGec: () => void }
     else if (t === "duzenle") p.duzenle(e);
     else if (t === "gecmis_arac") p.setGecmisEmir({ id: e.id, is_emri_no: e.is_emri_no, urun: e.urun, musteri: e.ic_musteriler?.unvan || "-" });
     else if (t === "devir") p.setDevirKaynak(e);
+    else if (t === "pdf_ekle") p.setPdfEmir({ id: e.id, is_emri_no: e.is_emri_no });
   };
 
   return (

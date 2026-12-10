@@ -7,7 +7,7 @@
  */
 import React from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRightLeft, Bell, CheckCircle2, Copy, ExternalLink, FileText, History, Link2, Pencil, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Bell, CheckCircle2, Copy, ExternalLink, FileText, FileUp, History, Link2, Pencil, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { ACCENT, BASARI, CARD_BG, CARD_BORDER, HATA, METIN, PAGE_BG, TEXT_MUTED, UYARI, alfa } from "@/lib/theme";
 import { KalanRozet } from "@/components/ic-kalan-rozet";
 import { KantarBekleyenSatiri, KantarliCubuk } from "@/components/kantar-canli-seridi";
@@ -18,7 +18,7 @@ import { durumAdimlari, kapanisCikisUyarisi, type EmirHesabi } from "@/lib/ic-pi
 import type { CikisIslemi, EmirSatiri } from "@/lib/ic-piyasa/is-emri-veri";
 import { SevkListesi } from "./sevk-listesi";
 
-export type DetayEylemi = "kapat" | "iptal" | "yeniden_ac" | "sil" | "tamamen_sil" | "duzenle" | "gecmis_arac" | "devir";
+export type DetayEylemi = "kapat" | "iptal" | "yeniden_ac" | "sil" | "tamamen_sil" | "duzenle" | "gecmis_arac" | "devir" | "pdf_ekle";
 
 function Kutu({ etiket, children }: { etiket: string; children: React.ReactNode }) {
   return (
@@ -230,6 +230,11 @@ export function IsEmriEylemleri({ e, ss, h, eylem, sayfaLinki }: { e: EmirSatiri
         <Link href={`/ic-piyasa/siparis-formu?form=${encodeURIComponent(e.siparis_formu_id)}`} className={ikincil} style={ik} data-testid="detay-siparis-formu">
           <FileText size={15} aria-hidden="true" /> Sipariş formu
         </Link>
+      )}
+      {e.durum !== "iptal" && ss.some((s) => !s.irsaliye_dosya_yolu) && (
+        <button type="button" onClick={() => eylem("pdf_ekle")} className={ikincil} style={ik} data-testid="detay-pdf-ekle">
+          <FileUp size={15} aria-hidden="true" /> İrsaliye PDF&apos;lerini ekle ({ss.filter((s) => !s.irsaliye_dosya_yolu).length} eksik)
+        </button>
       )}
       {h.fazlaKg > 0.005 && e.durum !== "iptal" && (
         <button type="button" onClick={() => eylem("devir")} className={ikincil} style={ik}><ArrowRightLeft size={15} aria-hidden="true" /> Fazlayı aktar ({kgYazi(h.fazlaKg)})</button>

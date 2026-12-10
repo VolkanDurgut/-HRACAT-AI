@@ -14,9 +14,10 @@ import { gemiAdlariOku } from "@/lib/ic-piyasa/gemi-satis-veri";
 import { IcSiparisFormuPenceresi } from "@/components/ic-siparis-formu-penceresi";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IcGecmisSevkPenceresi, GecmisSevkEmri } from "@/components/ic-gecmis-sevk-penceresi";
+import { IcSevkPdfEklePenceresi } from "@/components/ic-sevk-pdf-ekle";
 import {
   ClipboardList, Plus, AlertCircle, ChevronDown, ChevronRight, Pencil, CheckCircle2, XCircle,
-  RotateCcw, Trash2, FileText, AlertTriangle, Truck, RefreshCw, Search, Link2, Clock, Copy, FileInput, Bell, History, ArrowRightLeft, Anchor,
+  RotateCcw, Trash2, FileText, FileUp, AlertTriangle, Truck, RefreshCw, Search, Link2, Clock, Copy, FileInput, Bell, History, ArrowRightLeft, Anchor,
 } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import {
@@ -84,6 +85,7 @@ export function IsEmirleriEskiGorunum() {
   const [silinecekSevk, setSilinecekSevk] = useState<IcSevk | null>(null);
   // Sistem oncesi (gecmis) arac ekleme penceresi
   const [gecmisEmir, setGecmisEmir] = useState<GecmisSevkEmri | null>(null);
+  const [pdfEmir, setPdfEmir] = useState<{ id: string; is_emri_no: string } | null>(null);
   const [isleniyor, setIsleniyor] = useState(false);
   // Siparisler arasi tonaj devri (04.11.2026)
   const [devirler, setDevirler] = useBellekDurumu<IcDevir[]>(bA("devirler"), []);
@@ -611,6 +613,9 @@ export function IsEmirleriEskiGorunum() {
                             )}
 
                             <div className="flex flex-wrap gap-2 mt-3">
+                              {e.durum !== "iptal" && ss.some((x) => !x.irsaliye_dosya_yolu) && (
+                                <Eylem onClick={() => setPdfEmir({ id: e.id, is_emri_no: e.is_emri_no })} ikon={<FileUp size={13} />}>İrsaliye PDF&apos;lerini ekle ({ss.filter((x) => !x.irsaliye_dosya_yolu).length} eksik)</Eylem>
+                              )}
                               {fazlaKg > 0.005 && e.durum !== "iptal" && (
                                 <Eylem onClick={() => setDevirKaynak(e)} ikon={<ArrowRightLeft size={13} />}>Fazlayı aktar ({kgYazi(fazlaKg)})</Eylem>
                               )}
@@ -659,6 +664,9 @@ export function IsEmirleriEskiGorunum() {
         acildi={() => { setSiparisPencere(false); getir(); }}
       />
 
+      {pdfEmir && (
+        <IcSevkPdfEklePenceresi emir={pdfEmir} sevkler={sevkMap.get(pdfEmir.id) || []} kapat={() => setPdfEmir(null)} eklendi={getir} />
+      )}
       {gecmisEmir && companyId && (
         <IcGecmisSevkPenceresi emir={gecmisEmir} companyId={companyId}
           onKapat={() => setGecmisEmir(null)}

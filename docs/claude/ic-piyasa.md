@@ -1106,3 +1106,5 @@ görünüm düğmesi kalır), İş Emirleri'ndeki "Sipariş formundan aç" da ka
 - Yazma yalnız `ic_sevk_pdf_ekle(sevk, yol, ad)` (migration `20261210150000_ic_sevk_pdf_ekle.sql`, canlıya önce
   uygulandı): boş `irsaliye_dosya_yolu` bir kez dolar + "PDF yüklenmedi" uyarıları silinir; plaka, kg, irsaliye no,
   çıkış, geçmiş DEĞİŞMEZ; bildirim gitmez. Yol `<şirket>/irsaliye/<iş emri>/…pdf`. Hata olursa PDF depodan geri silinir.
+- `20261210170000_ic_sevk_pdf_ekle_uyari.sql`: gemi satış RPC'sinin "İrsaliye PDF'i yok; plaka ve tonaj elle girildi."
+  uyarısı da silinir (ilk sürüm silmiyordu); PDF'i eklenmiş ve bu uyarıyı taşıyan sevklerden uyarı bir kez temizlendi.

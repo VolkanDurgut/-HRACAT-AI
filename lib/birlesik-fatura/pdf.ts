@@ -113,8 +113,8 @@ function ciz(m: BirlesikFaturaModeli, olcek: number, on: boolean, bayrak: string
   ]);
   bolum("LOJISTIK BILGILERI", [
     ["Yukleme Limani", m.yuklemeLimani],
-    ["Varis Limani", varisLimaniUlkeli(m.varisLimani)],
-    ["Gidecegi Ulke", gidecegiUlke(m.varisLimani) ?? ulkeAyikla(m.varisLimani)],
+    ["Varis Limani", varisLimaniUlkeli(m.varisLimani, dosyaTicaretUlkesi(m.ticaretUlkesiElle, m.aliciAdresi))],
+    ["Gidecegi Ulke", gidecegiUlke(m.varisLimani, dosyaTicaretUlkesi(m.ticaretUlkesiElle, m.aliciAdresi)) ?? ulkeAyikla(m.varisLimani)],
     ["Ticaret Yapilan Ulke", dosyaTicaretUlkesi(m.ticaretUlkesiElle, m.aliciAdresi) ?? TICARET_ULKESI_BELIRSIZ],
     ["Teslim Sekli", m.teslimSekli],
     ["Odeme Sekli", m.odemeSekli],

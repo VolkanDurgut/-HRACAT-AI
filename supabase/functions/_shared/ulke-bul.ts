@@ -257,22 +257,33 @@ export function ticaretYapilanUlke(aliciAdresi: string | null | undefined): stri
  * Gidecegi ulke = varis limaninin ulkesi. Once ulke adi aranir, yoksa bilinen
  * liman adindan (MARIEL -> KUBA). Hicbiri yoksa null.
  */
-export function gidecegiUlke(varisLimani: string | null | undefined): string | null {
+export function gidecegiUlke(varisLimani: string | null | undefined, ticaretUlkesi?: string | null): string | null {
   if (!varisLimani || !varisLimani.trim()) return null;
   const ulke = ulkeBul(varisLimani);
   if (ulke) return ulke;
   const s = ` ${normalize(varisLimani)} `;
   for (const [liman, u] of Object.entries(LIMAN_ULKE)) {
-    if (s.includes(` ${normalize(liman)} `)) return u;
+    if (s.includes(` ${normalize(liman)} `)) return transitUlke(u, ticaretUlkesi);
   }
   return null;
+}
+
+/**
+ * 11.12.2026 (kullanici: "[alici] ulke Filistin olarak revize edilecek; fatura talimatindaki Israil Filistin olarak
+ * revize edilecek"): Filistinli aliciya mal Israil limanindan (ASHDOD / HAIFA / EILAT) gecer; gidecegi ulke FILISTIN'dir.
+ * Yalniz liman adindan cikarilan ulke ISRAIL ve ticaret yapilan ulke (elle ya da alici adresinden) FILISTIN ise uygulanir;
+ * liman metninde ulke acikca yaziyorsa ("ASHDOD PORT, ISRAEL") ona dokunulmaz.
+ */
+function transitUlke(limanUlkesi: string, ticaretUlkesi?: string | null): string {
+  const t = ticaretUlkesi ? ulkeBul(ticaretUlkesi) || ticaretUlkesi.trim().toLocaleUpperCase("tr-TR") : null;
+  return limanUlkesi === "İSRAİL" && t === "FİLİSTİN" ? "FİLİSTİN" : limanUlkesi;
 }
 
 /**
  * 24.11.2026: Fatura talimatinda varis limani ULKESIYLE: metinde ulke zaten yaziyorsa (orn. "TEMA PORT, GHANA") AYNEN;
  * yoksa bilinen limanin ulkesi eklenir ("ASHDOD PORT" -> "ASHDOD PORT, İSRAİL"); bulunamazsa aynen. Bos ise null.
  */
-export function varisLimaniUlkeli(varisLimani: string | null | undefined): string | null {
+export function varisLimaniUlkeli(varisLimani: string | null | undefined, ticaretUlkesi?: string | null): string | null {
   const v = (varisLimani || "").trim();
   if (!v) return null;
   // Ulke, liman adindan SONRA yaziyorsa ("BEIRUT PORT LEBANON", "TEMA PORT, GHANA") aynen birakilir.
@@ -280,7 +291,7 @@ export function varisLimaniUlkeli(varisLimani: string | null | undefined): strin
   const m = v.match(/^(.*?\b(?:PORT|LIMANI|LİMANI|Limanı)\b)(.*)$/i);
   const kalan = m ? m[2] : v;
   if (kalan.trim() && ulkeBul(kalan)) return v;
-  const u = gidecegiUlke(v);
+  const u = gidecegiUlke(v, ticaretUlkesi);
   if (u && !m && ulkeBul(v)) return v; // yalniz ulke/sehir-devlet adi ("SİNGAPUR"): tekrar yazilmaz
   return u ? `${v}, ${u}` : v;
 }

@@ -183,11 +183,12 @@ const FaturaTalimatiSection = forwardRef<FaturaTalimatiSectionHandle, Props>(fun
       ? `${formatCutoffTarihUzun(rez.beyanname_cutoff)} ${formatCutoffSaat(rez.beyanname_cutoff)}`
       : null;
 
+    const ticaretUlkesiSatir = dosyaTicaretUlkesi(elleUlke !== undefined ? elleUlke : dosya.ticaret_ulkesi ?? null, dosya.alici_adresi);
     const lojistikBilgileri = [
       satir("Yukleme Limani", rez?.yuklenme_limani || dosya.yuklenme_limani),
-      satir("Varis Limani", dosya.varis_limani ? asciiYap(varisLimaniUlkeli(dosya.varis_limani) ?? "") : null),
-      // PDF ile ayni kural (lib/ulke-bul.ts); mailto govdesi ASCII.
-      satir("Gidecegi Ulke", asciiYap(gidecegiUlke(dosya.varis_limani) ?? ulkeAyikla(dosya.varis_limani) ?? "")),
+      satir("Varis Limani", dosya.varis_limani ? asciiYap(varisLimaniUlkeli(dosya.varis_limani, ticaretUlkesiSatir) ?? "") : null),
+      // PDF ile ayni kural (lib/ulke-bul.ts); mailto govdesi ASCII. 11.12.2026: Filistin alicisi + Israil limani -> FILISTIN
+      satir("Gidecegi Ulke", asciiYap(gidecegiUlke(dosya.varis_limani, ticaretUlkesiSatir) ?? ulkeAyikla(dosya.varis_limani) ?? "")),
       satir("Ticaret Yapilan Ulke", asciiYap(dosyaTicaretUlkesi(elleUlke !== undefined ? elleUlke : dosya.ticaret_ulkesi ?? null, dosya.alici_adresi) ?? TICARET_ULKESI_BELIRSIZ)),
       satir("Teslim Sekli", dosya.teslim_sekli),
       satir("Odeme Sekli", dosya.gumruk_odeme_sekli),
@@ -285,7 +286,7 @@ const FaturaTalimatiSection = forwardRef<FaturaTalimatiSectionHandle, Props>(fun
       setGrupModu(g);
       setKonu(birlesikKonu(g.model, g.on));
       setMetin(birlesikTalimatMetni(g.model, g.on, {
-        gidecegiUlke: asciiYap(gidecegiUlke(g.model.varisLimani) ?? ulkeAyikla(g.model.varisLimani) ?? ""),
+        gidecegiUlke: asciiYap(gidecegiUlke(g.model.varisLimani, dosyaTicaretUlkesi(g.model.ticaretUlkesiElle, g.model.aliciAdresi)) ?? ulkeAyikla(g.model.varisLimani) ?? ""),
         ticaretUlkesi: asciiYap(dosyaTicaretUlkesi(g.model.ticaretUlkesiElle, g.model.aliciAdresi) ?? TICARET_ULKESI_BELIRSIZ),
         beyannameSuresi: birlesikBeyannameSuresi(g.model) || undefined,
       }));

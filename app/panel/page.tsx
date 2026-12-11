@@ -466,7 +466,7 @@ function PanelContent() {
                       </td>
                       {!hasRez ? (
                         <td className={HUCRE_GENIS} colSpan={2}>
-                          {/* 23.11.2026: rezervasyonsuz dosya = "Rezervasyon bekliyor" (mavi); dogrudan rezervasyon ekranina */}
+                          {/* 23.11.2026: rezervasyonsuz dosya; dogrudan rezervasyon ekranina (11.12.2026: satir ust grupta, Acik sevkiyat) */}
                           <Link href={`/dosya/${dosya.id}?tab=rezervasyon&action=new`} className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline" style={{ color: "#93C5FD" }} data-rezervasyon-ekle>
                             <CalendarDays size={12} /> Henüz rezervasyon alınmadı · Rezervasyon ekle
                           </Link>

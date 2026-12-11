@@ -8,7 +8,8 @@
  *  - cutoff        (kirmizi) acik sevkiyat; belgesi verilmemis talimat / beyanname cut-off'u 0-3 gun icinde
  *                  (eski "Cut-Off Yaklasan" sekmesinin AYNI kurali: lib/panel-gorunum.ts panelFiltrele / isCutoffApproaching)
  *  - acik          (yesil)   rezervasyonlu acik dosya + Yukleme Plani'nda booking'i olup dosyasi acilmamis is emri
- *  - rez_bekliyor  (mavi)    rezervasyonsuz acik dosya + on odemesi alinmis, booking'i olmayan siparis
+ *                            + (11.12.2026) rezervasyonsuz acik dosya (asagida)
+ *  - rez_bekliyor  (mavi)    on odemesi alinmis, booking'i ve dosyasi olmayan siparis (is emri satiri; "Dosya ac")
  *  - odeme         (gri)     Siparis Listesi "Onay bekleyen" (on odeme / imzali proforma isaretlenmedi;
  *                            panel_odeme_bekleyenleri). Isaretlenince kendiliginden rez_bekliyor olur.
  * Tekrar yok: booking'li is emri rezervasyonsuz bir dosyayi isaret ediyorsa dosya satiri gizlenir (is emri satiri
@@ -24,6 +25,11 @@
  *                            Sira: kalan (yuklenecek) konteyner cok olan ustte, esitse toplam, sonra talimat.
  *                            Cut-off'u yaklasiyorsa satir sari kalir, "cut-off yakin" notu ve Cut-off filtresinde gorunur.
  *  - Altinda cutoff + acik TEK sira: ilk (en erken) talimat cut-off'u ustte (talimat yoksa beyanname / ETD).
+ *
+ * 11.12.2026 (kullanici: "Dosya ac dedikten sonra rezervasyon bekleyen kisimda detay butonlu bir sey olmamali. O artik
+ * ... bir odeme oldugu icin ust gruba gitmeli."): dosyasi ACILMIS is (rezervasyonu henuz girilmemis olsa da) ust gruba,
+ * Acik sevkiyat olarak gecer; Rezervasyon bekleyenler grubunda yalniz dosyasi acilmamis on odemeli siparisler kalir.
+ * Satir "Henuz rezervasyon alinmadi · Rezervasyon ekle" der; cut-off'u olmadigi icin acik grubun sonunda, eski acilan ustte.
  */
 import { isCutoffApproaching, talimatCutoffTamamMi, beyannameCutoffTamamMi } from "@/lib/cutoff-utils";
 import { noParcala } from "@/lib/coklu-no";
@@ -134,7 +140,7 @@ export function proformaAnahtari(no: string | null | undefined): string {
 
 /** Rezervasyonlu dosyanin durumu (cut-off kurali eski "Cut-Off Yaklasan" sekmesiyle ayni). */
 export function dosyaDurumu(d: ListeDosyasi): ListeDurumu {
-  if (d.rezervasyonlar.length === 0) return "rez_bekliyor";
+  if (d.rezervasyonlar.length === 0) return "acik"; // 11.12.2026: dosyasi acilmis is ust grupta (rezervasyonu girilecek)
   if (yuklemeBasladi(yuklemeDurumu(d))) return "basladi";
   return dosyaCutoffDurumu(d);
 }
@@ -149,7 +155,7 @@ export function dosyaCutoffDurumu(d: ListeDosyasi): "cutoff" | "acik" {
 const ilkTalimat = (d: ListeDosyasi) => enKucuk(d.rezervasyonlar.map((r) => zamanMs(r.talimat_cutoff)));
 
 function dosyaZamani(d: ListeDosyasi, durum: ListeDurumu): number {
-  if (durum === "rez_bekliyor") return zamanMs(d.olusturma_tarihi || null);
+  if (durum === "rez_bekliyor" || d.rezervasyonlar.length === 0) return zamanMs(d.olusturma_tarihi || null);
   const talimatTamam = talimatCutoffTamamMi(d);
   const beyanTamam = beyannameCutoffTamamMi(d);
   const acik = enKucuk(d.rezervasyonlar.flatMap((r) => [talimatTamam ? SONSUZ : zamanMs(r.talimat_cutoff), beyanTamam ? SONSUZ : zamanMs(r.beyanname_cutoff)]));
@@ -205,7 +211,7 @@ export function isListesiKur<D extends ListeDosyasi>(
   }
   for (const s of onOdeme) {
     const hedef = aksiyonDosyasi(s);
-    if (hedef && dosyaIdleri.has(hedef)) continue; // rezervasyonsuz dosya satiri zaten "Rezervasyon bekliyor"
+    if (hedef && dosyaIdleri.has(hedef)) continue; // rezervasyonsuz dosya satiri zaten listede (acik sevkiyat)
     ogeler.push({ tur: "is_emri", anahtar: `is:${s.anahtar}`, durum: "rez_bekliyor", isEmri: s, zaman: isEmriZamani(s), talimat: SONSUZ, cutoffYakin: false });
   }
   const gorulen = new Set<string>();

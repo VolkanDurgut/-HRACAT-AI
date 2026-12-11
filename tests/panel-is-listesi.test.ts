@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  isListesiKur, listeSayilari, listeFiltresi, listeAra, filtreyeUyar, dosyaDurumu, odemeBekleyenleriHazirla, proformaAnahtari, gundur, yuklemeDurumu,
+  isListesiKur, listeGruplari, listeSayilari, listeFiltresi, listeAra, filtreyeUyar, dosyaDurumu, odemeBekleyenleriHazirla, proformaAnahtari, gundur, yuklemeDurumu,
   type ListeDosyasi,
 } from "@/lib/panel/is-listesi";
 import type { IsEmriSatiri } from "@/lib/panel/is-emirleri";
@@ -26,8 +26,8 @@ const isEmri = (tur: "rezervasyonlu" | "on_odeme", anahtar: string, ek: Partial<
   aksiyon: { tur: "dosya_ac", etiket: "Dosya aç", href: "/yeni-dosya?proforma=x&otomatik=1", aciklama: "" }, ...ek,
 });
 
-test("dosyaDurumu: rezervasyonsuz mavi; belgesi verilmemis 0-3 gun cut-off kirmizi; verilmisse yesil", () => {
-  assert.equal(dosyaDurumu(dosya("a")), "rez_bekliyor");
+test("dosyaDurumu: rezervasyonsuz (dosyasi acilmis) acik; belgesi verilmemis 0-3 gun cut-off kirmizi; verilmisse yesil", () => {
+  assert.equal(dosyaDurumu(dosya("a")), "acik", "11.12.2026: dosyasi acilmis is ust grupta");
   assert.equal(dosyaDurumu(dosya("b", { rezervasyonlar: [rez(gun(1), gun(6))] })), "cutoff");
   assert.equal(dosyaDurumu(dosya("c", { rezervasyonlar: [rez(gun(1), gun(6))], konsimento_dosya_url: "x" })), "acik");
   assert.equal(dosyaDurumu(dosya("d", { rezervasyonlar: [rez(gun(8), gun(9))] })), "acik");
@@ -42,10 +42,10 @@ test("isListesiKur: gruplar ve sira (cut-off > acik > rezervasyon > odeme), grup
     },
     odemeBekleyenleriHazirla([{ anahtar: "excel:1", proforma_no: "DEMOODE1", proforma_tarihi: tarih(-3), musteri: "ODEYECEK" }, { anahtar: "" }]),
   );
-  assert.deepEqual(liste.map((o) => o.durum), ["cutoff", "cutoff", "acik", "acik", "rez_bekliyor", "rez_bekliyor", "odeme"]);
-  assert.deepEqual(liste.map((o) => o.anahtar), ["is:R1", "dosya:kirmizi", "is:R2", "dosya:acik", "is:O1", "dosya:bos", "odeme:excel:1"]);
+  assert.deepEqual(liste.map((o) => o.durum), ["cutoff", "cutoff", "acik", "acik", "acik", "rez_bekliyor", "odeme"]);
+  assert.deepEqual(liste.map((o) => o.anahtar), ["is:R1", "dosya:kirmizi", "is:R2", "dosya:acik", "dosya:bos", "is:O1", "odeme:excel:1"]);
   const say = listeSayilari(liste);
-  assert.deepEqual(say, { tumu: 7, basladi: 0, acik: 4, cutoff: 2, rez_bekliyor: 2, odeme: 1 });
+  assert.deepEqual(say, { tumu: 7, basladi: 0, acik: 5, cutoff: 2, rez_bekliyor: 1, odeme: 1 });
 });
 
 test("tekrar yok: booking'li is emri rezervasyonsuz dosyayi temsil eder; on odeme is emri dosya varsa gizlenir", () => {
@@ -133,10 +133,10 @@ test("siralama: sarilar en ustte kalan konteyner coktan aza; alti tek sira ilk t
     null,
   );
   assert.deepEqual(liste.map((o) => o.anahtar), ["dosya:s6", "dosya:s2", "dosya:s1", "dosya:yesilErken", "dosya:kirmizi", "is:R5", "dosya:yesilGec", "dosya:bos"]);
-  assert.deepEqual(liste.map((o) => o.durum), ["basladi", "basladi", "basladi", "acik", "cutoff", "acik", "acik", "rez_bekliyor"]);
+  assert.deepEqual(liste.map((o) => o.durum), ["basladi", "basladi", "basladi", "acik", "cutoff", "acik", "acik", "acik"]);
   const say = listeSayilari(liste);
   assert.equal(say.basladi, 3);
-  assert.equal(say.acik, 7, "acik sevkiyat filtresi sarilari da kapsar");
+  assert.equal(say.acik, 8, "acik sevkiyat filtresi sarilari ve dosyasi acilmis rezervasyonsuz isi de kapsar");
   assert.equal(say.cutoff, 3, "kirmizi + cut-off'u yakin iki sari (s2, s1 1 gun)");
   assert.equal(filtreyeUyar("basladi", "cutoff", false), false);
   assert.equal(listeFiltresi("basladi"), "basladi");
@@ -153,10 +153,10 @@ test("25.11.2026 grup cerceveleri: sira korunur, 3 grup, konteyner ve dagilim; b
   assert.deepEqual(g.map((b) => b.grup), ["sevkiyat", "rezervasyon", "odeme"]);
   // birlestirilince orijinal sira aynen
   assert.deepEqual(g.flatMap((b) => b.ogeler.map((o) => o.anahtar)), liste.map((o) => o.anahtar));
-  assert.equal(g[0].ogeler.length, 3);
+  assert.equal(g[0].ogeler.length, 4, "11.12.2026: rezervasyonsuz dosya (bos) da ust grupta");
   assert.equal(g[0].dagilim.cutoff, 1);
-  assert.equal(g[0].dagilim.acik, 2);
-  assert.equal(g[1].ogeler.length, 2);
+  assert.equal(g[0].dagilim.acik, 3);
+  assert.equal(g[1].ogeler.length, 1);
   assert.equal(g[2].konteyner, 4);
   assert.equal(durumGrubu("basladi"), "sevkiyat");
   // yalniz odeme filtresi -> tek grup
@@ -164,4 +164,19 @@ test("25.11.2026 grup cerceveleri: sira korunur, 3 grup, konteyner ve dagilim; b
   assert.deepEqual(Array.from(kapaliGruplariOku('["odeme","x"]')), ["odeme"]);
   assert.equal(kapaliGruplariOku("bozuk{").size, 0);
   assert.equal(kapaliGruplariOku(null).size, 0);
+});
+
+test("11.12.2026: Dosya ac sonrasi rezervasyonsuz dosya ust grupta (Acik sevkiyat), Rezervasyon bekleyenlerde yalniz dosyasiz siparis", () => {
+  const liste = isListesiKur(
+    [dosya("eski", { olusturma_tarihi: gun(-3) }), dosya("yeni", { olusturma_tarihi: gun(-1) }), dosya("rezli", { rezervasyonlar: [rez(gun(9), null)] })],
+    { rezervasyonlu: [], onOdeme: [isEmri("on_odeme", "O1", { on_odeme_tarihi: tarih(-6) })] },
+    null,
+  );
+  assert.deepEqual(liste.map((o) => o.anahtar), ["dosya:rezli", "dosya:eski", "dosya:yeni", "is:O1"]);
+  const gruplar = listeGruplari(liste);
+  assert.deepEqual(gruplar.map((g) => [g.grup, g.ogeler.map((o) => o.anahtar)]), [
+    ["sevkiyat", ["dosya:rezli", "dosya:eski", "dosya:yeni"]],
+    ["rezervasyon", ["is:O1"]],
+  ]);
+  assert.equal(liste.filter((o) => o.durum === "rez_bekliyor" && o.tur === "dosya").length, 0, "Rezervasyon bekleyenlerde Detay'li dosya satiri yok");
 });

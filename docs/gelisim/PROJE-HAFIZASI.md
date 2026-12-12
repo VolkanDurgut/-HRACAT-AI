@@ -51,3 +51,9 @@ Bir işlemde değişen miktar, tarih veya durum başka bir ekrandaki görevi, be
 
 Yeni bir modül veya kalıcı karar geldiğinde burada yalnızca yönlendirmeyi güncelle.
 Karar gerekçesini [kararlar](kararlar/) altında, önemli sonuçları [görevlerde](gorevler/) tut.
+
+## Kalite ve devir kaynakları
+
+- [009 görev kaydı](gorevler/009-kontrollu-devir-teslim.md) envanteri, kanıt sınırını ve açık riskleri özetler.
+- [ADR-002](kararlar/ADR-002-eslint-teknik-borc.md) lint borcunu, [ADR-003](kararlar/ADR-003-regresyon-izolasyonu.md) izolasyonu ve davranış hedeflerini tanımlar.
+- [ADR-004](kararlar/ADR-004-kontrollu-git-devri.md) tarihsel kaynakları güncel geliştirmelerle ilişkilendirir. İşlem öncesinde [güncel durumu](GUNCEL-DURUM.md) kontrol et.

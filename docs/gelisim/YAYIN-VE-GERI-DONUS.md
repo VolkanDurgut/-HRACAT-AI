@@ -27,6 +27,14 @@ Bir prova işleminin güvenli olması diğer işlemlerin izole olduğunu göster
 Zorunlu sonuç başarısız, eksik, atlanmış veya başka bir commit'e aitse yayımlama.
 Başarılı önizleme tek başına yayın onayı sağlamaz.
 
+### 009/B ile kabul edilen iş kuralları ve CI koşulları
+
+Güncel main üzerindeki tüm kullanıcı geliştirmelerini koru. Güncel test sayısını yeniden belirle. Mevcut testleri gerekçesiz silme veya devre dışı bırakma.
+
+Aynı aday commit için sıfır TypeScript hatası, sıfır yeni onaysız lint hatası, tüm güncel birim testlerinin başarısı, başarılı zorunlu build ve güncel güvenlik denetimleri gerekir. Zorunlu CI sonuçlarının aynı uygulama commit’ine ait olduğunu doğrula. Kritik kontrolleri atlayarak başarılı teslim bildirme.
+
+[ADR-002](kararlar/ADR-002-eslint-teknik-borc.md) ve [ADR-003](kararlar/ADR-003-regresyon-izolasyonu.md) kriterleri kabul edildi. Güncel adayın bu koşulları sağladığı henüz doğrulanmadı.
+
 ## 3. Şema ve sunucu tarafı
 
 [Proje notlarında](../../CLAUDE.md) migration ve ortak Edge modülleri bölümlerini kontrol et.

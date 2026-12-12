@@ -70,7 +70,8 @@ export function odemeListeKonusu(l: OdemeListeSatiri[], bugun: string, test = fa
   return `${test ? "[TEST] " : ""}${ODEME_LISTE_BASLIGI} · ${trTarih(bugun)} · ${o.sevkiyat ? `${o.sevkiyat} sevkiyat · ${o.musteri} müşteri` : "ödeme bekleyen yok"}`;
 }
 
-/** Ic liste maili: Unex AI basligi + kisa metin + ozet + tablo + ETD/ETA sayfasi dugmesi (siparis raporu sablonuyla ayni dil). */
+/** Ic liste maili: Unex AI basligi + kisa metin + ozet + tablo + ETD/ETA sayfasi dugmesi (siparis raporu sablonuyla ayni dil).
+ * 12.12.2026 (kullanici): metin yalniz "Ödemesi beklenen sevkiyatlar ektedir." (yukleme / sayfa cumleleri kaldirildi). */
 export function odemeListeHtml(l: OdemeListeSatiri[], bugun: string, s: { test?: boolean; canliAlicilar?: string[]; dosyaAdi?: string | null } = {}): string {
   const o = odemeListeOzeti(l);
   const th = (ad: string, sag = false, gen = "") => `<th style="background:${RAPOR_LACIVERT};color:#fff;font-size:10px;text-transform:uppercase;letter-spacing:.4px;padding:6px 8px;text-align:${sag ? "right" : "left"};white-space:nowrap${gen ? `;width:${gen}` : ""}">${ad}</th>`;
@@ -101,7 +102,7 @@ export function odemeListeHtml(l: OdemeListeSatiri[], bugun: string, s: { test?:
     <td style="vertical-align:middle"><div style="font-size:20px;font-weight:bold;color:${RAPOR_LACIVERT}">${esc(ODEME_LISTE_BASLIGI)}</div></td>
     <td style="text-align:right;vertical-align:middle;font-size:13px;font-weight:bold;color:${RAPOR_LACIVERT};white-space:nowrap">${trTarih(bugun)}</td>
   </tr></table>
-  <div style="margin-top:18px;font-size:14px;line-height:1.6;color:#1E293B">Merhaba İhracat Ekibi,<br>ETD/ETA raporu yüklendi${s.dosyaAdi ? ` (${esc(s.dosyaAdi)})` : ""}. Ödemesi beklenen sevkiyatlar aşağıdadır; hatırlatmaları ETD/ETA sayfasından gönderebilirsiniz.</div>
+  <div style="margin-top:18px;font-size:14px;line-height:1.6;color:#1E293B">Merhaba İhracat Ekibi,<br>Ödemesi beklenen sevkiyatlar ektedir.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin-top:12px;border-top:3px solid ${RAPOR_SEFTALI}"><tr>
     ${kutu(String(o.sevkiyat), "ödeme bekleyen sevkiyat")}${kutu(String(o.musteri), "müşteri")}${kutu(String(o.vardi), "yükü varmış", o.vardi ? "#B91C1C" : RAPOR_LACIVERT)}${kutu(String(o.hic), "hiç hatırlatılmamış", o.hic ? "#B45309" : RAPOR_LACIVERT)}
   </tr></table>

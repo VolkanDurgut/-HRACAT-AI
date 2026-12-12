@@ -38,9 +38,10 @@ test("odemeListesi: sayfayla ayni kural; varmis olanlar ustte; hatirlatma sayisi
 test("odemeListeHtml / konu: Unex AI basligi, test seridi, vardi ve hic hatirlatilmamis isaretleri", () => {
   const l = odemeListesi([r("1", "d1", "2026-11-20", "2026-12-05", "x")], [{ id: "d1", dosya_no: "IHR-K-1", alici_firma: "KURGU FIRMA", varis_limani: "ORNEKPORT" }], [], {}, "2026-12-12");
   const html = odemeListeHtml(l, "2026-12-12", { test: true, canliAlicilar: ["ekip@example.com"], dosyaAdi: "ETD-ETA KURGU.xlsm" });
-  for (const p of ["Unex AI - Ödeme Hatırlatma Listesi", "TEST MAİLİ", "ekip@example.com", "vardı", "hiç yok", "KURGU FIRMA", "IHR-K-1", "/etd-eta", "ETD-ETA KURGU.xlsm", "Müşteriye gitmez"]) {
+  for (const p of ["Unex AI - Ödeme Hatırlatma Listesi", "TEST MAİLİ", "ekip@example.com", "vardı", "hiç yok", "KURGU FIRMA", "IHR-K-1", "/etd-eta", "Merhaba İhracat Ekibi,<br>Ödemesi beklenen sevkiyatlar ektedir.", "Müşteriye gitmez"]) {
     assert.ok(html.includes(p), p);
   }
+  for (const yok of ["ETD/ETA raporu yüklendi", "hatırlatmaları ETD/ETA sayfasından", "ETD-ETA KURGU.xlsm"]) assert.ok(!html.includes(yok), yok);
   assert.equal(odemeListeKonusu(l, "2026-12-12", true), "[TEST] Unex AI - Ödeme Hatırlatma Listesi · 12.12.2026 · 1 sevkiyat · 1 müşteri");
   assert.ok(odemeListeHtml([], "2026-12-12").includes("Ödemesi beklenen sevkiyat yok"));
 });

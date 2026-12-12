@@ -4,8 +4,7 @@ import { fiyatKalemleriCoz, planNormalize, siparisNormalize, type FiyatKalemi, t
 import { bakiyeCoz, type BakiyeBilgisi } from "../_shared/siparis-odeme.ts";
 import { siparisExcelDosyaAdi, siparisExcelSayfalari } from "../_shared/siparis-xlsx.ts";
 import { xlsxParcalari } from "../_shared/xlsx-yaz.ts";
-import { bekleyenNavlunlari, siparisRaporHesapla, siparisRaporHtml, siparisRaporKonusu, type BekleyenNavlunu } from "../_shared/siparis-rapor.ts";
-import { navlunTablosuOku } from "../_shared/navlun-veri.ts";
+import { siparisRaporHesapla, siparisRaporHtml, siparisRaporKonusu } from "../_shared/siparis-rapor.ts";
 import { oturumPenceresi, oturumSaatten } from "../_shared/rapor-oturum.ts";
 import { raporAyari } from "../_shared/rapor-alici.ts";
 import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
@@ -22,7 +21,8 @@ import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
 // ALICILAR: Ayarlar > Rapor Alicilari (rapor_alicilari, rapor = 'siparis'); satir yoksa secret'lar
 //   (SIPARIS_RAPOR_CANLI = "evet" + SIPARIS_RAPOR_ALICI). Canli DEGILSE mail SADECE test adresine
 //   (SIPARIS_RAPOR_TEST_ALICISI (secret; 13.11.2026 kod varsayilani kaldirildi: tanimli degilse test maili GITMEZ)) "[TEST]" konuyla gider.
-// MAIL (18.11.2026): ust = on odemesi alinmis / rezervasyonu alinmamis siparisler; alt = bu siparislerin limanlari icin en yeni
+// MAIL 12.12.2026 (yeni sablon, kullanici onayli): logo + "Unex AI - Sipariş Raporu", "Sipariş raporu ektedir.", Ozet + Rezervasyon
+//   Bekleyen Siparisler; navlun tablosu kaldirildi. Eski (18.11.2026): ust = on odemesi alinmis / rezervasyonu alinmamis siparisler; alt = bu siparislerin limanlari icin en yeni
 //   navlun fiyatlari (navlun tablosu _shared/navlun-veri.ts ile okunur; okunamazsa rapor yine gider, alt bolumde not). Tum satirlar ekteki Excel'de.
 // CAGRI YETKISI (diib-gunluk-rapor ile ayni ilke):
 //  - Anon (pg_cron): yalniz 08:55-10:00 / 16:55-18:00 TR penceresinde; sirket + gun + oturum icin bir kez
@@ -185,16 +185,10 @@ Deno.serve(async (req: Request) => {
       const sirketAdi = (sirketler.find((s) => s.id === companyId)?.company_name || "").replace(/[<>"]/g, "").trim() || "Unex Gıda";
       const { siparisler, plan } = await sirketVerisi(companyId);
       const rapor = siparisRaporHesapla(siparisler, plan, tarih, oturum);
-      // 18.11.2026: alt bolum - rezervasyon bekleyen siparislerin limanlarinda en yeni navlunlar (hata raporu durdurmaz)
-      let navlunlar: BekleyenNavlunu[] | null = null;
-      try {
-        navlunlar = bekleyenNavlunlari(rapor, await navlunTablosuOku(hepsiniCek, rpcHepsi, companyId, tarih));
-      } catch (e) {
-        console.error("siparis-rapor: navlun tablosu okunamadi:", e instanceof Error ? e.message : e);
-      }
-      const ozet = { ...rapor.ozet, navlunLiman: navlunlar ? navlunlar.length : null };
+      // 12.12.2026 yeni sablon: navlun tablosu mailde yok (kullanici onayli Claude Design taslagi)
+      const ozet = { ...rapor.ozet };
       const konu = etiketliKonu("Rapor", `${test ? "[TEST] " : ""}${siparisRaporKonusu(rapor, sirketAdi)}`, { sirketAdi });
-      const html = siparisRaporHtml(rapor, sirketAdi, new Date().toISOString(), navlunlar);
+      const html = siparisRaporHtml(rapor, sirketAdi);
       const alicilar = test ? TEST_ALICISI : ayar.alicilar;
       if (deneme) { sonuclar.push({ tarih, konu, alicilar: ayar.canli ? ayar.alicilar : TEST_ALICISI, canli: ayar.canli, ozet, html }); continue; }
       if (!alicilar.length) { sonuclar.push({ atlandi: "Geçerli alıcı yok (Ayarlar > Rapor Alıcıları)." }); continue; }

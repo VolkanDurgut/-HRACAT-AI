@@ -56,7 +56,7 @@ test("limanSonTeklifleri: 60 gunde teklif yoksa en son teklif 'eski' olarak geli
   assert.deepEqual(s.teklifler.map((x: Herhangi) => x.navlun), [2000]);
 });
 
-test("rapor: ust bolum basligi aynen, ayni firmanin kisa / uzun yazimi tek satir, alt bolumde liman navlunlari", async () => {
+test("rapor: ayni firmanin kisa / uzun yazimi tek satir; 12.12.2026 yeni sablon (ozet + rezervasyon bekleyen)", async () => {
   const { siparisNormalize } = await yukle("siparis-liste");
   const { siparisRaporHesapla, siparisRaporHtml, siparisRaporKonusu, bekleyenNavlunlari, bekleyenGruplari } = await yukle("siparis-rapor");
   const siparisler = [
@@ -70,14 +70,16 @@ test("rapor: ust bolum basligi aynen, ayni firmanin kisa / uzun yazimi tek satir
   const t = await tablo([teklif("ORNEKPORT", "Acente A", null, 1500, "2026-11-15T08:00:00Z")]);
   const n = bekleyenNavlunlari(r, t);
   assert.deepEqual(n.map((x: Herhangi) => [x.liman, x.kont, x.teklifler.length]), [["ORNEKPORT", 4, 1], ["IKİNCİPORT", 3, 0]]);
-  const html = siparisRaporHtml(r, "Ornek", "2026-11-18T14:00:00Z", n);
-  assert.ok(html.includes("ÖN ÖDEMESİ ALINMIŞ- ONAYLI PROFORMA FAKAT HENÜZ REZERVASYON ALINMAMIŞ. MÜŞTERİ SİPARİŞ VERDİĞİNDE HAREKETE GEÇİLECEKTİR."));
-  assert.ok(html.includes("EN YENİ NAVLUN FİYATLARI"));
-  assert.ok(html.includes("navlun talebi açın"));
-  assert.ok(!html.includes("Bugün Gelen Ön Ödemeler"));
-  assert.equal(siparisRaporKonusu(r, "Ornek"), "Ornek Sipariş Raporu · 18.11.2026 · Rezervasyon bekleyen 3 sipariş · 7 konteyner · 2 liman");
-  // Navlun okunamadiysa rapor yine olusur, alt bolumde not
-  assert.ok(siparisRaporHtml(r, "Ornek", "2026-11-18T14:00:00Z", null).includes("Navlun fiyatları bu raporda okunamadı"));
+  // 12.12.2026 yeni sablon (kullanici onayli): basit ve oz - navlun tablosu, BL eksik satiri, imza ve alt not yok
+  const html = siparisRaporHtml(r, "Ornek");
+  assert.ok(html.includes("Unex AI - Sipariş Raporu"));
+  assert.ok(html.includes("/images/logo-mail.png"));
+  assert.ok(html.includes("Merhaba İhracat Ekibi,<br>Sipariş raporu ektedir."));
+  assert.ok(html.includes(">Özet<") && html.includes("Rezervasyon Bekleyen Siparişler"));
+  for (const satir of ["Toplam aktif sipariş", "Ön ödeme / onay bekleyen", "Rezervasyon bekleyen", "Sevkiyata hazır"]) assert.ok(html.includes(satir), satir);
+  assert.ok(html.includes("Toplam · 3 sipariş"));
+  for (const yok of ["BL eksik", "NAVLUN", "İyi çalışmalar", "otomatik gönderilir", "Kimden"]) assert.ok(!html.includes(yok), yok);
+  assert.equal(siparisRaporKonusu(r, "Ornek"), "Unex AI - Sipariş Raporu · 18.11.2026");
 });
 
 test("liman anahtari: 'PORT OF' adin parcasi; diger kurallar degismez", async () => {

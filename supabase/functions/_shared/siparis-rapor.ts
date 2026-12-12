@@ -8,12 +8,11 @@
  * Musteriye GITMEZ (ic rapor; fiyat ve tutarlar gorunur).
  */
 import {
-  BOLUM_BASLIGI, planGorunumu, planSirala, siparisBolumleri, siparisOzeti, trTarih,
+  planGorunumu, planSirala, siparisBolumleri, siparisOzeti, trTarih,
   type PlanSatiri, type SiparisOzeti, type SiparisSatiri,
 } from "./siparis-liste.ts";
 import { limanAnahtariBul, limanSonTeklifleri, type LimanTeklifi, type NavlunTablosu } from "./navlun-tablosu.ts";
-import { oturumAdi } from "./rapor-oturum.ts";
-import { RAPOR_LACIVERT, esc, raporKabugu } from "./rapor-kabugu.ts";
+import { RAPOR_LACIVERT, RAPOR_SEFTALI, RAPOR_URL, esc } from "./rapor-kabugu.ts";
 
 export const SIPARIS_RAPOR_UYGULAMA_URL = "https://ihracatasistanim.com";
 /** 19.11.2026 (kullanici): siparis raporu yalniz her cumartesi 09:00 (pg_cron 0 6 * * 6; aksam isi kapali). */
@@ -35,6 +34,8 @@ export type SiparisRapor = {
   ozet: SiparisOzeti & {
     onOdemeKont: number; onOdemeMt: number; onOdemeTutar: ParaToplami;
     onayKont: number; onayMt: number; onayTutar: ParaToplami;
+    /** 12.12.2026 yeni sablon: "Sevkiyata hazir" = rezervasyonlu siparisler */
+    hazir: number; hazirKont: number; hazirMt: number;
     bugunOnOdeme: number; planBekleyenKont: number; planYakinKont: number; planYakinBooking: number;
   };
   onOdeme: SiparisSatiri[];
@@ -68,6 +69,7 @@ export function siparisRaporHesapla(siparisler: SiparisSatiri[], plan: PlanSatir
     .sort((a, b) => (a.etd || "9999").localeCompare(b.etd || "9999"));
   const kont = (l: { konteyner: number | null }[]) => l.reduce((t, s) => t + (s.konteyner || 0), 0);
   const mt = (l: SiparisSatiri[]) => Math.round(l.reduce((t, s) => t + (s.miktar_mt || 0), 0));
+  const hazir = siparisler.filter((s) => s.durum === "rezervasyonlu");
   const onOdemeTutar: ParaToplami = {}, onayTutar: ParaToplami = {};
   for (const s of onOdeme) paraEkle(onOdemeTutar, s.para_birimi, s.tutar);
   for (const s of onay) paraEkle(onayTutar, s.para_birimi, s.tutar);
@@ -77,6 +79,7 @@ export function siparisRaporHesapla(siparisler: SiparisSatiri[], plan: PlanSatir
       ...siparisOzeti(siparisler),
       onOdemeKont: kont(onOdeme), onOdemeMt: mt(onOdeme), onOdemeTutar,
       onayKont: kont(onay), onayMt: mt(onay), onayTutar,
+      hazir: hazir.length, hazirKont: kont(hazir), hazirMt: mt(hazir),
       bugunOnOdeme: bugunOnOdeme.length, planBekleyenKont: kont(g.bekleyen),
       planYakinKont: kont(planYakin), planYakinBooking: planYakin.length,
     },
@@ -85,13 +88,10 @@ export function siparisRaporHesapla(siparisler: SiparisSatiri[], plan: PlanSatir
 }
 
 
-/** 18.11.2026: konu = rezervasyon bekleyen siparis ozeti (rapor iki bolum: bekleyen siparisler + limanlarinin en yeni navlunlari). */
-export function siparisRaporKonusu(r: SiparisRapor, sirketAdi = "Unex Gıda"): string {
-  const liman = new Set(r.onOdeme.map((s) => (s.liman || "").trim().toLocaleUpperCase("tr-TR")).filter(Boolean)).size;
-  const bekleyen = r.onOdeme.length
-    ? `Rezervasyon bekleyen ${r.onOdeme.length} sipariş · ${sayi(r.ozet.onOdemeKont)} konteyner · ${liman} liman`
-    : "Rezervasyon bekleyen sipariş yok";
-  return `${sirketAdi} Sipariş Raporu · ${trTarih(r.tarih)} · ${bekleyen}`;
+/** 12.12.2026 (kullanici onayli yeni sablon): konu "Unex AI - Sipariş Raporu · GG.AA.YYYY" (etiketliKonu "[Rapor]" ekler). */
+export const SIPARIS_RAPOR_BASLIGI = "Unex AI - Sipariş Raporu";
+export function siparisRaporKonusu(r: SiparisRapor, _sirketAdi = "Unex Gıda"): string {
+  return `${SIPARIS_RAPOR_BASLIGI} · ${trTarih(r.tarih)}`;
 }
 
 const gunFarki = (a: string, b: string) => Math.round((Date.parse(`${a.slice(0, 10)}T12:00:00Z`) - Date.parse(`${b.slice(0, 10)}T12:00:00Z`)) / 86400000);
@@ -197,28 +197,48 @@ export function bekleyenNavlunTablosu(liste: BekleyenNavlunu[] | null): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th("Acente / Hat")}${th("20'DC navlun", true, "95px")}${th("Lokal dahil", true, "90px")}${th("FT", true, "55px")}${th("Transit", true, "70px")}${th("Teklif", true, "70px")}</tr>${govde}</table>`;
 }
 
-const bolumBasligi = (metin: string) =>
-  `<div style="margin:2px 0 7px;font-size:12px;font-weight:bold;line-height:1.45;color:${RAPOR_LACIVERT}">${esc(metin)}</div>`;
-
 /**
- * 18.11.2026 (kullanici): rapor IKI bolum.
- *  Ust: "ÖN ÖDEMESİ ALINMIŞ- ONAYLI PROFORMA FAKAT HENÜZ REZERVASYON ALINMAMIŞ. MÜŞTERİ SİPARİŞ VERDİĞİNDE HAREKETE GEÇİLECEKTİR." (Siparisler sayfasindaki bolum basligi aynen)
- *  Alt: ayni siparislerin varis limanlari icin en yeni navlun fiyatlari.
- * Onceki 4 gosterge kutusu ve "bugun gelen on odemeler" tablosu kaldirildi. Ek: sayfadaki "Excel indir" ile ayni dosya.
+ * 12.12.2026 (kullanici: "Basit ama öz bir rapor"; Claude Design taslagi onaylandi): mail = logo + "Unex AI - Sipariş Raporu" +
+ * tarih, "Merhaba İhracat Ekibi, / Sipariş raporu ektedir.", 4 satirlik Ozet (toplam aktif / on odeme-onay bekleyen /
+ * rezervasyon bekleyen / sevkiyata hazir), Rezervasyon Bekleyen Siparisler tablosu, "Siparişleri aç". BL eksik satiri,
+ * navlun tablosu, imza ve alt not YOK. Ek: sayfadaki "Excel indir" ile ayni dosya.
  */
-export function siparisRaporHtml(r: SiparisRapor, sirketAdi = "Unex Gıda", olusturmaIso = new Date().toISOString(), navlunlar: BekleyenNavlunu[] | null = null): string {
-  const saatYaz = new Date(Date.parse(olusturmaIso) + 3 * 3600000).toISOString().slice(11, 16);
-  const altBaslik = `${BOLUM_BASLIGI.on_odeme.replace(/\.\s*$/, "")} — EN YENİ NAVLUN FİYATLARI`;
-  return raporKabugu({
-    sirketAdi, baslik: "Sipariş Raporu", tarih: trTarih(r.tarih), oturum: `${oturumAdi(r.oturum)} · ${saatYaz}`,
-    ozetBaslik: "Rezervasyon Bekleyen Siparişler ve Güncel Navlunlar",
-    ozetAlt: "",
-    maddeler: [],
-    ozetIcerik: `${bolumBasligi(BOLUM_BASLIGI.on_odeme)}
-    ${rezervasyonBekleyenTablosu(r)}
-    <div style="margin-top:16px">${bolumBasligi(altBaslik)}</div>
-    ${bekleyenNavlunTablosu(navlunlar)}`,
-    dugme: { metin: "Siparişleri aç", yol: "/siparisler" },
-    dipnot: `Navlun = her acente / hattın son 60 gündeki, süresi dolmamış en yeni 20'DC USD teklifi (yoksa en son teklif, "güncel teklif yok"). Lokal dahil = navlun + çıkış lokali + mühür + zorunlu B/L bedeli vb., KDV hariç (Navlun Bildirimi ile aynı hesap; VGM eklenmez). EN İYİ = lokali kesin teklifler arasında en düşük.<br>Tüm siparişler ve yükleme planı ekteki Excel'de (sayfadaki "Excel indir" ile aynı). ${SIPARIS_RAPOR_SAATI.charAt(0).toUpperCase()}${SIPARIS_RAPOR_SAATI.slice(1)}'de · müşteriye gitmez.`,
-  });
+export function siparisRaporHtml(r: SiparisRapor, _sirketAdi = "Unex Gıda", _olusturmaIso = new Date().toISOString(), _navlunlar: BekleyenNavlunu[] | null = null): string {
+  const o = r.ozet;
+  const mtYaz = (v: number) => `${sayi(v)} MT`;
+  const kh = (ad: string, sag: boolean, gen: string) => `<th style="width:${gen};text-align:${sag ? "right" : "left"};font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.4px;padding:4px 0;border-bottom:1px solid #E2E8F0">${ad}</th>`;
+  const ks = (etiket: string, alt: string, adet: number, k: number, m: number, kalin = false) => `<tr>`
+    + `<td style="padding:8px 0;border-bottom:1px solid #EEF2F7;font-size:13.5px;color:#1E293B;${kalin ? "font-weight:bold;" : ""}">${esc(etiket)}${alt ? ` <span style="font-size:12px;color:#64748B;font-weight:normal">· ${esc(alt)}</span>` : ""}</td>`
+    + `<td style="padding:8px 0;border-bottom:1px solid #EEF2F7;font-size:13.5px;color:#1E293B;text-align:right;font-weight:bold">${sayi(adet)}</td>`
+    + `<td style="padding:8px 0;border-bottom:1px solid #EEF2F7;font-size:13.5px;color:#1E293B;text-align:right">${sayi(k)}</td>`
+    + `<td style="padding:8px 0;border-bottom:1px solid #EEF2F7;font-size:13.5px;color:#1E293B;text-align:right;white-space:nowrap">${mtYaz(m)}</td></tr>`;
+  const ozet = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">`
+    + `<tr>${kh("Aşama", false, "52%")}${kh("Sipariş", true, "16%")}${kh("Konteyner", true, "16%")}${kh("Miktar", true, "16%")}</tr>`
+    + ks("Toplam aktif sipariş", "", o.acikSiparis, o.acikKont, o.acikMt, true)
+    + ks("Ön ödeme / onay bekleyen", "", o.onay, o.onayKont, o.onayMt)
+    + ks("Rezervasyon bekleyen", "ön ödemesi alınmış", r.onOdeme.length, o.onOdemeKont, o.onOdemeMt)
+    + ks("Sevkiyata hazır", "rezervasyonlu", o.hazir, o.hazirKont, o.hazirMt)
+    + `</table>`;
+  return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(SIPARIS_RAPOR_BASLIGI)}</title></head>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5F9;padding:16px 0"><tr><td align="center">
+<table role="presentation" width="720" cellpadding="0" cellspacing="0" style="max-width:720px;width:100%;background:#fff;border-radius:8px;padding:22px 24px">
+<tr><td>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:3px solid ${RAPOR_LACIVERT};padding-bottom:10px"><tr>
+    <td style="width:60px;vertical-align:middle"><img src="${RAPOR_URL}/images/logo-mail.png" width="48" height="40" alt="Unex" style="display:block;width:48px;height:40px;border:0"></td>
+    <td style="vertical-align:middle"><div style="font-size:20px;font-weight:bold;color:${RAPOR_LACIVERT}">${esc(SIPARIS_RAPOR_BASLIGI)}</div></td>
+    <td style="text-align:right;vertical-align:middle;font-size:13px;font-weight:bold;color:${RAPOR_LACIVERT};white-space:nowrap">${trTarih(r.tarih)}</td>
+  </tr></table>
+  <div style="margin-top:18px;font-size:14px;line-height:1.6;color:#1E293B">Merhaba İhracat Ekibi,<br>Sipariş raporu ektedir.</div>
+  <div style="margin-top:18px;border:1px solid #E2E8F0;border-top:3px solid ${RAPOR_SEFTALI};border-radius:6px;padding:12px 16px 6px">
+    <div style="font-size:14px;font-weight:bold;color:${RAPOR_LACIVERT};margin-bottom:6px">Özet</div>
+    ${ozet}
+  </div>
+  <div style="margin-top:18px;font-size:14px;font-weight:bold;color:${RAPOR_LACIVERT};margin-bottom:8px">Rezervasyon Bekleyen Siparişler</div>
+  ${rezervasyonBekleyenTablosu(r)}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:1px solid #EEF2F7"><tr>
+    <td style="padding-top:14px;text-align:right"><a href="${RAPOR_URL}/siparisler" style="display:inline-block;background:#047857;color:#fff;text-decoration:none;font-size:13px;font-weight:bold;padding:12px 18px;border-radius:6px">Siparişleri aç</a></td>
+  </tr></table>
+</td></tr></table>
+</td></tr></table></body></html>`;
 }

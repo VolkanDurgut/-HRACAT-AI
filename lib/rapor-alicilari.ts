@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 
 export type RaporTuru =
   | "gunluk_ihracat" | "siparis" | "navlun" | "navlun_haftalik" | "diib" | "vgm" | "konsimento_hatirlatma"
-  | "fatura_onay" | "fatura_dagitim" | "pazar_gorev" | "musteri_durum" | "satin_alma" | "siparis_formu" | "siparissiz" | "siparis_formu_lojistik" | "siparis_formu_spek" | "draft_evrak" | "ic_siparis" | "navlun_giris";
+  | "fatura_onay" | "fatura_dagitim" | "pazar_gorev" | "musteri_durum" | "satin_alma" | "siparis_formu" | "siparissiz" | "siparis_formu_lojistik" | "siparis_formu_spek" | "draft_evrak" | "ic_siparis" | "navlun_giris" | "odeme_listesi";
 export type RaporAlicisi = { rapor: RaporTuru; alicilar: string[]; cc: string[]; canli: boolean; kayitli: boolean; guncelleyen: string | null; guncelleme: string | null };
 
 export type RaporGrubu = "Günlük raporlar" | "Operasyon" | "Satış ve müşteri";
@@ -32,7 +32,7 @@ export type RaporTanimi = {
 
 export const RAPORLAR: RaporTanimi[] = [
   { rapor: "gunluk_ihracat", ad: "Günlük İhracat Raporu", grup: "Günlük raporlar", aciklama: "Kontrol Merkezi özeti: dosyalar, sevkiyatlar, tahsilat", saat: "Her gün 18:00", edge: null, testModu: false, etkin: "yakinda" },
-  { rapor: "siparis", ad: "Sipariş Raporu", grup: "Günlük raporlar", aciklama: "Rezervasyon bekleyen (ön ödemeli) siparişler + limanlarının en yeni navlun fiyatları + Excel", saat: "Her cumartesi 09:00", edge: "siparis-rapor", testModu: true, etkin: "alici" },
+  { rapor: "siparis", ad: "Sipariş Raporu", grup: "Günlük raporlar", aciklama: "Unex AI - Sipariş Raporu: özet (aktif / onay bekleyen / rezervasyon bekleyen / sevkiyata hazır) + rezervasyon bekleyen siparişler + Excel", saat: "Her cumartesi 09:00", edge: "siparis-rapor", testModu: true, etkin: "alici" },
   // 03.12.2026 (kullanici: "hem Excel hem PDF ... UNEX AI mail ... ilk olarak test adresine"): edge ic-siparis-rapor. Bugun yalniz
   // Onizle / Test maili; zamanlanmis gonderim canliya alinirken eklenecek (alicilar burada).
   { rapor: "ic_siparis", ad: "İç Piyasa Sipariş Raporu", grup: "Günlük raporlar", aciklama: "Satış & alış siparişleri: Excel (Sipariş Alım Raporu) + Maersk özet tasarımında PDF", saat: "Şimdilik yalnız test (zamanlama canlıya alınırken)", edge: "ic-siparis-rapor", testModu: true, etkin: "tam" },
@@ -40,6 +40,9 @@ export const RAPORLAR: RaporTanimi[] = [
   // 08.12.2026 (kullanici: "yukleme plani eklendiginde ... navlun tutarlarinin girilebilmesi icin operation@unex.com.tr adresine mail
   // gonderilsin"; "her zaman test hesabi ile baslayacagiz, ben onayladiktan sonra canliya"): edge navlun-giris-bildirim
   { rapor: "navlun_giris", ad: "Navlun Tutarları Talebi", grup: "Operasyon", aciklama: "Volkan Bey'e: güncel yükleme planındaki navlunu girilmemiş booking'ler, yükleme haftasına göre (müşteri, kont., acente, ETD, varış) + Navlun Tutarlarını Gir düğmesi", saat: "Yükleme planı aktarılınca", edge: "navlun-giris-bildirim", testModu: true, etkin: "tam" },
+  // 12.12.2026 (kullanici: "ETD/ETA raporu yuklendiginde hatirlatilacak musteriler mail olarak gonderilmeli; ilk etapta test,
+  // ben onay verdikten sonra canliya"; secim: ic liste maili): edge odeme-hatirlatma-listesi
+  { rapor: "odeme_listesi", ad: "Ödeme Hatırlatma Listesi", grup: "Operasyon", aciklama: "ETD/ETA Excel'i yüklenince ekibe: ödemesi beklenen sevkiyatlar (müşteri, booking, ETA / vardı, konşimento, kalan, son hatırlatma) + ETD/ETA sayfası düğmesi; müşteriye gitmez", saat: "ETD/ETA Excel'i yüklenince", edge: "odeme-hatirlatma-listesi", testModu: true, etkin: "tam" },
   { rapor: "diib", ad: "DİİB Raporu", grup: "Günlük raporlar", aciklama: "DİİB kapatma ve süre takibi", saat: "Her cumartesi 09:00 (son 7 gün)", edge: null, testModu: false, etkin: "yakinda" },
   { rapor: "vgm", ad: "Yükleme Tamamlandı · VGM Raporu", grup: "Operasyon", aciklama: "Tüm konteynerleri yüklenen dosyanın VGM PDF'i (logolu)", saat: "Yükleme tamamlanınca", edge: null, testModu: false, etkin: "yakinda" },
   // 25.11.2026 (kullanici: "Alici mail sadece execution@ olacak"): Ihracat Evraklari > "Draft Seti Mail Gönder" (PDF ekli, ic ekibe)

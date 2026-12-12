@@ -68,30 +68,5 @@ const yuvarla = (n: number) => Math.round(n * 100) / 100;
 /** siparis_bakiye_durumu / siparis_tahsilat_ozeti cevabi -> BakiyeBilgisi. 12.12.2026: TEK YERDE _shared/siparis-odeme.ts (siparis-rapor maili de kullanir). */
 export { bakiyeCoz } from "@/supabase/functions/_shared/siparis-odeme";
 
-/**
- * 08.12.2026 ETD/ETA hatirlatmasi tahsilat defterine bagli (kullanici onayi: "odenmis musteriye Hatirlat gorunmesin").
- * Sevkiyat dosyasi basina odeme durumu; kalan hesabi Siparis Listesiyle AYNI (kalanOdemeleri). Dosyanin iptal disi
- * tum satirlari "odendi" ise odendi; bilinen kalanlar para birimine gore toplanir, kalani bilinmeyen satir sayilir.
- * Siparis listesinde satiri olmayan dosya haritada yer almaz (ekran eski kurala, yalniz konsimentoya bakar).
- */
-export type DosyaOdemeDurumu = { odendi: boolean; kalan: { para: string; tutar: number }[]; bilinmeyen: number };
-export function dosyaOdemeDurumlari(satirlar: Pick<SiparisSatiri, "anahtar" | "dosya_no" | "durum">[], kalanlar: Map<string, KalanOdeme>): Record<string, DosyaOdemeDurumu> {
-  const sonuc: Record<string, DosyaOdemeDurumu> = {};
-  const toplam: Record<string, Record<string, number>> = {};
-  for (const s of satirlar) {
-    if (!s.dosya_no || s.durum === "iptal") continue;
-    const k = kalanlar.get(s.anahtar);
-    const d = (sonuc[s.dosya_no] ||= { odendi: true, kalan: [], bilinmeyen: 0 });
-    if (!k || k.kalan === null) { d.odendi = false; d.bilinmeyen++; continue; }
-    if (k.durum !== "odendi") d.odendi = false;
-    if (k.kalan > 0) {
-      const t = (toplam[s.dosya_no] ||= {});
-      t[k.para] = yuvarla((t[k.para] || 0) + k.kalan);
-    }
-  }
-  for (const [dosya, d] of Object.entries(sonuc)) {
-    d.kalan = Object.entries(toplam[dosya] || {}).filter(([, v]) => v > 0).map(([para, tutar]) => ({ para, tutar }));
-    if (d.odendi) d.kalan = [];
-  }
-  return sonuc;
-}
+/** 08.12.2026 ETD/ETA odeme durumu (dosya basina). 12.12.2026: TEK YERDE _shared/siparis-odeme.ts (odeme-hatirlatma-listesi maili de kullanir). */
+export { dosyaOdemeDurumlari, type DosyaOdemeDurumu } from "@/supabase/functions/_shared/siparis-odeme";

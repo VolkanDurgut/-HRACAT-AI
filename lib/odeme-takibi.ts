@@ -47,7 +47,7 @@ export function konsimentoDurumuMu(v: unknown): v is KonsimentoDurumu {
 }
 
 /** Odeme ALINDI = telex | seawaybill | vesaik. 12.12.2026: TEK YERDE _shared/siparis-odeme.ts (siparis-rapor maili de kullanir). */
-import { odemeAlindiMi } from "@/supabase/functions/_shared/siparis-odeme";
+import { gemiKalktiMi as gemiKalktiMiOrtak, odemeAlindiMi, odemeBekliyorDefterli as odemeBekliyorDefterliOrtak, odemeBekliyorMu as odemeBekliyorMuOrtak } from "@/supabase/functions/_shared/siparis-odeme";
 export { odemeAlindiMi };
 
 /** YYYY-MM-DD (yerel gun) */
@@ -58,14 +58,14 @@ export function bugunIso(simdi: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Gemi kalkti mi: ETD bugun veya once. ETD yoksa kalkmamis sayilir. */
+/** Gemi kalkti mi: ETD bugun veya once. ETD yoksa kalkmamis sayilir. 12.12.2026: kural _shared/siparis-odeme.ts'de (mail ile ayni). */
 export function gemiKalktiMi(etd: string | null | undefined, bugun: string = bugunIso()): boolean {
-  return !!etd && etd.slice(0, 10) <= bugun;
+  return gemiKalktiMiOrtak(etd, bugun);
 }
 
 /** Odeme hatirlatmasi gereken sevkiyat: gemi kalkmis ve odeme alinmamis. */
 export function odemeBekliyorMu(s: { etd: string | null; konsimento_durumu: string | null }, bugun: string = bugunIso()): boolean {
-  return gemiKalktiMi(s.etd, bugun) && !odemeAlindiMi(s.konsimento_durumu);
+  return odemeBekliyorMuOrtak(s, bugun);
 }
 
 /**
@@ -74,7 +74,7 @@ export function odemeBekliyorMu(s: { etd: string | null; konsimento_durumu: stri
  */
 export function odemeBekliyorDefterli(s: { etd: string | null; konsimento_durumu: string | null }, defter: { odendi: boolean } | null | undefined,
   bugun: string = bugunIso()): boolean {
-  return odemeBekliyorMu(s, bugun) && !defter?.odendi;
+  return odemeBekliyorDefterliOrtak(s, defter, bugun);
 }
 
 /** Booking / B/L karsilastirma anahtari: harf+rakam disi atilir ("ISB 2060276", ".ISB2060276" ayni). */

@@ -179,3 +179,44 @@ export function kalanToplami(satirlar: Pick<SiparisSatiri, "anahtar">[], kalanla
   }
   return { toplam, bilinmeyen };
 }
+
+/**
+ * 08.12.2026 ETD/ETA hatirlatmasi tahsilat defterine bagli (kullanici onayi: "odenmis musteriye Hatirlat gorunmesin").
+ * Sevkiyat dosyasi basina odeme durumu; kalan hesabi Siparis Listesiyle AYNI (kalanOdemeleri). Dosyanin iptal disi
+ * tum satirlari "odendi" ise odendi; bilinen kalanlar para birimine gore toplanir, kalani bilinmeyen satir sayilir.
+ * Siparis listesinde satiri olmayan dosya haritada yer almaz (ekran eski kurala, yalniz konsimentoya bakar).
+ */
+export type DosyaOdemeDurumu = { odendi: boolean; kalan: { para: string; tutar: number }[]; bilinmeyen: number };
+export function dosyaOdemeDurumlari(satirlar: Pick<SiparisSatiri, "anahtar" | "dosya_no" | "durum">[], kalanlar: Map<string, KalanOdeme>): Record<string, DosyaOdemeDurumu> {
+  const sonuc: Record<string, DosyaOdemeDurumu> = {};
+  const toplam: Record<string, Record<string, number>> = {};
+  for (const s of satirlar) {
+    if (!s.dosya_no || s.durum === "iptal") continue;
+    const k = kalanlar.get(s.anahtar);
+    const d = (sonuc[s.dosya_no] ||= { odendi: true, kalan: [], bilinmeyen: 0 });
+    if (!k || k.kalan === null) { d.odendi = false; d.bilinmeyen++; continue; }
+    if (k.durum !== "odendi") d.odendi = false;
+    if (k.kalan > 0) {
+      const t = (toplam[s.dosya_no] ||= {});
+      t[k.para] = yuvarla((t[k.para] || 0) + k.kalan);
+    }
+  }
+  for (const [dosya, d] of Object.entries(sonuc)) {
+    d.kalan = Object.entries(toplam[dosya] || {}).filter(([, v]) => v > 0).map(([para, tutar]) => ({ para, tutar }));
+    if (d.odendi) d.kalan = [];
+  }
+  return sonuc;
+}
+
+/** Gemi kalkti mi: ETD bugun veya once (bugun = YYYY-MM-DD). ETD yoksa kalkmamis sayilir. */
+export function gemiKalktiMi(etd: string | null | undefined, bugun: string): boolean {
+  return !!etd && etd.slice(0, 10) <= bugun;
+}
+/** Odeme hatirlatmasi gereken sevkiyat: gemi kalkmis ve konsimento "odeme alindi" degil. */
+export function odemeBekliyorMu(s: { etd: string | null; konsimento_durumu: string | null }, bugun: string): boolean {
+  return gemiKalktiMi(s.etd, bugun) && !odemeAlindiMi(s.konsimento_durumu);
+}
+/** 08.12.2026 ETD/ETA: tahsilat defteri dahil; defterde tamami odenmisse hatirlatma gerekmez (defter yoksa eski kural). */
+export function odemeBekliyorDefterli(s: { etd: string | null; konsimento_durumu: string | null }, defter: { odendi: boolean } | null | undefined, bugun: string): boolean {
+  return odemeBekliyorMu(s, bugun) && !defter?.odendi;
+}

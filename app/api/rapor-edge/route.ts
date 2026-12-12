@@ -14,8 +14,9 @@ export const dynamic = "force-dynamic";
 // 23.11.2026: siparis-formu (booking'siz deneme / test = lojistik secim listesi)
 // 03.12.2026: ic-siparis-rapor (ic piyasa siparis raporu; Excel + ozet PDF, yalniz test adresine)
 // 08.12.2026: navlun-giris-bildirim (yukleme plani aktariminda navlun girisi bekleyenler; canli degilken yalniz test adresine)
+// 12.12.2026: odeme-hatirlatma-listesi (ETD/ETA Excel yuklenince ekibe odeme listesi; canli degilken yalniz test adresine)
 const IZINLI = new Set(["siparis-rapor", "navlun-tablosu", "musteri-durum-rapor", "siparissiz-musteri-rapor", "siparis-formu", "ic-siparis-rapor",
-  "navlun-giris-bildirim"]);
+  "navlun-giris-bildirim", "odeme-hatirlatma-listesi"]);
 
 export async function POST(req: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

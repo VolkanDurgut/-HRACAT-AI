@@ -22,6 +22,7 @@ import { bakiyeDurumuOku, siparisListesiOku } from "@/lib/siparis/veri";
 import { kalanOdemeleri } from "@/lib/siparis/odeme";
 import { dosyaOdemeDurumlari, type DosyaOdemeDurumu } from "@/lib/siparis/tahsilat";
 import { EtdExcelAktar, type ExcelYuklemeOzeti } from "@/components/etd-excel-aktar";
+import { odemeListesiGonder } from "@/lib/odeme/liste-bildirimi";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 // 28.11.2026 Hat Takip Asama 2: hat ETA rozeti (yalniz goruntu; ETA'yi degistirmez)
 import { hatEtaOzetleriOku } from "@/lib/hat-takip/veri";
@@ -331,6 +332,8 @@ export default function EtdEtaPage() {
     const hatNotu = hatSay > 0 ? ` ${hatSay} Hapag-Lloyd ETA'sı korundu.` : "";
     showToast((parcalar.length ? `Excel yüklendi: ${parcalar.join(" + ")} güncellendi, yeni hatırlatma turu başladı.` : "Excel yüklendi: değişiklik yok, yeni hatırlatma turu başladı.") + hatNotu, "success");
     await fetchData();
+    // 12.12.2026: ekibe odeme hatirlatma listesi maili (canli degilken yalniz test adresine; hata yuklemeyi bozmaz)
+    if (kayit.id) odemeListesiGonder(kayit.id).then((r) => { if (r.mesaj) showToast(r.mesaj, r.gonderildi ? "success" : "error"); }).catch(() => { /* bilgi */ });
     return null;
   };
 

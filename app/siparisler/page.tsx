@@ -12,7 +12,7 @@ import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { useAuth } from "@/lib/auth-context";
 import {
   BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, blNoGosterimi, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
-  fiyatKalemlerineBol, siparisBolumu, siparisOzeti, tamamlananSevkiyatlar, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
+  siparisBolumu, siparisOzeti, trTarih, type PlanBlogu, type PlanSatiri, type SiparisBolumu, type SiparisDurum, type SiparisSatiri,
 } from "@/lib/siparis/liste";
 import {
   aramaNorm, kismiBooking, panelBaglantisi, pazarBaglantisi, planAramaMetni, satirSekmesi, sekmeSayilari, sekmeyeAit, siparisAra, siparisSekmesi, tekrarSekmesi, VARSAYILAN_SIPARIS_SEKMESI, type ListeSekmesi, type SiparisSekme,
@@ -868,15 +868,15 @@ function SiparisIcerik() {
     try {
       // 08.12.2026 (kullanici: "Excel'de en dogru bilgi olmali"): Excel her indirmede GUNCEL veriden (ekrandaki liste bellekten
       // gelmis olabilir); ekran da yenilenir. Kalan odeme sutunlari ekranla ayni hesaptan.
-      const [{ xlsxOlustur }, { siparisSayfasi, planSayfasi }, s, p, y, fk] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
+      const [{ xlsxOlustur }, { siparisExcelSayfalari, siparisExcelDosyaAdi }, s, p, y, fk] = await Promise.all([import("@/lib/xlsx-yaz"), import("@/lib/siparis/xlsx"),
         siparisListesiOku(), yuklemePlaniOku(), yuklemedekiDosyalarOku(), fiyatKalemleriOku()]);
       setSiparisler(s); setPlan(p); setYuklemede(y);
-      // 08.12.2026 birden cok fiyatli proforma Excel'de fiyata gore satirlara bolunur (ekran listesi degismez)
-      const sx = fiyatKalemlerineBol(s, fk);
-      const blob = await xlsxOlustur([siparisSayfasi(sx, "Sipariş Listesi", kalanOdemeleri(sx, bakiye), y), planSayfasi(p, "Yükleme Planı", bugun, tamamlananSevkiyatlar(s))]);
+      // 08.12.2026 birden cok fiyatli proforma Excel'de fiyata gore satirlara bolunur (ekran listesi degismez).
+      // 12.12.2026 sayfalar siparis-rapor maili ile ortak hesaptan (_shared/siparis-xlsx.ts siparisExcelSayfalari)
+      const blob = await xlsxOlustur(siparisExcelSayfalari(s, p, bugun, { fiyatKalemleri: fk, yuklemede: y, bakiye }));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Siparis_Listesi_ve_Yukleme_Plani_${bugun.split("-").reverse().join(".")}.xlsx`;
+      a.download = siparisExcelDosyaAdi(bugun);
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     } catch (e) { setHata(e instanceof Error ? e.message : "Excel oluşturulamadı."); }

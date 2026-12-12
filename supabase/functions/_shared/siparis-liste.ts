@@ -107,6 +107,12 @@ export const FIYAT_KALEMI_ISARETI = "fiyat kalemi";
 export const siparisAnahtari = (no: string | null | undefined) =>
   (no || "").replace(/\s/g, "").toUpperCase().replace(/([0-9]{6})R[0-9]?$/, "$1") || null;
 export type FiyatKalemi = { proforma_anahtar: string; urun: string | null; fiyat: number; mts: number };
+/** siparis_fiyat_kalemleri(_veri) cevabi -> FiyatKalemi[] (12.12.2026: sayfa ve siparis-rapor maili ayni cozum) */
+export function fiyatKalemleriCoz(data: unknown): FiyatKalemi[] {
+  return ((Array.isArray(data) ? data : []) as { proforma_anahtar: string; urun: string | null; fiyat: number | string; mts: number | string }[])
+    .map((r) => ({ proforma_anahtar: r.proforma_anahtar, urun: r.urun, fiyat: Number(r.fiyat), mts: Number(r.mts) }))
+    .filter((r) => r.proforma_anahtar && Number.isFinite(r.fiyat) && Number.isFinite(r.mts) && r.mts > 0);
+}
 
 /**
  * 08.12.2026 (kullanici: "Fiyata gore 2 satir"): birden cok birim fiyatli proformanin HENUZ REZERVASYONU OLMAYAN sistem

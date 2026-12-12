@@ -8,8 +8,7 @@
  * - Kalan hesabi kalanOdemeleri (supabase/functions/_shared/siparis-odeme.ts) ile; sayfa, pencere ve Excel ayni kural.
  */
 import type { SiparisSatiri } from "@/lib/siparis/liste";
-import type { BakiyeBilgisi, KalanOdeme, Tahsilat } from "@/lib/siparis/odeme";
-import { odemeAlindiMi } from "@/lib/odeme-takibi";
+import type { KalanOdeme, Tahsilat } from "@/lib/siparis/odeme";
 
 export type TahsilatTuru = "bakiye" | "ara";
 export const TAHSILAT_TURU_ADI: Record<TahsilatTuru, string> = { bakiye: "Bakiye", ara: "Ara ödeme" };
@@ -66,25 +65,8 @@ export function sevkiyatOdemeleri(satirlar: SiparisSatiri[], kalanlar: Map<strin
 
 const yuvarla = (n: number) => Math.round(n * 100) / 100;
 
-type HamBakiye = {
-  defter?: { anahtar: string; odendi: boolean | null; tutar: number | string | null }[];
-  dosyalar?: { dosya_no: string; konsimento: (string | null)[] | null }[];
-  tahsilat?: { proforma_anahtar: string; dosya_no: string | null; tutar: number | string; para: string }[];
-};
-/** siparis_bakiye_durumu / siparis_tahsilat_ozeti cevabi -> BakiyeBilgisi (08.12.2026 tahsilat defteri dahil) */
-export function bakiyeCoz(data: unknown): BakiyeBilgisi {
-  const d = (data || {}) as HamBakiye;
-  const defter = new Map<string, { odendi: boolean | null; tutar: number | null }>();
-  for (const r of d.defter || []) defter.set(r.anahtar, { odendi: r.odendi ?? null, tutar: r.tutar === null || r.tutar === undefined || r.tutar === "" ? null : Number(r.tutar) });
-  const dosyaOdendi = new Map<string, boolean>();
-  for (const r of d.dosyalar || []) {
-    const k = r.konsimento || [];
-    dosyaOdendi.set(r.dosya_no, k.length > 0 && k.every((x) => odemeAlindiMi(x)));
-  }
-  const tahsilat = (d.tahsilat || []).map((t) => ({ proforma_anahtar: t.proforma_anahtar, dosya_no: t.dosya_no || null, tutar: Number(t.tutar), para: t.para }))
-    .filter((t) => t.proforma_anahtar && Number.isFinite(t.tutar) && t.tutar > 0);
-  return { defter, dosyaOdendi, tahsilat };
-}
+/** siparis_bakiye_durumu / siparis_tahsilat_ozeti cevabi -> BakiyeBilgisi. 12.12.2026: TEK YERDE _shared/siparis-odeme.ts (siparis-rapor maili de kullanir). */
+export { bakiyeCoz } from "@/supabase/functions/_shared/siparis-odeme";
 
 /**
  * 08.12.2026 ETD/ETA hatirlatmasi tahsilat defterine bagli (kullanici onayi: "odenmis musteriye Hatirlat gorunmesin").

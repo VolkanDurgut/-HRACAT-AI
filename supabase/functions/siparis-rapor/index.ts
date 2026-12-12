@@ -1,7 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import JSZip from "npm:jszip@3.10.1";
-import { planNormalize, siparisNormalize, type PlanSatiri, type SiparisSatiri } from "../_shared/siparis-liste.ts";
-import { planSayfasi, siparisSayfasi } from "../_shared/siparis-xlsx.ts";
+import { fiyatKalemleriCoz, planNormalize, siparisNormalize, type FiyatKalemi, type PlanSatiri, type SiparisSatiri } from "../_shared/siparis-liste.ts";
+import { bakiyeCoz, type BakiyeBilgisi } from "../_shared/siparis-odeme.ts";
+import { siparisExcelDosyaAdi, siparisExcelSayfalari } from "../_shared/siparis-xlsx.ts";
 import { xlsxParcalari } from "../_shared/xlsx-yaz.ts";
 import { bekleyenNavlunlari, siparisRaporHesapla, siparisRaporHtml, siparisRaporKonusu, type BekleyenNavlunu } from "../_shared/siparis-rapor.ts";
 import { navlunTablosuOku } from "../_shared/navlun-veri.ts";
@@ -15,6 +16,9 @@ import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
 // pg_cron 'siparis-rapor-sabah' 05:00 UTC = 08:00 TR ve 'siparis-rapor-aksam' 14:00 UTC = 17:00 TR, her gun (11.11.2026). 19.11.2026 (kullanici): yalniz CUMARTESI 09:00 (20.11.2026; sabah isi 0 6 * * 6, aksam isi kapali). Hesap + HTML: _shared/siparis-rapor.ts (Siparisler sayfasiyla
 // ayni veri: siparis_listesi_veri + yukleme_plani_veri, service_role, yalniz okuma). Ek: sayfadaki "Excel indir" ile AYNI
 // dosya (_shared/siparis-xlsx.ts). Musteriye GITMEZ.
+// 12.12.2026 (kullanici: "Siparis listesindeki rapor gelmiyor"): ek, sayfadaki "Excel indir" ile BIREBIR - fiyat kalemlerine
+//   bolme, Kalan Odeme sutunu, yuklemedeki dosyalar (sari) ve tamamlanan sevkiyatlar dahil; dosya adi da ayni. Ek veriler
+//   siparis_*_veri(p_company) RPC'lerinden (yalniz service_role; sayfanin RPC'leri ayni govdeyi cagirir).
 // ALICILAR: Ayarlar > Rapor Alicilari (rapor_alicilari, rapor = 'siparis'); satir yoksa secret'lar
 //   (SIPARIS_RAPOR_CANLI = "evet" + SIPARIS_RAPOR_ALICI). Canli DEGILSE mail SADECE test adresine
 //   (SIPARIS_RAPOR_TEST_ALICISI (secret; 13.11.2026 kod varsayilani kaldirildi: tanimli degilse test maili GITMEZ)) "[TEST]" konuyla gider.
@@ -118,9 +122,33 @@ async function sirketVerisi(companyId: string): Promise<{ siparisler: SiparisSat
   return { siparisler: s.map(siparisNormalize), plan: p.map(planNormalize) };
 }
 
-async function excelBase64(siparisler: SiparisSatiri[], plan: PlanSatiri[], tarih: string): Promise<string> {
+/** 12.12.2026 Excel indir'in ek verileri (sayfadaki gibi: fiyat kalemi / yuklemede okunamazsa bos, Excel yine olusur) */
+type ExcelEkleri = { fiyat: FiyatKalemi[]; yuklemede: Set<string>; bakiye: BakiyeBilgisi | undefined };
+async function excelEkleri(companyId: string): Promise<ExcelEkleri> {
+  const oku = async <T>(ad: string, coz: (veri: unknown) => T, bos: T): Promise<T> => {
+    try {
+      const res = await tekrarla(() => fetch(`${SUPABASE_URL}/rest/v1/rpc/${ad}`, {
+        method: "POST", headers: { ...basliklar, "Content-Type": "application/json" }, body: JSON.stringify({ p_company: companyId }),
+      }));
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      return coz(await res.json());
+    } catch (e) {
+      console.error(`siparis-rapor: ${ad} okunamadi:`, e instanceof Error ? e.message : e);
+      return bos;
+    }
+  };
+  const [fiyat, yuklemede, bakiye] = await Promise.all([
+    oku("siparis_fiyat_kalemleri_veri", fiyatKalemleriCoz, [] as FiyatKalemi[]),
+    oku("siparis_yuklemedeki_dosyalar_veri", (v) => new Set(((Array.isArray(v) ? v : []) as { dosya_no: string | null }[]).map((x) => x.dosya_no || "").filter(Boolean)), new Set<string>()),
+    oku<BakiyeBilgisi | undefined>("siparis_bakiye_durumu_veri", bakiyeCoz, undefined),
+  ]);
+  return { fiyat, yuklemede, bakiye };
+}
+
+/** Sayfadaki "Excel indir" ile ayni sayfalar (ortak hesap: _shared/siparis-xlsx.ts siparisExcelSayfalari) */
+async function excelBase64(siparisler: SiparisSatiri[], plan: PlanSatiri[], tarih: string, ek: ExcelEkleri): Promise<string> {
   const zip = new JSZip();
-  for (const f of xlsxParcalari([siparisSayfasi(siparisler), planSayfasi(plan, "Yükleme Planı", tarih)])) zip.file(f.yol, f.icerik);
+  for (const f of xlsxParcalari(siparisExcelSayfalari(siparisler, plan, tarih, { fiyatKalemleri: ek.fiyat, yuklemede: ek.yuklemede, bakiye: ek.bakiye }))) zip.file(f.yol, f.icerik);
   return await zip.generateAsync({ type: "base64", compression: "DEFLATE" });
 }
 
@@ -192,13 +220,13 @@ Deno.serve(async (req: Request) => {
       if (!k.ok) throw new Error(`siparis_rapor_gonderimleri yazılamadı (HTTP ${k.status}): ${(await k.text()).slice(0, 200)}`);
       const kayitId = ((await k.json()) as { id: string }[])[0]?.id;
 
-      const ek = await excelBase64(siparisler, plan, tarih);
+      const ek = await excelBase64(siparisler, plan, tarih, await excelEkleri(companyId));
       const mRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           from: UNEX_AI_GONDEREN, to: alicilar, subject: konu, html,
-          attachments: [{ filename: `Siparis_Listesi_${tarih}.xlsx`, content: ek }],
+          attachments: [{ filename: siparisExcelDosyaAdi(tarih), content: ek }],
         }),
       });
       if (!mRes.ok) {

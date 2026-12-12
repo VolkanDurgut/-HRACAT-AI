@@ -44,6 +44,35 @@ export type KalanOdeme = {
   not: string | null;
 };
 
+/** Konsimento "odeme alindi" = Telex / Seawaybill / Vesaik (ETD-ETA Excel'i ile ayni; lib/odeme-takibi.ts buradan alir). */
+const ODEME_ALINDI: ReadonlySet<string> = new Set(["telex", "seawaybill", "vesaik"]);
+export function odemeAlindiMi(durum: string | null | undefined): boolean {
+  return !!durum && ODEME_ALINDI.has(durum);
+}
+
+type HamBakiye = {
+  defter?: { anahtar: string; odendi: boolean | null; tutar: number | string | null }[];
+  dosyalar?: { dosya_no: string; konsimento: (string | null)[] | null }[];
+  tahsilat?: { proforma_anahtar: string; dosya_no: string | null; tutar: number | string; para: string }[];
+};
+/**
+ * siparis_bakiye_durumu(_veri) / siparis_tahsilat_ozeti cevabi -> BakiyeBilgisi (08.12.2026 tahsilat defteri dahil).
+ * 12.12.2026: sayfa (lib/siparis/tahsilat.ts) ve siparis-rapor maili ayni cozumu kullanir.
+ */
+export function bakiyeCoz(data: unknown): BakiyeBilgisi {
+  const d = (data || {}) as HamBakiye;
+  const defter = new Map<string, { odendi: boolean | null; tutar: number | null }>();
+  for (const r of d.defter || []) defter.set(r.anahtar, { odendi: r.odendi ?? null, tutar: r.tutar === null || r.tutar === undefined || r.tutar === "" ? null : Number(r.tutar) });
+  const dosyaOdendi = new Map<string, boolean>();
+  for (const r of d.dosyalar || []) {
+    const k = r.konsimento || [];
+    dosyaOdendi.set(r.dosya_no, k.length > 0 && k.every((x) => odemeAlindiMi(x)));
+  }
+  const tahsilat = (d.tahsilat || []).map((t) => ({ proforma_anahtar: t.proforma_anahtar, dosya_no: t.dosya_no || null, tutar: Number(t.tutar), para: t.para }))
+    .filter((t) => t.proforma_anahtar && Number.isFinite(t.tutar) && t.tutar > 0);
+  return { defter, dosyaOdendi, tahsilat };
+}
+
 const yuvarla = (n: number) => Math.round(n * 100) / 100;
 export const proformaGrubu = (no: string | null | undefined) => (no || "").replace(/\s/g, "").toUpperCase().replace(/(\d)R\d?$/, "$1");
 

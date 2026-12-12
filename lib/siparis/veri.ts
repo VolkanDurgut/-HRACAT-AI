@@ -9,7 +9,7 @@ import type { BakiyeBilgisi } from "@/lib/siparis/odeme";
 import { bakiyeCoz, type TahsilatOzeti, type TahsilatTuru } from "@/lib/siparis/tahsilat";
 import type { BekleyenDurum } from "@/lib/siparis/plan-bekleyen";
 import { supabase } from "@/lib/supabase";
-import { planNormalize, siparisNormalize, type FiyatKalemi, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
+import { fiyatKalemleriCoz, planNormalize, siparisNormalize, type FiyatKalemi, type PlanSatiri, type SiparisSatiri } from "@/lib/siparis/liste";
 import { aktarimSatiri, type PlanExcelSatiri, type PlanMevcut } from "@/lib/siparis/plan-excel";
 import { aktarSonucuNormalize, rezOnizlemeNormalize, type PlanAktarSonucu, type RezOnizleme } from "@/lib/siparis/plan-rezervasyon-senkron";
 import type { SiparisAktarimSatiri, SiparisMevcut, SiparisSistemBilgisi } from "@/lib/siparis/siparis-excel";
@@ -34,9 +34,7 @@ export async function yuklemedekiDosyalarOku(): Promise<Set<string>> {
 export async function fiyatKalemleriOku(): Promise<FiyatKalemi[]> {
   const { data, error } = await supabase.rpc("siparis_fiyat_kalemleri");
   if (error) return [];
-  return ((data || []) as { proforma_anahtar: string; urun: string | null; fiyat: number | string; mts: number | string }[])
-    .map((r) => ({ proforma_anahtar: r.proforma_anahtar, urun: r.urun, fiyat: Number(r.fiyat), mts: Number(r.mts) }))
-    .filter((r) => r.proforma_anahtar && Number.isFinite(r.fiyat) && Number.isFinite(r.mts) && r.mts > 0);
+  return fiyatKalemleriCoz(data);
 }
 
 export async function yuklemePlaniOku(): Promise<PlanSatiri[]> {

@@ -11,8 +11,8 @@
  *  - Yukleme planinda ETD'si gecen satir yesil, rezervasyon bekleyen satir sari; hafta ici ardiyesiz giris sirasi.
  */
 import { XS, slPara, slStil, type SlTon, type XlsxHucre, type XlsxSayfa } from "./xlsx-yaz.ts";
-import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, FIYAT_KALEMI_ISARETI, planTamamlandiMi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
-import { proformaGrubu, type KalanOdeme } from "./siparis-odeme.ts";
+import { BIRLESIK_ISARET, BOLUM_BASLIGI, BOLUNMUS_ISARET, FIYAT_KALEMI_ISARETI, fiyatKalemlerineBol, tamamlananSevkiyatlar, type FiyatKalemi, planTamamlandiMi, yuklemeDevamMi, DURUM_ADI, KISMI_ISARET, bolumTuru, haftaNo, planBloklari, planKalemleri, saat, siparisBolumleri, type PlanSatiri, type SiparisDurum, type SiparisSatiri } from "./siparis-liste.ts";
+import { kalanOdemeleri, proformaGrubu, type BakiyeBilgisi, type KalanOdeme } from "./siparis-odeme.ts";
 
 const tarih = (iso: string | null): Date | null => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null);
 
@@ -224,3 +224,15 @@ export function planSayfasi(liste: PlanSatiri[], ad = "Yükleme Planı", bugun?:
     yakinlastirma: 74,
   };
 }
+
+/**
+ * 12.12.2026 (kullanici: "Siparis raporu mailinde Siparis listesindeki rapor gelmiyor"): Siparis Listesi "Excel indir" ve
+ * siparis-rapor mailinin eki TEK hesaptan: fiyat kalemlerine bolme (yalniz Excel), Kalan Odeme sutunu, yuklemedeki
+ * dosyalar (sari), tamamlanan sevkiyatlar. Ikisi de ayni sayfalari ve ayni dosya adini uretir.
+ */
+export type SiparisExcelEkleri = { fiyatKalemleri: FiyatKalemi[]; yuklemede: ReadonlySet<string>; bakiye: BakiyeBilgisi | undefined };
+export function siparisExcelSayfalari(siparisler: SiparisSatiri[], plan: PlanSatiri[], bugun: string, ek: SiparisExcelEkleri): XlsxSayfa[] {
+  const sx = fiyatKalemlerineBol(siparisler, ek.fiyatKalemleri);
+  return [siparisSayfasi(sx, "Sipariş Listesi", kalanOdemeleri(sx, ek.bakiye), ek.yuklemede), planSayfasi(plan, "Yükleme Planı", bugun, tamamlananSevkiyatlar(siparisler))];
+}
+export const siparisExcelDosyaAdi = (bugun: string) => `Siparis_Listesi_ve_Yukleme_Plani_${bugun.split("-").reverse().join(".")}.xlsx`;

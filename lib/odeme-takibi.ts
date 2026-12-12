@@ -41,15 +41,14 @@ export const KONSIMENTO_ACIKLAMA: Record<KonsimentoDurumu, string> = {
   acente: "Acentede — ödeme bekleniyor sayılır",
 };
 
-const ODEME_ALINDI: ReadonlySet<string> = new Set(["telex", "seawaybill", "vesaik"]);
 
 export function konsimentoDurumuMu(v: unknown): v is KonsimentoDurumu {
   return typeof v === "string" && (KONSIMENTO_DURUMLARI as readonly string[]).includes(v);
 }
 
-export function odemeAlindiMi(durum: string | null | undefined): boolean {
-  return !!durum && ODEME_ALINDI.has(durum);
-}
+/** Odeme ALINDI = telex | seawaybill | vesaik. 12.12.2026: TEK YERDE _shared/siparis-odeme.ts (siparis-rapor maili de kullanir). */
+import { odemeAlindiMi } from "@/supabase/functions/_shared/siparis-odeme";
+export { odemeAlindiMi };
 
 /** YYYY-MM-DD (yerel gun) */
 export function bugunIso(simdi: Date = new Date()): string {

@@ -22,21 +22,26 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 // artik tek "İç Piyasa" ogesi var; Alis da bu sekmelerden acilir.
 // 08.12.2026: "Sipariş Formu Yükle" ilk sekme (ihracattaki Proforma Yükle karsiligi; formu birak -> kontrol -> siparisi ac).
 // Siparis detay sayfasi (/ic-piyasa/siparis/<id>) Is Emirleri sekmesinin altinda sayilir.
-// 16.12.2026 (kullanici: "Ic piyasa sayfasi cok karisik ... daha yonetilebilir"): OZET -> DETAY duzeni. Ana sekmeler
-// Ozet (siparis raporu, acilis) / Is Emirleri / Alis; seyrek kullanilanlar "Diger" menusunde. Sayfa, adres, yetki DEGISMEDI.
+// 16.12.2026 (kullanici: "Ic piyasa sayfasi cok karisik ... daha yonetilebilir"): OZET -> DETAY duzeni. Sayfa, adres, yetki DEGISMEDI.
+// 16.12.2026 ikinci tur (kullanici): "Ozet yazan kismin yanindaki is emirleri ve alis yazisi kalkmali ... Detaylara gidebiliyor" ve
+//   "Ozet kisminda zaten siparis formu olustur var. Diger kismindaki siparis formu olustur / yukle kalkmali".
+//   -> Cubukta yalniz OZET + DIGER (Gemi Tahliye / Bildirimler / Musteriler / Fiyat Formu). Is Emirleri, Alis ve siparis formu
+//   sayfalari Ozet'teki dugme / "Detay" baglantilariyla acilir; o sayfadayken cubukta "konum" olarak gorunur (nerede oldugu belli olsun).
+//   Yalniz Alis yetkisi olan kullanicida (Ozet'i goremez) Alis sekmesi her zaman gorunur.
 type Sekme = { href: string; etiket: string; ikon: typeof FileText; yetki: "ic_piyasa" | "ic_alis" };
-const ANA_SEKMELER: Sekme[] = [
-  { href: "/ic-piyasa/rapor", etiket: "Özet", ikon: Sheet, yetki: "ic_piyasa" },
+const OZET: Sekme = { href: "/ic-piyasa/rapor", etiket: "Özet", ikon: Sheet, yetki: "ic_piyasa" };
+/** Cubukta sabit durmayan, Ozet'ten acilan sayfalar: yalniz o sayfadayken "konum" olarak gorunur. */
+const KONUM_SEKMELERI: Sekme[] = [
   { href: "/ic-piyasa/is-emirleri", etiket: "İş Emirleri", ikon: ClipboardList, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/alis", etiket: "Alış", ikon: PackageOpen, yetki: "ic_alis" },
-];
-const DIGER_SEKMELER: Sekme[] = [
   { href: "/ic-piyasa/siparis-formu", etiket: "Sipariş Formu Oluştur", ikon: FileSignature, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/siparis-yukle", etiket: "Sipariş Formu Yükle", ikon: Upload, yetki: "ic_piyasa" },
+];
+const DIGER_SEKMELER: Sekme[] = [
   // 25.11.2026: gemi tahliye (liman / teslim kg, gemiden satis) - ic_piyasa yetkisiyle
   { href: "/ic-piyasa/gemi", etiket: "Gemi Tahliye", ikon: Ship, yetki: "ic_piyasa" },
   { href: "/ic-piyasa/bildirimler", etiket: "Bildirimler", ikon: Bell, yetki: "ic_piyasa" },
-  { href: "/ic-piyasa/musteriler", etiket: "Müşteriler", ikon: Users, yetki: "ic_piyasa" },
+  { href: "/ic-piyasa/musteriler", etiket: "Müşteriler (Satış)", ikon: Users, yetki: "ic_piyasa" },
   { href: "/ic-piyasa", etiket: "Fiyat Formu", ikon: FileText, yetki: "ic_piyasa" },
 ];
 
@@ -74,7 +79,8 @@ export function IcPiyasaSekmeler() {
   }, [companyId, pathname, satisYetkisi]);
 
   const gorunur = (x: Sekme) => !!yetkiler.sayfa_yetkileri[x.yetki];
-  const ana = ANA_SEKMELER.filter(gorunur);
+  // Ozet + bulunulan sayfa (Ozet'i goremeyen yalniz-Alis kullanicisinda Alis her zaman)
+  const ana = [OZET, ...KONUM_SEKMELERI.filter((x) => icSekmeAktifMi(x.href, pathname) || (x.href === "/ic-piyasa/alis" && !satisYetkisi))].filter(gorunur);
   const diger = DIGER_SEKMELER.filter(gorunur);
   const digerAktif = diger.find((x) => icSekmeAktifMi(x.href, pathname)) || null;
 

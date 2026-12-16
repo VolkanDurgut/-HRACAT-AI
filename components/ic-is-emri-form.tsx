@@ -372,9 +372,9 @@ export function IcIsEmriForm({ acik, kapat, kaydedildi, musteriler, duzenlenen, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="is-emri-form-baslik">
-      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-8 sm:my-auto" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
-        {/* 16.12.2026: baslik ve alt dugmeler pencere kayarken gorunur kalir (uzun formda Musteri / Kaydet'e kaydirmadan ulasilir) */}
-        <div className="sticky top-0 z-10 rounded-t-2xl flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
+      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-auto flex flex-col max-h-[calc(100dvh-2rem)]" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+        {/* 16.12.2026: pencere ekran yuksekligiyle sinirli; baslik ve alt dugmeler sabit, yalniz orta bolum kayar (Musteri / Kaydet hep erisilebilir) */}
+        <div className="shrink-0 rounded-t-2xl flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
           <div>
             <h2 id="is-emri-form-baslik" className="text-base font-semibold text-white">{duzenlenen ? `${duzenlenen.is_emri_no} · Düzenle` : "Yeni İş Emri"}</h2>
             <p className="text-xs mt-0.5" style={{ color: TEXT_MUTED }}>İş emri numarası kaydedince verilir (IE-YYYY-NNNN). Kantarcı fiyatı görmez.</p>
@@ -382,7 +382,7 @@ export function IcIsEmriForm({ acik, kapat, kaydedildi, musteriler, duzenlenen, 
           <button onClick={() => !kaydediliyor && kapat()} className="p-1.5 rounded hover:bg-white/5" style={{ color: TEXT_MUTED }} aria-label="Kapat"><X size={16} /></button>
         </div>
 
-        <div className="px-5 py-4 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5">
           {/* Musteri */}
           <section>
             <BolumBaslik>Müşteri</BolumBaslik>
@@ -598,7 +598,7 @@ export function IcIsEmriForm({ acik, kapat, kaydedildi, musteriler, duzenlenen, 
           </section>
         </div>
 
-        <div className="sticky bottom-0 z-10 rounded-b-2xl flex justify-end gap-2 px-5 py-4 border-t" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
+        <div className="shrink-0 rounded-b-2xl flex justify-end gap-2 px-5 py-4 border-t" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
           <button onClick={kapat} disabled={kaydediliyor} className="px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>Vazgeç</button>
           <button onClick={kaydet} disabled={kaydediliyor || aktifMusteriler.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-white hover:brightness-110 disabled:opacity-60" style={{ backgroundColor: ACCENT }}>
             {kaydediliyor ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} {duzenlenen ? "Kaydet" : "İş Emrini Aç"}

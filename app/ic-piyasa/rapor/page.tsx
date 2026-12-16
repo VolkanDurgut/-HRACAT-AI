@@ -158,7 +158,7 @@ export default function SiparisRaporuPage() {
             </div>
 
             <RaporTablosu baslik="SATIŞ SİPARİŞ RAPORU (AKTİF BEKLEYEN & TAMAMLANAN)" bos="Aktif satış siparişi yok."
-              detay={{ href: "/ic-piyasa/is-emirleri", etiket: "İş Emirleri" }}
+              detay={{ href: "/ic-piyasa/is-emirleri", etiket: "Satış - Detay", aciklama: "İş Emirleri sayfasını açar" }}
               basliklar={["No", "Fiş Tarihi", "Cari Hesap Ünvanı", "Sipariş No", "Malzeme Açıklaması", "Birim", "Sipariş Miktarı (kg)", "Sevk Edilen (kg)", "Bekleyen (kg)", "Birim Fiyat", "Vade", "Toplam Tutar", "Termin", "Teslim / Satış", "Sistem No"]}
               sagaYasli={[0, 6, 7, 8, 9, 11]}
               satirlar={satis.map((s: RaporSatisSatiri, i) => ({
@@ -175,7 +175,7 @@ export default function SiparisRaporuPage() {
                 <p className="text-sm text-amber-300 flex items-center gap-2"><AlertCircle size={14} /> Alış tablosu okunamadı (veritabanı güncellemesi uygulanmamış olabilir).</p>
               ) : (
                 <RaporTablosu baslik="ALIŞ SİPARİŞ RAPORU (AKTİF BEKLEYEN & TAMAMLANAN)" bos="Aktif alış siparişi yok."
-                  detay={{ href: "/ic-piyasa/alis", etiket: "Alış" }}
+                  detay={{ href: "/ic-piyasa/alis", etiket: "Alış - Detay", aciklama: "Alış sayfasını açar" }}
                   basliklar={["No", "Fiş Tarihi", "Cari Hesap Ünvanı", "Sipariş No", "Malzeme Açıklaması", "Birim", "Sipariş Miktarı (kg)", "Teslim Alınan (kg)", "Bekleyen (kg)", "Birim Fiyat", "Vade", "Termin", "Teslim / Alım", "Toplam Tutar", "Sistem No"]}
                   sagaYasli={[0, 6, 7, 8, 9, 13]}
                   satirlar={alis.map((a: RaporAlisSatiri, i) => ({
@@ -215,16 +215,16 @@ const GENIS_SUTUN: Record<number, string> = { 2: "min-w-[190px]", 3: "min-w-[170
 function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, detay }: {
   baslik: string; basliklar: string[]; satirlar: { key: string; tamam: boolean; hucreler: string[] }[]; toplam: string[]; sagaYasli: number[]; bos: string;
   /** 16.12.2026: baslik sagindaki "Detay" baglantisi (Is Emirleri / Alis) */
-  detay?: { href: string; etiket: string };
+  detay?: { href: string; etiket: string; aciklama: string };
 }) {
   return (
     <section className="rounded-xl border overflow-hidden" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }} aria-label={baslik}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b" style={{ borderColor: CARD_BORDER }}>
         <h2 className="text-sm font-bold text-white">{baslik}</h2>
         {detay && (
-          <Link href={detay.href} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm font-semibold hover:bg-white/5"
+          <Link href={detay.href} title={detay.aciklama} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm font-semibold hover:bg-white/5"
             style={{ borderColor: "rgba(16,185,129,0.45)", color: "#34D399" }}>
-            Detay <ArrowRight size={14} /> {detay.etiket}
+            {detay.etiket} <ArrowRight size={14} />
           </Link>
         )}
       </div>

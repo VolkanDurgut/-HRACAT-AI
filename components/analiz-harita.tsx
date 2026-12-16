@@ -25,7 +25,8 @@ import { Panel } from "@/components/analiz-paneli";
 import type { LimanAktifligi } from "@/lib/sevkiyat-aktif";
 
 /** ulke: liman listede yoksa ulkenin ana limanina yaklasik konum icin (05.11.2026). */
-export type HaritaLimani = { ad: string; konteyner: number; dosya: number; satirlar: string[]; ulke?: string | null; aktif?: LimanAktifligi | null };
+/** konteyner = dosyalar + yukleme plani; planKonteyner = yalniz yukleme planindaki (dosyasi acilmamis) booking'ler. */
+export type HaritaLimani = { ad: string; konteyner: number; planKonteyner?: number; dosya: number; satirlar: string[]; ulke?: string | null; aktif?: LimanAktifligi | null };
 export type HaritaHatti = { cikis: CikisMerkezi; liman: string; konteyner: number };
 
 const MARKA_TURUNCU = "#F4A07C";
@@ -76,7 +77,13 @@ export function etiketYerlestir(noktalar: { ad: string; x: number; y: number; r:
   return sonuc;
 }
 
-export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanlar: HaritaLimani[]; hatlar: HaritaHatti[]; className?: string }) {
+/**
+ * dosyaKonteyneri: ustteki "Toplam Konteyner" kartiyla AYNI sayi (16.12.2026, kullanici: "KPI kartinda 486, harita
+ * basliginda 1.327 ... filtrelerin senkronize oldugundan emin olunmali"). Baslik once bu sayiyi, sonra yukleme planindan
+ * (sistem oncesi / dosyasi acilmamis) gelen konteyneri AYRI yazar; varis limani taninmadigi icin haritaya giremeyen
+ * dosya konteyneri de belirtilir.
+ */
+export function SevkiyatHaritasi({ limanlar, hatlar, dosyaKonteyneri, className = "" }: { limanlar: HaritaLimani[]; hatlar: HaritaHatti[]; dosyaKonteyneri?: number; className?: string }) {
   const kutuRef = useRef<HTMLDivElement>(null);
   const [boyut, setBoyut] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [secili, setSecili] = useState<string | null>(null);
@@ -196,6 +203,10 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
   // Ekranda olup etiketi cakisma yuzunden gizlenen limanlar: yakinlastirma ipucu (16.12.2026)
   const gizliEtiket = noktalar.filter((n) => n.x >= 0 && n.y >= 0 && n.x <= boyut.w && n.y <= boyut.h && !etiketHaritasi.has(n.ad));
   const toplamK = cizilenler.reduce((t, l) => t + l.konteyner, 0);
+  const planK = cizilenler.reduce((t, l) => t + (l.planKonteyner || 0), 0);
+  const haritadakiDosyaK = toplamK - planK;
+  const haritaDisiK = dosyaKonteyneri !== undefined ? Math.max(0, dosyaKonteyneri - haritadakiDosyaK) : 0;
+  const ust = (n: number) => n.toLocaleString("tr-TR");
   const seciliNokta = noktalar.find((n) => n.ad === secili) || null;
   const maxHat = Math.max(1, ...hatlar.map((h) => h.konteyner));
 
@@ -203,7 +214,7 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
     <Panel
       baslik="Sevkiyat Haritası"
       ikon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" /></svg>}
-      sag={`${cizilenler.length} liman · ${cizilenler.filter((l) => l.aktif).length} aktif · ${toplamK.toLocaleString("tr-TR")} konteyner`}
+      sag={<span data-harita-ozet="">{cizilenler.length} liman · {cizilenler.filter((l) => l.aktif).length} aktif · <b className="text-white font-semibold">{ust(dosyaKonteyneri ?? haritadakiDosyaK)}</b> konteyner{planK > 0 ? <> · <span title="Yükleme planındaki, sistemde dosyası açılmamış booking'ler (sistem öncesi sevkiyatlar dahil). Üstteki kartlara katılmaz.">+{ust(planK)} yükleme planı</span></> : null}</span>}
       className={className}
       govdeSinifi="flex flex-col"
       data-sevkiyat-haritasi=""
@@ -396,6 +407,8 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
         {temsiliVar && <span>Kesik ince çizgi: deniz rotası tanımlı olmayan liman (temsili)</span>}
         {yaklasikVar && <span className="inline-flex items-center gap-1.5" data-yaklasik-not=""><span className="w-2.5 h-2.5 rounded-full border border-dashed" style={{ borderColor: ACCENT }} /> Kesik çerçeve: liman listede yok, ülkenin ana limanı esas alındı (yaklaşık konum)</span>}
         {haritadaYok.length > 0 && <span data-haritada-yok="">Haritada konumu olmayan: {haritadaYok.join(", ")}</span>}
+        {planK > 0 && <span data-plan-notu="">Başlıktaki konteyner sayısı üstteki “Toplam Konteyner” kartıyla aynıdır; “+{ust(planK)} yükleme planı” sistemde dosyası açılmamış booking&apos;lerdir (sistem öncesi sevkiyatlar dahil), kartlara katılmaz</span>}
+        {haritaDisiK > 0 && <span data-harita-disi="">{ust(haritaDisiK)} konteyner varış limanı tanınmadığı için haritada gösterilemedi</span>}
       </div>
     </Panel>
   );

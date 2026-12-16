@@ -24,12 +24,14 @@ import { AylikGrafik, DagilimKarti, GostergeKutusu, OzetKarti, Panel, yuzdeMetni
 import { SevkiyatHaritasi, type HaritaHatti, type HaritaLimani } from "@/components/analiz-harita";
 import { cikisMerkezi, LIMAN_ES_ADLARI, type CikisMerkezi } from "@/lib/liman-koordinat";
 import { ETA_YOKSA_GUN, TRANSIT_PAYI as TRANSIT_PAYI_GUN, limanAktiflikleri, limanTransitGunleri, planSevkiyatlari, sevkiyatDurumu, type PlanHaritaSatiri } from "@/lib/sevkiyat-aktif";
-import { haritaPlaniOku } from "@/lib/analiz-harita-veri";
+import { dovizKurlariOku, haritaPlaniOku } from "@/lib/analiz-harita-veri";
 import { ayAdi } from "@/lib/analiz-ozet";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { LimanPerformansTablosu } from "@/components/analiz/liman-performans";
 import { AcenteNavlunTablosu } from "@/components/analiz/acente-navlun-tablosu";
 import { limanPerformansi, type AcenteOzeti, type TransitToplami } from "@/lib/analiz-tablolar";
+import { islemGunu, paraKodu, usdKarsiligi, type DovizKuru, type UsdKarsiligi } from "@/lib/analiz-kur";
+import { musteriGrupla } from "@/lib/analiz-musteri";
 import { SekmeCubugu } from "@/components/erp/sekme-cubugu";
 import { useUrlSekmesi } from "@/components/erp/use-url-sekmesi";
 
@@ -177,6 +179,8 @@ export default function AnalizPage() {
   const [dosyalar, setDosyalar] = useState<DosyaFull[]>([]);
   // Sevkiyat haritasi: yukleme planindaki (dosyasi acilmamis) booking'ler de (17.11.2026)
   const [plan, setPlan] = useState<PlanHaritaSatiri[]>([]);
+  // 16.12.2026: TCMB kurlari (EUR / TRY dosyalari USD'ye cevrilerek toplanir; lib/analiz-kur.ts)
+  const [kurlar, setKurlar] = useState<DovizKuru[]>([]);
   const [loading, setLoading] = useState(true);
   const [yilFiltre, setYilFiltre] = useState<string>(TUM_YILLAR);
   const [durumFiltre, setDurumFiltre] = useState<DurumFiltre>("tumu");
@@ -194,6 +198,7 @@ export default function AnalizPage() {
       .returns<Dosya[]>();
 
     haritaPlaniOku().then(setPlan).catch(() => setPlan([]));
+    dovizKurlariOku().then(setKurlar).catch(() => setKurlar([]));
     if (!dosyaData || dosyaData.length === 0) { setDosyalar([]); setLoading(false); return; }
     const dosyaIds = dosyaData.map((d: Dosya) => d.id);
     const [{ data: rezData }, { data: kontData }] = await Promise.all([
@@ -240,14 +245,20 @@ export default function AnalizPage() {
     return liste;
   }, [dosyalar, yilFiltre, durumFiltre]);
 
-  // Para birimi: en cok kullanilan. Birden fazlaysa toplamlar kur cevrimi
-  // olmadan yapildigi icin sayfada uyari gosterilir.
-  const { paraBirimi, paraBirimleri } = useMemo(() => {
-    const s: Record<string, number> = {};
-    filtrelenmis.forEach((d) => { const p = d.para_birimi || "USD"; s[p] = (s[p] || 0) + 1; });
-    const sirali = Object.entries(s).sort((a, b) => b[1] - a[1]).map(([p]) => p);
-    return { paraBirimi: sirali[0] || "USD", paraBirimleri: sirali };
-  }, [filtrelenmis]);
+  // KUR CEVRIMI (16.12.2026, kullanici: "EUR ve USD'yi dogrudan toplamak finansal acidan hatali bir KPI uretir"):
+  // tum toplamlar USD. USD disi dosya, islem (proforma) tarihindeki TCMB kuruyla USD'ye cevrilir (lib/analiz-kur.ts).
+  // Cevrilemeyen (kur tablosunda olmayan para birimi / kur yok) dosya toplamlara GIRMEZ ve sayfada adiyla uyarilir.
+  // Tekil dosya tutari (gemi listesi, son sevkiyatlar) kendi para biriminde kalir.
+  const paraBirimi = "USD";
+  const usdHaritasi = useMemo(() => new Map<string, UsdKarsiligi>(filtrelenmis.map((d) => [d.id, usdKarsiligi(d.toplam_tutar, d.para_birimi, islemGunu(d), kurlar)])), [filtrelenmis, kurlar]);
+  const usdTutar = useCallback((d: DosyaFull) => usdHaritasi.get(d.id)?.usd ?? 0, [usdHaritasi]);
+  const kurOzeti = useMemo(() => {
+    const cevrilen = filtrelenmis.filter((d) => usdHaritasi.get(d.id)?.cevrildi);
+    const cevrilemeyen = filtrelenmis.filter((d) => usdHaritasi.get(d.id)?.usd === null && (d.toplam_tutar || 0) !== 0);
+    const paralar = Array.from(new Set(cevrilen.map((d) => paraKodu(d.para_birimi)))).sort();
+    const yaklasik = cevrilen.filter((d) => usdHaritasi.get(d.id)?.yaklasik).length;
+    return { cevrilen, cevrilemeyen, paralar, yaklasik, sonKur: kurlar[kurlar.length - 1] ?? null };
+  }, [filtrelenmis, usdHaritasi, kurlar]);
 
   // SAYI STANDARDI (16.12.2026, kullanici: "tum panelde tek bir standart belirlenmeli"): Kontrol Merkezi'nin her
   // yerinde Turkce ayrac (binlik nokta, ondalik virgul), KISALTMA YOK ("$1,7 mn" / "$818,3 bin" kaldirildi).
@@ -261,7 +272,7 @@ export default function AnalizPage() {
     }
   }, [paraBirimi]);
 
-  const toplamHacim = useMemo(() => filtrelenmis.reduce((s, d) => s + (d.toplam_tutar || 0), 0), [filtrelenmis]);
+  const toplamHacim = useMemo(() => filtrelenmis.reduce((s, d) => s + usdTutar(d), 0), [filtrelenmis, usdTutar]);
   const toplamKonteyner = useMemo(() => filtrelenmis.reduce((s, d) => s + konteynerSayisi(d), 0), [filtrelenmis]);
   const toplamMts = useMemo(() => filtrelenmis.reduce((s, d) => s + dosyaMts(d), 0), [filtrelenmis]);
   const kapaliSayisi = filtrelenmis.filter(kapaliMi).length;
@@ -274,7 +285,7 @@ export default function AnalizPage() {
       const t = sevkiyatTarihi(d); if (!t) return;
       const ay = t.slice(0, 7);
       if (!sayac[ay]) sayac[ay] = { tutar: 0, konteyner: 0, mts: 0, dosya: 0 };
-      sayac[ay].tutar += d.toplam_tutar || 0;
+      sayac[ay].tutar += usdTutar(d);
       sayac[ay].konteyner += konteynerSayisi(d);
       sayac[ay].mts += dosyaMts(d);
       sayac[ay].dosya += 1;
@@ -291,24 +302,22 @@ export default function AnalizPage() {
       m += 1; if (m > 12) { m = 1; y += 1; }
     }
     return sonuc;
-  }, [filtrelenmis]);
+  }, [filtrelenmis, usdTutar]);
   // Bu ay (Istanbul): grafikte ileri tarihli ETD aylari "planlanan" cizilir.
   const buAy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 7);
 
-  const musteriSatirlari = useMemo<(ListeSatiri & { pay: number; dosya: number })[]>(() => {
-    const s: Record<string, { tutar: number; adet: number; konteyner: number }> = {};
-    filtrelenmis.forEach((d) => {
-      const m = d.alici_firma?.trim(); if (!m) return;
-      if (!s[m]) s[m] = { tutar: 0, adet: 0, konteyner: 0 };
-      s[m].tutar += d.toplam_tutar || 0; s[m].adet += 1; s[m].konteyner += konteynerSayisi(d);
-    });
-    return Object.entries(s).sort((a, b) => b[1].tutar - a[1].tutar).map(([ad, v]) => ({
-      anahtar: ad, ad, deger: tutarTam(v.tutar), olcu: v.tutar, dosya: v.adet,
-      pay: toplamHacim > 0 ? v.tutar / toplamHacim : 0,
-      alt: `${v.adet} dosya · ${v.konteyner} konteyner`,
-      ipucu: `${ad}: ${tutarTam(v.tutar)}`,
-    }));
-  }, [filtrelenmis, toplamHacim, tutarTam]);
+  // 16.12.2026 (kullanici: "BOULANGERIE FARID ve BOULANGERIE FARID B.P. ayri satirlarda"): ayni firmanin farkli
+  // yazimlari tek satir (lib/analiz-musteri.ts: B.P. / LTD / SARL gibi ekler ve ada yapismis adres basi yok sayilir).
+  const musteriSatirlari = useMemo<(ListeSatiri & { pay: number; dosya: number })[]>(() =>
+    musteriGrupla(filtrelenmis, (d) => d.alici_firma, (d) => d.olusturma_tarihi || "", (d) => d.alici_adresi)
+      .map((g) => ({ g, tutar: g.dosyalar.reduce((t, d) => t + usdTutar(d), 0), konteyner: g.dosyalar.reduce((t, d) => t + konteynerSayisi(d), 0) }))
+      .sort((a, b) => b.tutar - a.tutar)
+      .map(({ g, tutar, konteyner }) => ({
+        anahtar: g.anahtar, ad: g.ad, deger: tutarTam(tutar), olcu: tutar, dosya: g.dosyalar.length,
+        pay: toplamHacim > 0 ? tutar / toplamHacim : 0,
+        alt: `${g.dosyalar.length} dosya · ${konteyner} konteyner${g.yazimlar.length > 1 ? ` · ${g.yazimlar.length} yazım birleşti` : ""}`,
+        ipucu: g.yazimlar.length > 1 ? `${g.ad}: ${tutarTam(tutar)}\nBirleştirilen yazımlar:\n${g.yazimlar.join("\n")}` : `${g.ad}: ${tutarTam(tutar)}`,
+      })), [filtrelenmis, toplamHacim, tutarTam, usdTutar]);
 
   // Liman bazli toplamlar (birlestirilmis ad ile).
   const limanlar = useMemo(() => {
@@ -318,7 +327,7 @@ export default function AnalizPage() {
       if (!s[anahtar]) s[anahtar] = { tutar: 0, konteyner: 0, adet: 0, mts: 0, yazimlar: new Set(), teslim: new Set(), ulke: null };
       // Harita: liman listede yoksa ulkenin ana limanina yaklasik konum (05.11.2026)
       if (!s[anahtar].ulke) s[anahtar].ulke = gidecegiUlke(d.varis_limani) || dosyaTicaretUlkesi(d.ticaret_ulkesi, d.alici_adresi);
-      s[anahtar].tutar += d.toplam_tutar || 0;
+      s[anahtar].tutar += usdTutar(d);
       s[anahtar].konteyner += konteynerSayisi(d);
       s[anahtar].adet += 1;
       s[anahtar].mts += dosyaMts(d);
@@ -326,7 +335,7 @@ export default function AnalizPage() {
       const t = d.teslim_sekli?.trim().toUpperCase(); if (t) s[anahtar].teslim.add(t);
     });
     return s;
-  }, [filtrelenmis]);
+  }, [filtrelenmis, usdTutar]);
 
   const yazimIpucu = (ad: string, yazimlar: Set<string>) =>
     yazimlar.size > 1 ? `${ad} — birleştirilen yazımlar:\n${Array.from(yazimlar).join("\n")}` : Array.from(yazimlar)[0];
@@ -475,9 +484,9 @@ export default function AnalizPage() {
     return true;
   }), [planDosyalari, yilFiltre, durumFiltre, bugunIst, etaYoksaGun]);
   const haritaLimanlari = useMemo<HaritaLimani[]>(() => {
-    type Top = { konteyner: number; dosya: number; booking: number; tutar: number; mts: number; teslim: Set<string>; ulke: string | null };
+    type Top = { konteyner: number; planKonteyner: number; dosya: number; booking: number; tutar: number; mts: number; teslim: Set<string>; ulke: string | null };
     const t = new Map<string, Top>();
-    const al = (ad: string) => { let x = t.get(ad); if (!x) { x = { konteyner: 0, dosya: 0, booking: 0, tutar: 0, mts: 0, teslim: new Set(), ulke: null }; t.set(ad, x); } return x; };
+    const al = (ad: string) => { let x = t.get(ad); if (!x) { x = { konteyner: 0, planKonteyner: 0, dosya: 0, booking: 0, tutar: 0, mts: 0, teslim: new Set(), ulke: null }; t.set(ad, x); } return x; };
     Object.entries(limanlar).forEach(([ad0, v]) => {
       const x = al(haritaAnahtari(ad0) as string);
       x.konteyner += v.konteyner; x.dosya += v.adet; x.tutar += v.tutar; x.mts += v.mts;
@@ -486,7 +495,7 @@ export default function AnalizPage() {
     });
     filtreliPlan.forEach((p) => {
       const x = al(planHaritaLimani(p.varis_limani) as string);
-      x.konteyner += p.konteyner; x.booking += 1;
+      x.konteyner += p.konteyner; x.planKonteyner += p.konteyner; x.booking += 1;
       if (!x.ulke) x.ulke = gidecegiUlke(p.varis_limani);
     });
     // Su an sevkiyati olan liman her zaman haritada (filtre disinda kalsa bile)
@@ -496,11 +505,12 @@ export default function AnalizPage() {
       aktif: aktiflik.get(ad) || null,
       ulke: v.ulke,
       konteyner: v.konteyner,
+      planKonteyner: v.planKonteyner,
       dosya: v.dosya,
       satirlar: [
         v.tutar > 0 ? `Hacim ${tutarTam(v.tutar)}` : null,
         v.mts > 0 && v.tutar > 0 ? `Ortalama ${tutarTam(v.tutar / v.mts)} / MTS` : null,
-        v.booking > 0 ? `Yükleme planı: ${v.booking} booking (dosyası açılmamış)` : null,
+        v.booking > 0 ? `Yükleme planı: ${v.booking} booking · ${v.planKonteyner} konteyner (dosyası açılmamış)` : null,
         v.teslim.size ? `Teslim: ${Array.from(v.teslim).sort().join(", ")}` : null,
         transitGunleri.has(ad) ? `Ortalama transit ≈ ${transitGunleri.get(ad)! - TRANSIT_PAYI_GUN} gün` : null,
       ].filter((x): x is string => !!x),
@@ -635,10 +645,21 @@ export default function AnalizPage() {
         <EmptyState icon={<BarChart3 size={48} />} title="Bu filtrede dosya yok" description="Durum veya yıl seçimini değiştirin." />
       ) : (
         <>
-          {paraBirimleri.length > 1 && (
-            <div className="rounded-xl border px-4 py-3 mb-4 flex items-start gap-2 text-xs" style={{ backgroundColor: "rgba(245,158,11,0.08)", borderColor: "rgba(245,158,11,0.3)", color: "#FCD34D" }}>
+          {/* 16.12.2026: kur cevrimi bilgisi (notr) + cevrilemeyen dosya uyarisi (sari) */}
+          {kurOzeti.cevrilen.length > 0 && (
+            <div className="rounded-xl border px-4 py-2.5 mb-4 flex items-start gap-2 text-xs" style={{ backgroundColor: "rgba(56,189,248,0.06)", borderColor: "rgba(56,189,248,0.25)", color: "#BAE6FD" }} data-kur-bilgisi="">
+              <Wallet size={14} className="shrink-0 mt-0.5" aria-hidden />
+              <span>
+                Tüm tutarlar USD. {kurOzeti.cevrilen.length} dosya ({kurOzeti.paralar.join(", ")}) proforma tarihindeki TCMB kuruyla USD&apos;ye çevrildi
+                {kurOzeti.sonKur ? <> · son kur {kurOzeti.sonKur.kaynak.replace(/^TCMB\s*/, "")}: 1 EUR = {kurOzeti.sonKur.eur_usd.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} USD</> : null}
+                {kurOzeti.yaklasik > 0 ? <> · {kurOzeti.yaklasik} dosyada kur kaydı başlamadan önceki tarih için ilk kayıtlı kur kullanıldı</> : null}.
+              </span>
+            </div>
+          )}
+          {kurOzeti.cevrilemeyen.length > 0 && (
+            <div className="rounded-xl border px-4 py-3 mb-4 flex items-start gap-2 text-xs" style={{ backgroundColor: "rgba(245,158,11,0.08)", borderColor: "rgba(245,158,11,0.3)", color: "#FCD34D" }} data-kur-uyarisi="">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-              <span>Dosyalarda birden fazla para birimi var ({paraBirimleri.join(", ")}). Tutarlar kur çevrimi yapılmadan toplanır; toplamlar {paraBirimi} olarak gösterilir.</span>
+              <span>{kurOzeti.cevrilemeyen.length} dosyanın tutarı USD&apos;ye çevrilemediği için toplamlara katılmadı: {kurOzeti.cevrilemeyen.map((d) => `${d.dosya_no} (${paraKodu(d.para_birimi)})`).join(", ")}.</span>
             </div>
           )}
 
@@ -682,7 +703,7 @@ export default function AnalizPage() {
                 {aylikTrend.length > 0 && (
                   <AylikGrafik className="" veri={aylikTrend} buAy={buAy} tutarTam={tutarTam} paraBirimi={paraBirimi} ikon={<BarChart3 size={12} />} />
                 )}
-                <SevkiyatHaritasi className={aylikTrend.length > 0 ? "" : "xl:col-span-2"} limanlar={haritaLimanlari} hatlar={haritaHatlari} />
+                <SevkiyatHaritasi className={aylikTrend.length > 0 ? "" : "xl:col-span-2"} limanlar={haritaLimanlari} hatlar={haritaHatlari} dosyaKonteyneri={toplamKonteyner} />
               </div>
               {/* Ozet + musteri dagilimi */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

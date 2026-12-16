@@ -1,7 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { talimatMailiHtml, type OnayDosyasi, type OnayKonteyneri, type OnayOzeti, type OnayRezervasyonu } from "../_shared/fatura-onay.ts";
+import { talimatMailiHtml, type TalimatEkDurumu, type OnayDosyasi, type OnayKonteyneri, type OnayOzeti, type OnayRezervasyonu } from "../_shared/fatura-onay.ts";
 import { raporAyari } from "../_shared/rapor-alici.ts";
 import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
+// 16.12.2026: PDF eki - uygulamadaki AYNI uretici (uretilmis paket: scripts/fatura-talimati-paketi.mjs)
+import { faturaTalimatiEki } from "../_shared/fatura-talimati-pdf.paket.js";
+import { BAYRAK_PNG_BASE64 } from "../_shared/bayrak-png-base64.ts";
 
 // ============================================================================
 // FATURA TALIMATI MAILI (fatura-onay) - 11.11.2026, 14.11.2026 onay adimi kaldirildi
@@ -12,8 +15,12 @@ import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
 //   Alicilar: export@, execution@, bbt@, operation@, export2@ -> Ayarlar > Rapor Alicilari > "Fatura Talimati"
 //   (rapor anahtari 'fatura_onay'; Alici + CC). 'fatura_dagitim' listesi artik KULLANILMIYOR.
 // Liste canli DEGILSE mail YALNIZ test adresine (FATURA_ONAY_TEST_ALICISI secret'i) "[TEST]" konuyla gider.
-// PDF tarayicida uretilir (lib/fatura-talimati-pdf-builder): mailde ek yok, "Fatura Talimatini Indir (PDF)" dugmesi
+// PDF tarayicida uretilir (lib/fatura-talimati-pdf-builder): "Fatura Talimatini Indir (PDF)" dugmesi
 //   /fatura-onay?id=..&indir=1 sayfasini acar; sayfa ayni PDF'i olusturup indirir (giris gerekir).
+// 16.12.2026 (kullanici: "FATURA TALIMATI GONDERILEN MAILDE EKTE PDF OLARAK GONDERILMELI", onaylandi): ayni PDF bu
+//   fonksiyonda da uretilir ve maile EKLENIR (lib/fatura-talimati-ek.ts -> _shared/fatura-talimati-pdf.paket.js; bayrak
+//   PNG'leri _shared/bayrak-png-base64.ts). Veri service_role ile sirket filtresiyle okunur (sayfadaki sorgularin aynisi).
+//   PDF uretilemezse mail EKSIZ gider, mailde uyari + indirme dugmesi (talimat maili hic gecikmez).
 // Dosyadaki fatura_talimati_gonderildi isaretine DOKUNULMAZ (konsimento beklentisini baslatir; dosya sayfasindaki
 //   "Fatura Talimati" maili isaretler).
 // CAGRILAR:
@@ -125,7 +132,8 @@ const tamMi = (o: OnayOzeti) => {
   return rk > 0 && o.konteynerler.length === rk;
 };
 
-async function mailGonder(m: { from: string; to: string[]; cc?: string[]; subject: string; html: string }): Promise<string | null> {
+type EkDosya = { filename: string; content: string };
+async function mailGonder(m: { from: string; to: string[]; cc?: string[]; subject: string; html: string; attachments?: EkDosya[] }): Promise<string | null> {
   if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY tanımlı değil.");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -136,8 +144,49 @@ async function mailGonder(m: { from: string; to: string[]; cc?: string[]; subjec
   return ((await res.json().catch(() => ({}))) as { id?: string }).id || null;
 }
 
+type Satir = Record<string, unknown> & { id: string; dosya_id?: string; dosya_no?: string | null };
+type Parca = { sira: number; belgeNo: string; belgeTarihi: string | null; kg: number; faturaNo: string | null };
+/** lib/diib/veri.ts dosyaBolunmesiGetir ile ayni: 2'den az parca ya da hata -> []. */
+async function bolunmeOku(companyId: string, dosyaId: string): Promise<Parca[]> {
+  try {
+    const bo = await oku<{ sira: number; diib_id: string; miktar_kg: number; fatura_no: string | null }>(`diib_dosya_bolunmeleri?select=sira,diib_id,miktar_kg,fatura_no&company_id=eq.${companyId}&dosya_id=eq.${dosyaId}`);
+    if (bo.length < 2) return [];
+    const ids = Array.from(new Set(bo.map((x) => x.diib_id))).filter((x) => UUID_RE.test(x));
+    const b = await oku<{ id: string; belge_no: string; belge_tarihi: string | null }>(`diib_belgeleri?select=id,belge_no,belge_tarihi&company_id=eq.${companyId}&id=in.(${ids.join(",")})`);
+    const belge = new Map(b.map((x) => [x.id, x]));
+    return bo.map((x) => ({
+      sira: Number(x.sira), belgeNo: belge.get(x.diib_id)?.belge_no ?? "-", belgeTarihi: belge.get(x.diib_id)?.belge_tarihi ?? null,
+      kg: Number(x.miktar_kg), faturaNo: x.fatura_no ?? null,
+    })).sort((a, c) => a.sira - c.sira);
+  } catch {
+    return [];
+  }
+}
+/** Talimat PDF'i (mail eki): dosya sayfasi / talimat sayfasiyla ayni veri ve uretici; grupta grubun tek talimati. */
+async function talimatEki(o: GrupOzeti): Promise<EkDosya> {
+  const companyId = o.dosya.company_id;
+  const ids = o.uyeler.map((u) => u.dosya.id).filter((x) => UUID_RE.test(x));
+  const liste = ids.join(",");
+  const [d, r, k] = await Promise.all([
+    oku<Satir>(`ihracat_dosyalari?select=*&company_id=eq.${companyId}&id=in.(${liste})`),
+    oku<Satir>(`rezervasyonlar?select=*&company_id=eq.${companyId}&dosya_id=in.(${liste})&order=olusturma_tarihi.asc,id.asc`),
+    oku<Satir>(`konteynerler?select=*&company_id=eq.${companyId}&dosya_id=in.(${liste})&order=olusturma_tarihi.asc,id.asc`),
+  ]);
+  if (d.length !== ids.length) throw new Error("Talimat dosyalarının bazıları okunamadı.");
+  const uyeler = d.map((dosya) => ({ dosya, rezervasyonlar: r.filter((x) => x.dosya_id === dosya.id), konteynerler: k.filter((x) => x.dosya_id === dosya.id) }));
+  const bolunmeler = new Map(await Promise.all(ids.map(async (id) => [id, await bolunmeOku(companyId, id)] as const)));
+  const ana = uyeler.find((u) => u.dosya.id === o.dosya.id);
+  if (!ana) throw new Error("Talimat dosyası okunamadı.");
+  const grup = uyeler.length >= 2
+    ? { uyeler, bolunmeliDosyalar: uyeler.filter((u) => (bolunmeler.get(u.dosya.id) || []).length >= 2).map((u) => u.dosya.dosya_no || u.dosya.id) }
+    : null;
+  const e = faturaTalimatiEki({ ...ana, bolunme: bolunmeler.get(ana.dosya.id) || [], grup },
+    (kod: string) => (BAYRAK_PNG_BASE64[kod] ? `data:image/png;base64,${BAYRAK_PNG_BASE64[kod]}` : null));
+  return { filename: e.ad, content: e.base64 };
+}
+
 /** Kayit (durum 'gonderildi') + talimat maili. Mail gitmezse kayit silinir (sonraki taramada tekrar denenir). */
-async function talimatGonder(o: OnayOzeti & { dosya: DosyaSatiri }, kaynak: "otomatik" | "elle", gonderen: string | null) {
+async function talimatGonder(o: GrupOzeti, kaynak: "otomatik" | "elle", gonderen: string | null) {
   // Birlesik fatura: grubun ozeti (rezervasyon + konteynerler butun dosyalardan); kayit bu dosyaya yazilir
   const companyId = o.dosya.company_id;
   const ayar = await raporAyari(SUPABASE_URL, basliklar, companyId, "fatura_onay", { canli: false, alicilar: [] });
@@ -152,14 +201,18 @@ async function talimatGonder(o: OnayOzeti & { dosya: DosyaSatiri }, kaynak: "oto
   if (!k.ok) throw new Error(`fatura_talimati_onaylari yazılamadı (HTTP ${k.status}): ${(await k.text()).slice(0, 200)}`);
   const kayit = ((await k.json()) as { id: string }[])[0];
   const ad = await sirketAdi(companyId);
-  const m = talimatMailiHtml(o, kayit.id, ad);
+  // 16.12.2026: PDF eki; uretilemezse mail eksiz gider (uyari metniyle)
+  let ek: EkDosya | null = null;
+  try { ek = await talimatEki(o); } catch (e) { console.error("fatura-onay PDF eki uretilemedi:", e instanceof Error ? e.message : String(e)); }
+  const ekDurumu: TalimatEkDurumu = ek ? "ekli" : "uretilemedi";
+  const m = talimatMailiHtml(o, kayit.id, ad, ekDurumu);
   try {
-    await mailGonder({ from: UNEX_AI_GONDEREN, to, ...(cc.length ? { cc } : {}), subject: etiketliKonu("Önemli", `${test ? "[TEST] " : ""}${m.konu}`), html: m.html });
+    await mailGonder({ from: UNEX_AI_GONDEREN, to, ...(cc.length ? { cc } : {}), subject: etiketliKonu("Önemli", `${test ? "[TEST] " : ""}${m.konu}`), html: m.html, ...(ek ? { attachments: [ek] } : {}) });
   } catch (e) {
     await fetch(`${SUPABASE_URL}/rest/v1/fatura_talimati_onaylari?id=eq.${kayit.id}`, { method: "DELETE", headers: basliklar });
     throw e;
   }
-  return { gonderildi: true, id: kayit.id, test, alicilar: [...to, ...cc] };
+  return { gonderildi: true, id: kayit.id, test, alicilar: [...to, ...cc], ek: ekDurumu };
 }
 
 Deno.serve(async (req: Request) => {

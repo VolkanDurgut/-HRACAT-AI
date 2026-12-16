@@ -5,6 +5,7 @@
  *   gonderilsin. Mail metni: Harun Bey merhaba, Fatura talimati ektedir gibi; musteri, konteyner adedi ve varis limani
  *   dosya bilgileriyle. PDF indir butonu eklenecek." Alicilar: export@, execution@, bbt@, operation@, export2@
  *   (Ayarlar > Rapor Alicilari > "Fatura Talimati"; rapor anahtari 'fatura_onay' degismedi).
+ *   16.12.2026: PDF mailde EK olarak da gider (edge fonksiyon sunucuda uretir; talimatMailiHtml ek parametresi).
  *   PDF tarayicida uretilir (lib/fatura-talimati-pdf-builder); mail eki yerine "PDF indir" dugmesi talimat sayfasini
  *   (/fatura-onay?id=..&indir=1) acar, sayfa ayni PDF'i olusturup indirir.
  * Tema: 17.11.2026'dan beri ortak operasyon mail kalibi (operasyon-mail.ts; konsimento talimati ile ayni).
@@ -59,7 +60,12 @@ export const talimatYolu = (kayitId: string) => `/fatura-onay?id=${encodeURIComp
  * dosya no + "Fatura Talimatini Indir (PDF)" dugmesi. Onay / revize YOK.
  * 17.11.2026: ortak operasyon mail kalibi (operasyon-mail.ts; konsimento talimati ve VGM raporu ile ayni tarz).
  */
-export function talimatMailiHtml(o: OnayOzeti, kayitId: string, sirketAdi: string): { konu: string; html: string } {
+/**
+ * 16.12.2026 (kullanici: "FATURA TALIMATI GONDERILEN MAILDE EKTE PDF OLARAK GONDERILMELI"): ek = "ekli" -> metin
+ * "PDF olarak ektedir"; "uretilemedi" -> ek olmadan gider, uyari + indirme dugmesi. Verilmezse eski metin (yalniz dugme).
+ */
+export type TalimatEkDurumu = "ekli" | "uretilemedi";
+export function talimatMailiHtml(o: OnayOzeti, kayitId: string, sirketAdi: string, ek?: TalimatEkDurumu): { konu: string; html: string } {
   const d = o.dosya;
   const grup = (o.grupDosyalari || []).length >= 2 ? o.grupDosyalari! : null;
   const konu = dagitimKonusu(d, o.konteynerler, grup?.length || 0);
@@ -75,15 +81,17 @@ export function talimatMailiHtml(o: OnayOzeti, kayitId: string, sirketAdi: strin
     ustEtiket: OP_UNEX_AI_ETIKETI, // 07.12.2026: sirket adi yerine Unex AI (sirketAdi parametresi geriye uyum icin duruyor)
     baslik: grup ? "Birleşik fatura talimatı hazır" : "Fatura talimatı hazır",
     hitap: "Harun Bey merhaba,",
-    girisHtml: grup
-      ? "Aynı müşteri ve aynı gemideki dosyalar için <b>tek fatura</b> talimatı hazırdır. Aşağıdaki düğmeden PDF olarak indirebilirsiniz."
-      : "Fatura talimatı hazırdır. Aşağıdaki düğmeden PDF olarak indirebilirsiniz.",
+    girisHtml: (grup
+      ? "Aynı müşteri ve aynı gemideki dosyalar için <b>tek fatura</b> talimatı hazırdır. "
+      : "Fatura talimatı hazırdır. ")
+      + (ek === "ekli" ? "Talimat bu e-postaya <b>PDF olarak eklenmiştir</b>; aşağıdaki düğmeden de indirebilirsiniz." : "Aşağıdaki düğmeden PDF olarak indirebilirsiniz."),
+    uyarilar: ek === "uretilemedi" ? [{ ton: "amber", html: "<b>PDF eki oluşturulamadı.</b> Talimatı aşağıdaki düğmeden indirebilirsiniz." }] : [],
     bilgiler,
     dugmeler: [
       { metin: "Fatura Talimatını İndir (PDF)", href: `${RAPOR_URL}${talimatYolu(kayitId)}`, birincil: true },
       { metin: "Dosyayı aç", href: `${RAPOR_URL}/dosya/${d.id}?tab=evraklar` },
     ],
-    altNotHtml: `İndirmek için UNEX-AI hesabınızla giriş yapmanız gerekir. Bu e-posta, dosyanın bütün konteynerleri girildiğinde otomatik gönderilir.`,
+    altNotHtml: `${ek === "ekli" ? "Ek, gönderim anındaki sistem bilgileriyle oluşturuldu. " : ""}Düğmeden indirmek için UNEX-AI hesabınızla giriş yapmanız gerekir. Bu e-posta, dosyanın bütün konteynerleri girildiğinde otomatik gönderilir.`,
   });
   return { konu, html };
 }

@@ -5,6 +5,7 @@
  *  - Rezervasyondaki konteynerlerin hepsi girilince pg_cron (10 dk) talimat mailini atar (kayit durumu 'gonderildi').
  *  - /fatura-onay?id=...&indir=1 sayfasi talimatin PDF'ini dosya sayfasiyla AYNI ureticiyle
  *    (lib/fatura-talimati-pdf-builder) tarayicida olusturur, onizler ve indirir.
+ *  - 16.12.2026: ayni PDF mailde EK olarak da gider (edge sunucuda uretir; lib/fatura-talimati-ek.ts).
  *  - Dosya sayfasinda (Konteynerler) son durum + "Simdi gonder / Tekrar gonder".
  * Eski kayitlarda 'bekliyor' / 'onaylandi' / 'revize' durumlari kalabilir (yalniz gosterim).
  */
@@ -13,6 +14,7 @@ import { faturaTalimatiPdfOlustur } from "@/lib/fatura-talimati-pdf-builder";
 import { bayrakPng } from "@/lib/bayraklar";
 import { dosyaTicaretUlkesi } from "@/lib/ulke-bul";
 import type { TalimatParcaGirdisi } from "@/lib/diib/bolunme-talimat";
+import { talimatPdfAdi } from "@/lib/fatura-talimati-ek";
 
 /** 14.11.2026 atlandi: canliya geciste mail istenmeyen eski hazir dosya (mail GITMEDI). */
 export type FaturaOnayDurumu = "gonderildi" | "atlandi" | "bekliyor" | "onaylandi" | "revize";
@@ -75,7 +77,8 @@ export async function talimatMailiGonder(dosyaId: string): Promise<{ test: boole
   return { test: v.test === true, alicilar: Array.isArray(v.alicilar) ? (v.alicilar as string[]) : [] };
 }
 
-export const talimatPdfAdi = (dosyaNo: string | null | undefined) => `Fatura_Talimati_${(dosyaNo || "dosya").replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+// 16.12.2026: tanim lib/fatura-talimati-ek.ts'e tasindi (mail eki ayni adi kullanir)
+export { talimatPdfAdi };
 
 /** Dosya sayfasindaki "Fatura Talimati Indir" ile AYNI PDF (bayrak dahil): onizleme / indirme blob'u. */
 export async function talimatPdfUret(dosya: Dosya, rezervasyonlar: Rezervasyon[], konteynerler: Konteyner[], bolunme: TalimatParcaGirdisi[]): Promise<{ blob: Blob; ad: string }> {

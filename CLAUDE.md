@@ -5,6 +5,8 @@ hızlıca bağlam kazanması ve tekrar eden hataları yapmaması için tutulur. 
 değişikliği yapmadan önce oku; proje konvansiyonları veya iş akışı değiştiğinde
 güncelle.
 
+Yetki sınırları ve görev dağılımı için [AGENTS.md](AGENTS.md) bağlayıcıdır. Claude bağımsız denetim yapar. Ayrı geliştirme yetkisi verilmedikçe kaynak kodunu değiştirmez.
+
 ## Konu dosyaları — HANGİ İŞTE NE OKUNUR (02.11.2026)
 
 Bu kök dosya her oturumda otomatik yüklenir; ayrıntılar konu dosyalarındadır ve
@@ -64,8 +66,7 @@ dosyasına yazılır; kök yalnız proje çapındaki kurallar için büyür.
   SEVKİYATI ayrı satır tutar: 18 kont. sipariş = 6+6+6). Karşılıksız aktif Excel satırları: `siparis_eslesmeyenler()`.
 - Beyanname kontrolü birleşik fatura grubunda grubun TOPLAMIYLA karşılaştırır (`grupBeklenenBirlestir`); sonuçta
   `grup_dosya_sayisi`. Asistan grup başına tek beyanname görevi açar.
-- Teslim: her parça bitince HEMEN commit + bundle (02.11.2026: çalışma ortamı sıfırlanınca
-  commit'lenmemiş iş kayboldu).
+- Teslimde tamamlanan işleri ve açık doğrulamaları kaydet. Otomatik commit veya zorunlu bundle yoktur. Aşağıdaki Git iş akışını uygula.
 
 ## Testler ve CI (13.11.2026)
 - `npm test` = `tests/*.test.ts` (Node `node:test` + `tsx`; `@/` yolu çalışır). Saf modüller: cut-off saatleri,
@@ -136,34 +137,10 @@ Rapor gönderim saatlerine yakın (ör. ilk canlı rapordan önceki akşam) çek
 
 ## Git iş akışı — ÇOK ÖNEMLİ
 
-**Bu oturumun (Claude'un) bu repoya doğrudan `git push` yetkisi YOK.** Proxy
-seviyesinde 403 ile reddediliyor çünkü repo, oturumun yetkili kaynak listesine
-eklenmemiş. Bu her seferinde tekrar deneyip zaman kaybetmeye değmez — durum
-netse doğrudan aşağıdaki yola geç:
-
-1. Kod değişikliğini normal şekilde yap, `git commit` ile yerelde commit et.
-2. `git push` başarısız olacak (proxy 403). Bunu bir hata gibi tekrar tekrar
-   denemeye gerek yok, beklenen bir durum.
-3. Değişikliği bir **git bundle** olarak paketle ve `SendUserFile` ile kullanıcıya
-   ilet:
-   ```
-   git bundle create <isim>.bundle <önceki-teslim-edilen-commit>..HEAD
-   ```
-   Bundle'ın kapsadığı taban commit'i (`<önceki-teslim-edilen-commit>`) doğru
-   seçmek önemli — kullanıcının en son uyguladığı/push ettiği commit olmalı,
-   yoksa bundle onların ağacına uygulanmaz.
-4. Kullanıcıya şu komutları ver (Windows/PowerShell kullanıyor):
-   ```
-   git fetch "<indirilen-bundle-yolu>" HEAD:<geçici-branch-adı>
-   git log main..<geçici-branch-adı> --oneline
-   git merge <geçici-branch-adı>
-   git push origin main
-   git branch -d <geçici-branch-adı>
-   ```
-   Not: Bundle `main:...` değil `HEAD:...` ile fetch edilmeli — bundle'ı
-   `git bundle create ... BASE..HEAD` ile oluşturduğumuzda ref adı `HEAD` olarak
-   paketlenir, `main` değil. `main:...` denenirse "couldn't find remote ref
-   main" hatası alınır.
+1. Claude GitHub ve Netlify durumunu salt okunur denetler. Denetim yetkisi Git yazma yetkisi vermez.
+2. Commit ve push için öncelik doğrudan yerel projedir. Commit, push ve canlı yayın ayrı ayrı yetkilendirilir. Özellik dalı ve PR yöntemini esas al.
+3. `main` dalına merge veya push ve canlı yayını tetikleyen diğer işlemler için işlemden önce ayrıca işleme özel S3 yayın onayı al.
+4. Bundle ve manuel PowerShell teslimini yalnızca doğrudan teslim zorunlu olarak engellendiğinde ve ayrıca yetkilendirildiğinde kullan. Önceki proxy 403 gibi bir erişim engelini aşmaya çalışma, başarısız denemeyi tekrarlama. Bundle tabanını kullanıcının son uyguladığı commit ile doğrula. `BASE..HEAD` biçiminde oluşturulan bundle için geçici dala alınacak kaynak ref `HEAD` olur. Alternatif teslim de aynı onaylara tabidir.
 5. Kullanıcı push'u kendi kimliğiyle yapıyor, bu yüzden commit yazarlığı
    `VolkanDurgut@users.noreply.github.com` olarak KALMALI. Bunu
    `noreply@anthropic.com` / "Claude" olarak değiştirme — bu, gerçekte push
@@ -298,7 +275,7 @@ ayarlarından çözülür — Claude'un commit yazarlığını değiştirmesiyle
 
 ## Genel çalışma prensibi
 
-- Değişiklik küçük/nettse direkt yap, geniş kapsamlı/geri alınamaz bir şeyse
+- Ayrı geliştirme yetkisi kapsamında küçük ve net değişiklikleri yap. Geniş kapsamlı veya geri alınamaz bir işlem için
   önce sor.
 - Bir önceki oturumdan/chat'ten gelen bağlam (özet nedeniyle) eksik olabilir —
   emin olmadığın proje detayı varsa (örn. "bu migration uygulandı mı", "bu

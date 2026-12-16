@@ -4,6 +4,16 @@ Bu dizin, bir göreve başlarken hangi kaynağın okunacağını gösterir.
 [Çalışma anayasası](../../AGENTS.md) yetkiyi, [güncel durum](GUNCEL-DURUM.md) son yerel doğrulamayı belirtir.
 Aşağıdaki iş kuralları mevcut belgelerden özetlenmiştir. Canlı davranışın doğrulaması ayrı yapılır.
 
+## Kalıcı görev dağılımı (011/B-3)
+
+[AGENTS.md bölüm 5](../../AGENTS.md) görev dağılımını ve teslim sırasını belirler. Volkan Durgut nihai karar ve yetkilendirmeden, Sohbet ChatGPT teknik yönetim, geliştirme kararları ve görev hazırlığından, Masaüstü ChatGPT sistem incelemesi, frontend ve backend geliştirme, optimizasyon, hata düzeltme ve test hazırlığından sorumludur.
+
+Claude bağımsız kod denetimi yapar, geçmiş kullanıcı kararlarını ve kaliteyi gözetir. Ayrı geliştirme yetkisi olmadan kaynakları değiştirmez. Aynı kaynak dosyasında iki ajan eşzamanlı geliştirme yapmaz.
+
+Geliştirme → Claude denetimi → Gerekirse ChatGPT düzeltmesi → Kullanıcı onayı → Commit → Push → Ayrı yayın onayı.
+
+Claude GitHub ve Netlify durumunu salt okunur denetler. Commit ve push için öncelik doğrudan yerel projedir. Bundle ve manuel PowerShell teslimi yalnızca zorunlu durumlarda, ilgili yetkiyle kullanılır. Commit, push ve canlı yayın ayrı ayrı yetkilendirilir. Main dalına merge veya push öncesinde ayrıca işleme özel S3 yayın onayı gerekir. S0–S4 ve tüm güvenlik kuralları korunur. Yayın tetikleyen işlemden önce ayrı yayın onayı gerekir.
+
 ## Projenin kapsamı
 
 UNEX-AI siparişten sevkiyata kadar ihracat işlemlerini, iç piyasayı, satın almayı ve raporlamayı bir araya getirir.

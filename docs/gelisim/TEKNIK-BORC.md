@@ -1,5 +1,26 @@
 # Teknik borç ve inceleme listesi
 
+## 16 Aralık 2026 · 012/A · Maersk Aşama 1 takibi
+
+- **TB-012** Maersk yolları (`/reference-data/vessels`, `/shipment-deadlines`) ve Deadlines'ın OAuth isteyip istemediği yalnız belge ve örneklerden çıkarıldı; edge yayınından sonra canlı bağlantı testiyle doğrulanacak. Yanlışsa yalnız `MAERSK_YOLLARI` güncellenir.
+- **TB-013** Maersk kota bilgisi bilinmiyor; şimdilik istek başına sınırlı tekrar var, kalıcı sayaç / önbellek tablosu yok. Track & Trace aşamasında (otomatik yenileme) hat-takip'teki gibi çağrı kaydı ve kota sınırı eklenecek.
+- **TB-014** `kullaniciYetkisi` ve `jwtRolu` yardımcıları hat-takip ile maersk edge fonksiyonlarında kopya. Üçüncü kullanıcıda `_shared` altına taşınacak (bu görevde hat-takip'e dokunulmadı).
+
+## 15 Aralık 2026 · 011/D · 011/C sonrası takip
+
+- **TB-004** Claude’un Linux kopyasında 011/C tip kontrolü 0 hata, CI lint başarılı, LF ve CRLF ayrı ayrı 686/686, build başarılı (45 sayfa). Sentetik font ve Supabase değerleri kullanıldı. Claude ağ izolasyonunu `unshare -n` ve bağlantı denemesiyle doğruladığını bildirdi. CI kapsamı dışındaki test lint yönergesi 011/D’de kaldırıldı. Güncel kaynakta geniş lint, tip kontrolü ve test tekrarı bekliyor.
+- **TB-006** Windows doğrulaması, gerçek tarayıcı senaryoları ve canlı yayın doğrulaması açık. Eşit adetli yanlış rezervasyon dağılımında uyarı, eksik adette sayaç, manuel PDF ve MSC davranışları ayrıca kontrol edilecek. Önceki kayıtlar ilgili tarihteki durumu gösterir.
+
+## 15 Aralık 2026 · 011/B-2 · Doğrulama takibi
+
+- **TB-004** Claude’un geniş lint taramasında tests/siparis-rapor-navlun.test.ts:10 için kural tanımı bulunamadı. Yerelde yönerge mevcut. Aynı kapsam ve yapılandırmayla doğrulanacak. 009/G öncesi test biçimine karşılık gelen üç tip tanısı ve 134 stil beklentisi yerelde yeni açık hata sayılmadı. Güncel ağaçta test, tip denetimi, lint ve build bekliyor.
+- **TB-006** Kaynak sözleşmeleri kullanıcı etkileşimini kanıtlamaz. İzole ortamda yükleme, eksik şirket, doğrulanamayan rol, yetki reddi, geç yanıt ve dört ekranın sıra/toplam eşitliği sınanacak. 011/B ekran senaryoları ve performans ölçümü açık. Bulut ortamının ağ izolasyonu kanıtlanmadı.
+
+## 14 Aralık 2026 · 010/A-2 · Açık doğrulamalar
+
+- İzole ekran testi bekliyor. Eksik, boş ve tam başarılı sonuçlarda manuel PDF ve indirme, eksiklik uyarısı, MSC, sorgu hatası, kullanıcı/şirket/dosya geçişi, geç başarı veya hata ve URL temizliği kontrol edilecek.
+- SQL/Edge uyumu açık. Eksik veya yanlış dağılımda hatırlatmayı engelleme, kuyruktan sonra silme ve rezervasyon değişimi, yeniden hazır olma, tekil gönderim ve manuel tekrar sınırları dış gönderimsiz doğrulanacak. Bu görevde sunucu değişmedi.
+
 12 Aralık 2026 · 008/D başlangıç envanteri
 
 Aşağıdaki başlıklar 008/A–008/C değerlendirmelerinden gelen inceleme adaylarıdır.
@@ -46,6 +67,11 @@ TB-010 için [008’de belirlenen kapsamı](gorevler/008-calisma-anayasasi.md) v
 - TB-001–003 için [yayın kontrolleri](YAYIN-VE-GERI-DONUS.md) ve [kurtarma rehberi](../felaket-kurtarma.md).
 - TB-004–007 için [kod kontrolleri](../../.github/workflows/kontrol.yml), [bağımlılık taraması](../../.github/workflows/dependency-audit.yml) ve [güncelleme politikası](../../.github/dependabot.yml).
 - TB-008–010 için [çalışma anayasası](../../AGENTS.md) ve yetkilendirilmiş yerel envanter.
+
+## 14 Aralık 2026 · 009/J-4 · Açık takip
+
+- **TB-004 / TB-005:** PR #8 (`2fc7319`) ile gelen `unpdf` 1.9.1 için iki okuyucuda üç sonlandırma çağrısı yerelde uyarlandı. Mevcut 1.1.0 ve aday 1.9.1 ile tip denetimi, derleme, belge okuma ve kaynakların serbest bırakılması henüz doğrulanmadı. `import.meta` uyarısı ayrıca incelenecek. PR birleştirmeye hazır değil.
+- **TB-002:** Ubuntu temel güncellemesi kullanıcı tarafından tamamlandı olarak bildirildi. Uygulama test ortamının bağımsız izolasyon kabulü bekleniyor.
 
 ## Takip kuralı
 

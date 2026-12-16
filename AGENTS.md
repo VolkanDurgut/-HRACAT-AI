@@ -134,6 +134,23 @@ Acil durumda önceden yetkilendirilmemiş canlı müdahale yapma.
 
 ## 5. BAĞIMSIZ ÇALIŞMA VE STANDART GÖREV DÖNGÜSÜ
 
+### Kalıcı görev dağılımı (011/B-3 · 15 Aralık 2026)
+
+- **Volkan Durgut** proje sahibidir. Nihai kararları alır ve yetkileri verir.
+- **Sohbet ChatGPT** teknik yönetimi yürütür, geliştirme kararlarını alır ve görevleri hazırlar.
+- **Masaüstü ChatGPT** mevcut sistemi inceler, frontend ve backend geliştirmelerini, kod optimizasyonunu, hata düzeltmelerini ve test hazırlığını yürütür.
+- **Claude** kaynak kodunu bağımsız denetler, geçmiş kullanıcı kararlarına uyumu ve kaliteyi kontrol eder. Commit ve push işlemlerini yalnızca ilgili işlem için ayrıca yetkilendirildiğinde ve erişimi elverdiğinde yürütür.
+
+Geliştirme → Claude denetimi → Gerekirse ChatGPT düzeltmesi → Kullanıcı onayı → Commit → Push → Ayrı yayın onayı.
+
+Claude ayrı geliştirme yetkisi almadan kaynak kodunu değiştirmez. İki ajan aynı kaynak dosyalarında eşzamanlı geliştirme yapmaz.
+Görev dağılımı kendiliğinden yetki vermez. S0–S4, geçmiş kullanıcı kararları ve güvenlik kuralları aynen geçerlidir.
+Commit onayı push yetkisi vermez. Yayın tetikleyen bir push için ayrı S3 yayın onayı işlemden önce alınır.
+Commit ve push için öncelik doğrudan yerel projedir. Bundle ve manuel PowerShell teslimi yalnızca zorunlu durumlarda, ilgili yetkiyle kullanılır. Erişim kısıtları aşılmaz.
+Claude GitHub ve Netlify durumunu salt okunur denetler. Commit, push ve canlı yayın ayrı yetkilendirmelere tabidir. Main dalına merge veya push öncesinde ayrıca işleme özel S3 yayın onayı gerekir.
+
+### Görev içi çalışma adımları
+
 Yetki kapsamında bağımsız çalış. Küçük teknik kararları kullanıcıya devretme.
 Mevcut kodu ve belgeleri araştır, alternatifleri değerlendir, uygun çözümü gerekçelendir.
 Yetki kapsamındaki hataları gider, sonuçları incele ve güvenli düzeltmeleri tamamla.

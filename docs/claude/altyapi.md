@@ -530,3 +530,27 @@
   (`PAZAR_ISLENEN` / `NAVLUN_ISLENEN`), çalışma başına sınır (Pazar 60, navlun 40), Pazar aralığı 10 → 15 dk.
   Metin kesimi emojiyi bölmez (`ortakGuvenliKes`). Sahte Apps Script ortamında senaryo testi: normal, sunucu 500,
   kota, kota beklemesi, işlenen mailin tekrar açılmaması.
+
+## Maersk API bağlantısı (16.12.2026) · GÖREV 012/A Aşama 1
+
+Maersk Developer Portal uygulaması **"UNEX AI"** (müşteri kodu 12900986342, 16.12.2026 oluşturuldu). Kimlik iki katmanlı:
+`Consumer-Key` başlığı tüm isteklerde (portal "API key"); müşteri kodu gerektiren ürünlerde OAuth 2.0 client credentials
+(`POST https://api.maersk.com/customer-identity/oauth/v2/access_token`, `grant_type=client_credentials`) ile alınan Bearer token.
+
+- **Secret'lar (Supabase Edge Function Secrets, repoya / loga / yanıta yazılmaz):** `MAERSK_CONSUMER_KEY`,
+  `MAERSK_CLIENT_SECRET`, `MAERSK_CUSTOMER_CODE` (gizli değil, koda sabit yazılmaz). Kapatma: `MAERSK_KAPALI = "evet"`.
+- **Kod:** `supabase/functions/_shared/maersk.ts` (TEK YER: yollar, token önbelleği, saf ayrıştırma, Türkçe hata metni),
+  `supabase/functions/maersk/index.ts` (edge), `tests/maersk.test.ts` (sahte fetch, kurgu veri).
+- **Edge `maersk` işlemleri (yalnız okuma):** `baglanti-testi` (token alınabiliyor mu; token değeri dönmez),
+  `vessels` (`imo` / `kod`), `deadlines` (`ulke`, `liman`, `imo`, `sefer`). Yetki: oturum + `etd_eta` sayfa yetkisi +
+  şirket (hat-takip ile aynı kural). Veritabanına yazmaz, mail göndermez.
+- **Güvenlik kuralları:** Maersk'e token isteği dışında yalnız GET gider. Başarısız yanıtta Maersk'in ham gövdesi
+  dışarı verilmez; yalnız sabit Türkçe metin + HTTP kodu. Token süresinden 60 sn önce yenilenir; 401'de bir kez yenileme,
+  429 / 5xx / ağ hatasında en fazla 2 ek deneme (Retry-After, üst sınır 10 sn), 15 sn zaman aşımı.
+- **Ürün durumu (16.12.2026):** Hemen açık: Commercial Schedules [DCSA], Booking Offices, Vessels, Locations, Commodities,
+  Deadlines. Maersk onayı bekliyor (en geç 10 iş günü): Track & Trace, Carrier Bill of Lading, Booking v2 [DCSA], VGM,
+  Invoice Summary, Credit Summary. Webhook (ücretli, 380 $/ay'dan başlar) seçilmedi.
+- **Yol doğrulaması:** `/reference-data/vessels` ve `/shipment-deadlines` yolları ile Deadlines'ın Bearer isteyip
+  istemediği canlı bağlantı testinde doğrulanacak; yollar yalnız `MAERSK_YOLLARI` içinde değişir.
+- **Sonraki aşamalar:** 2) Track & Trace → Hat Takip'e ikinci kaynak; 3) B/L doğrulama (konteyner / mühür);
+  4) fatura / kredi özeti; 5) VGM ve booking gönderimi yalnız kullanıcı onay butonuyla.

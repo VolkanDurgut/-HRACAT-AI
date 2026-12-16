@@ -90,6 +90,19 @@ export function cutoffIsSayisi(uyarilar: { is: string }[]): number {
   return new Set(uyarilar.map((u) => u.is)).size;
 }
 
+/**
+ * 16.12.2026 (Ana Panel denetimi): "Bugun Yuklenen" DBA'ya gore sayar (dolu = tartildi; dogru tanim). Bos ekipmani alinip
+ * (numarasi girilmis) DBA'si henuz gelmeyen konteynerler sayilmadigi icin kart eksik gorunuyordu -> ayrica gosterilir.
+ * Yalniz acik dosyalar; dosya bazinda adet (en cok bekleyen once).
+ */
+export function dbaBekleyenKonteynerler(dosyalar: { dosya_no: string | null; konteynerler: { dba_dosya_url?: string | null }[] }[]): { toplam: number; dosyalar: { dosyaNo: string; sayi: number }[] } {
+  const liste = dosyalar
+    .map((d) => ({ dosyaNo: d.dosya_no || "—", sayi: d.konteynerler.filter((k) => !k.dba_dosya_url).length }))
+    .filter((x) => x.sayi > 0)
+    .sort((a, b) => b.sayi - a.sayi || a.dosyaNo.localeCompare(b.dosyaNo, "tr"));
+  return { toplam: liste.reduce((t, x) => t + x.sayi, 0), dosyalar: liste };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Kompakt evrak rozetleri (KT · FT · BL · BY)
 export const EVRAK_KISA: Record<string, string> = { "Konşimento Talimatı": "KT", "Fatura": "FT", "Draft BL": "BL", "Beyanname": "BY" };

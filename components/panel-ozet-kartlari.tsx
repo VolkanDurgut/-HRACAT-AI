@@ -7,7 +7,7 @@ import { bugunTarihIstanbul, cutoffKalanMs, CUTOFF_YAKLASIYOR_MS, efektifTartimB
 import { gunEtiketi, type HaftalikYukleme } from "@/lib/panel/gunluk-yukleme";
 import type { IsEmriSatiri } from "@/lib/panel/is-emirleri";
 import { dosyaAkisiHesapla, rezervasyonlariSirala } from "@/lib/dashboard-akis";
-import { cutoffIsSayisi as cutoffIsSayisiHesapla, cutoffUyarilari as cutoffUyarilariHesapla } from "@/lib/panel-gorunum";
+import { cutoffIsSayisi as cutoffIsSayisiHesapla, cutoffUyarilari as cutoffUyarilariHesapla, dbaBekleyenKonteynerler } from "@/lib/panel-gorunum";
 import InfoTooltip from "@/components/info-tooltip";
 import { ACCENT, CARD_BG, CARD_BORDER, TEXT_MUTED } from "@/lib/theme";
 
@@ -79,6 +79,7 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
   }), [dosyalar]);
 
   const bekleyenRez = aciklar.filter((x) => x.dosya.rezervasyonlar.length === 0).length;
+  const dbaBekleyen = useMemo(() => dbaBekleyenKonteynerler(dosyalar), [dosyalar]);
   const yuklenecekToplam = haftalik.gereken;
   const cutoffUyarilari = useMemo<KartUyarisi[]>(() => {
     const simdi = Date.now();
@@ -156,6 +157,12 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
           </button>
         </div>
         <p className="text-[11px] mt-0.5" style={{ color: TEXT_MUTED }}>DBA tartım tarihine göre</p>
+        {dbaBekleyen.toplam > 0 && (
+          <p className="text-[11px] truncate text-amber-400" data-dba-bekleyen
+            title={`Boş ekipmanı alınmış, DBA'sı henüz yüklenmemiş:\n${dbaBekleyen.dosyalar.map((x) => `${x.dosyaNo} · ${x.sayi} konteyner`).join("\n")}`}>
+            +{dbaBekleyen.toplam} konteyner alındı · DBA bekleniyor
+          </p>
+        )}
       </div>
 
       {/* 3) Bu hafta yuklenecek (haftalikYukleme; acik dosyalar + dosyasi acilmamis booking'ler) */}

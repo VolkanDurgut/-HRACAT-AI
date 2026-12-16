@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isListesiKur, listeGruplari, listeSayilari, type ListeDosyasi } from "@/lib/panel/is-listesi";
-import { cutoffIsSayisi } from "@/lib/panel-gorunum";
+import { cutoffIsSayisi, dbaBekleyenKonteynerler } from "@/lib/panel-gorunum";
 import { eksikBilgiler, type EksikBilgiDosyasi } from "@/lib/panel/eksik-bilgi";
 
 const gun = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(12, 0, 0, 0); return d.toISOString(); };
@@ -83,4 +83,16 @@ test("ekran: yukleniyor iskeleti, kart dili, seritler ve sik gorunum yerinde", (
   assert.match(readFileSync("app/globals.css", "utf8"), /\[data-sikisik\] tbody td/);
   const cerceve = readFileSync("components/panel/liste-grup-cercevesi.tsx", "utf8");
   assert.match(cerceve, /sekmeSayilari\[d\]/);
+});
+
+test("DBA bekleyen konteynerler: yalniz DBA'siz olanlar, dosya bazinda, en cok bekleyen once", () => {
+  const r = dbaBekleyenKonteynerler([
+    { dosya_no: "IHR-DEMO-1", konteynerler: [{ dba_dosya_url: "x" }, { dba_dosya_url: null }] },
+    { dosya_no: "IHR-DEMO-2", konteynerler: [{}, { dba_dosya_url: null }, { dba_dosya_url: "y" }] },
+    { dosya_no: "IHR-DEMO-3", konteynerler: [{ dba_dosya_url: "z" }] },
+    { dosya_no: null, konteynerler: [] },
+  ]);
+  assert.equal(r.toplam, 3);
+  assert.deepEqual(r.dosyalar, [{ dosyaNo: "IHR-DEMO-2", sayi: 2 }, { dosyaNo: "IHR-DEMO-1", sayi: 1 }]);
+  assert.match(readFileSync("components/panel-ozet-kartlari.tsx", "utf8"), /data-dba-bekleyen/);
 });

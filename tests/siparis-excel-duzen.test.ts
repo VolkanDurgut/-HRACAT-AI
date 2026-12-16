@@ -69,7 +69,7 @@ test("hucrede satir sonu yok; sabit satir yuksekligi; baslik 30, bant 22, veri 1
   // veri satirlarinda metin hucresi kaydirmaz (wrapText yalniz baslikta)
   const stil = xlsxParcalari([sayfa]).find((x) => x.yol === "xl/styles.xml")!.icerik;
   const xf = stil.match(/<cellXfs[\s\S]*<\/cellXfs>/)![0].match(/<xf [\s\S]*?(?:\/>|<\/xf>)/g)!;
-  assert.equal(xf.length, 154); // 08.12.2026 +34 navlun sablonu stili (100..133) + 20 para birimli siparis stili (134..153); 75..99 degismedi
+  assert.equal(xf.length, 158); // 08.12.2026 +34 navlun sablonu stili (100..133) + 20 para birimli siparis stili (134..153); 16.12.2026 +4 ic piyasa sari (154..157); 75..99 degismedi
   assert.match(xf[XS.slBaslik], /wrapText="1"/);
   for (let i = 75; i < 100; i++) assert.doesNotMatch(xf[i], /wrapText/);
   assert.match(xf[slStil("yesil", "metin")], /fillId="17"/);

@@ -88,9 +88,9 @@ test("sayfa duzeni: PORT A1:A2, blok basliklari birlesik, forwarder basliginda l
   assert.match(sayfaXml(w), /<dataValidations count="\d+"><dataValidation type="list"[^>]*sqref="[A-Z]+1:[A-Z]+1"><formula1>Forwarders!\$A\$2:\$A\$\d+<\/formula1>/);
 });
 
-test("stil tablosu: 154 xf, 21 border, 22 font; navlun sablonu stilleri sonda (eski kimlikler degismedi)", () => {
-  assert.match(STIL_XML, /<cellXfs count="154">/);
-  assert.equal((STIL_XML.match(/<xf /g) || []).length, 154 + 1); // + cellStyleXfs (08.12.2026 +20 para birimli siparis stili)
+test("stil tablosu: 158 xf, 21 border, 22 font; navlun sablonu stilleri sonda (eski kimlikler degismedi)", () => {
+  assert.match(STIL_XML, /<cellXfs count="158">/);
+  assert.equal((STIL_XML.match(/<xf /g) || []).length, 158 + 1); // + cellStyleXfs (08.12.2026 +20 para birimli siparis stili; 16.12.2026 +4 sari)
   assert.match(STIL_XML, /<borders count="21">/);
   assert.equal((STIL_XML.split("<borders")[1].split("</borders>")[0].match(/<border>/g) || []).length, 21);
   assert.equal((STIL_XML.split("<fonts")[1].split("</fonts>")[0].match(/<font>/g) || []).length, 22);

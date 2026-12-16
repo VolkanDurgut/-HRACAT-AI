@@ -209,8 +209,13 @@ function Kutu({ e, d, a, renk = "text-white" }: { e: string; d: string; a: strin
   );
 }
 
-/** Uzun metin sutunlari satir kirabilir (cari / siparis no / malzeme); digerleri tek satir. */
-const GENIS_SUTUN: Record<number, string> = { 2: "min-w-[190px]", 3: "min-w-[170px]", 4: "min-w-[140px]" };
+/**
+ * Uzun metin sutunlari satir kirabilir (cari / siparis no / malzeme; 12-13: satista termin / teslim, alista teslim); digerleri
+ * tek satir. 16.12.2026 (kullanici: "Toplam Tutar, Termin, Teslim / Satis, Sistem No ekranda gozukmuyor, saga kaydirmak zorunda
+ * kaliyoruz"): %125 olcekli 1920 ekranda (1536 px) tablo 1548 px'ti, alan 1177 px. Alt sinirlar dusuruldu, basliklar satir
+ * kirar, hucre dolgusu daraldi -> 15 sutun yatay kaydirmasiz sigar. Daha dar ekranda yatay kaydirma yedek olarak kalir.
+ */
+const GENIS_SUTUN: Record<number, string> = { 2: "min-w-[140px]", 3: "min-w-[90px]", 4: "min-w-[100px]", 12: "min-w-[56px]", 13: "min-w-[60px]" };
 
 function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, detay }: {
   baslik: string; basliklar: string[]; satirlar: { key: string; tamam: boolean; hucreler: string[] }[]; toplam: string[]; sagaYasli: number[]; bos: string;
@@ -229,9 +234,9 @@ function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, det
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[1400px]">
+        <table className="w-full text-left border-collapse min-w-[1000px]">
           <thead style={{ backgroundColor: ROW_HEADER_BG }}>
-            <tr>{basliklar.map((b, i) => <th key={b} className={`px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap ${sagaYasli.includes(i) ? "text-right" : ""}`} style={{ color: TEXT_MUTED }}>{b}</th>)}</tr>
+            <tr>{basliklar.map((b, i) => <th key={b} className={`px-[5px] py-1.5 align-bottom leading-tight text-[10px] font-semibold uppercase tracking-wide ${sagaYasli.includes(i) ? "text-right" : ""}`} style={{ color: TEXT_MUTED }}>{b}</th>)}</tr>
           </thead>
           <tbody>
             {satirlar.length === 0 ? (
@@ -239,7 +244,7 @@ function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, det
             ) : satirlar.map((s) => (
               <tr key={s.key} className="border-t" style={{ borderColor: CARD_BORDER, backgroundColor: s.tamam ? "rgba(16,185,129,0.16)" : undefined }} data-tamam={s.tamam ? "1" : "0"}>
                 {s.hucreler.map((h, i) => (
-                  <td key={i} className={`px-2.5 py-2 text-xs ${sagaYasli.includes(i) ? "text-right whitespace-nowrap" : ""} ${GENIS_SUTUN[i] || "whitespace-nowrap"} ${s.tamam ? "text-emerald-100" : "text-white"}`}>{h || <span style={{ color: TEXT_MUTED }}>—</span>}</td>
+                  <td key={i} className={`px-[5px] py-2 text-xs ${sagaYasli.includes(i) ? "text-right whitespace-nowrap" : ""} ${GENIS_SUTUN[i] || "whitespace-nowrap"} ${s.tamam ? "text-emerald-100" : "text-white"}`}>{h || <span style={{ color: TEXT_MUTED }}>—</span>}</td>
                 ))}
               </tr>
             ))}
@@ -247,7 +252,7 @@ function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, det
           {satirlar.length > 0 && (
             <tfoot>
               <tr className="border-t" style={{ borderColor: CARD_BORDER, backgroundColor: ROW_HEADER_BG }}>
-                {toplam.map((h, i) => <td key={i} className={`px-2.5 py-2 text-xs font-bold text-white ${sagaYasli.includes(i) || h === "TOPLAM" ? "text-right whitespace-nowrap" : ""}`}>{h}</td>)}
+                {toplam.map((h, i) => <td key={i} className={`px-[5px] py-2 text-xs font-bold text-white ${sagaYasli.includes(i) || h === "TOPLAM" ? "text-right whitespace-nowrap" : ""}`}>{h}</td>)}
               </tr>
             </tfoot>
           )}

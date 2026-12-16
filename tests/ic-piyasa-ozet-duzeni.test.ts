@@ -66,3 +66,34 @@ test("Ic Piyasa pencereleri ekrandan uzunsa ustu kesilmez (dikey ortalama tasmay
   assert.match(f, /flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5/);
   assert.match(f, /shrink-0 rounded-b-2xl/);
 });
+
+test("siparis raporu Excel: %94 acilir; tamamlanan yesil, sevki / teslimi baslamis satir SARI, baslamamis boyasiz", async () => {
+  const { raporSayfasi, raporSatirTonu } = await import("@/supabase/functions/_shared/ic-siparis-raporu-xlsx");
+  const { XS, xlsxParcalari } = await import("@/supabase/functions/_shared/xlsx-yaz");
+  assert.equal(raporSatirTonu(true, 0), "tamam");
+  assert.equal(raporSatirTonu(false, 24900), "devam");
+  assert.equal(raporSatirTonu(false, 0), "bekliyor");
+  assert.equal(raporSatirTonu(false, null), "bekliyor");
+  const satis = [
+    { tamamlandi: true, sevkKg: 50000 }, { tamamlandi: false, sevkKg: 24900 }, { tamamlandi: false, sevkKg: 0 },
+  ].map((x, i) => ({ id: String(i), fisTarihi: "2026-12-15", cari: "KURGU A.S.", siparisNo: null, malzeme: "Razmol", birim: "KG",
+    siparisKg: 50000, siparisArac: null, bekleyenKg: 50000 - x.sevkKg, birimFiyat: 14, vade: "30 GÜN", tutar: 700000, termin: "7 GÜN",
+    teslim: "FABRİKA", kayitNo: `IE-2026-00${i}`, ...x }));
+  const alis = [{ id: "a", fisTarihi: "2026-12-12", cari: "KURGU TMO", siparisNo: null, malzeme: "Buğday", birim: "KG", siparisKg: 1000,
+    alinanKg: 300, bekleyenKg: 700, birimFiyat: 19, paraBirimi: "TRY", vade: null, termin: null, teslim: "ADRESTEN", tutar: 19000, kayitNo: "AS-2026-001", tamamlandi: false }];
+  type Satis = Parameters<typeof raporSayfasi>[1];
+  type Alis = Parameters<typeof raporSayfasi>[2];
+  const sayfa = raporSayfasi("2026-12-16", satis as unknown as Satis, alis as unknown as Alis, true);
+  assert.equal(sayfa.yakinlastirma, 94);
+  const ilkStil = (no: number) => sayfa.satirlar.find((r) => r?.[0]?.v === no && r[14])?.[2]?.s;
+  const veri = sayfa.satirlar.filter((r) => typeof r?.[0]?.v === "number");
+  assert.equal(veri[0][2]?.s, XS.metinYesil);
+  assert.equal(veri[1][2]?.s, XS.metinSari);
+  assert.equal(veri[2][2]?.s, XS.metin);
+  assert.equal(veri[3][2]?.s, XS.metinSari); // alis: teslim alinan 300 / 1000
+  assert.ok(ilkStil(1) !== undefined);
+  const xml = xlsxParcalari([sayfa]);
+  assert.match(xml.find((x) => x.yol.includes("sheet1"))!.icerik, /zoomScale="94"/);
+  const stil = xml.find((x) => x.yol === "xl/styles.xml")!.icerik;
+  assert.match(stil, /<fgColor rgb="FFFFFF00"\/>/);
+});

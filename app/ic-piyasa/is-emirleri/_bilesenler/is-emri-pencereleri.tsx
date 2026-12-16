@@ -13,7 +13,7 @@ import { IcSiparisFormuPenceresi } from "@/components/ic-siparis-formu-penceresi
 import { IcGecmisSevkPenceresi, type GecmisSevkEmri } from "@/components/ic-gecmis-sevk-penceresi";
 import { IcDevirPenceresi } from "@/components/ic-devir-penceresi";
 import { IcSevkPdfEklePenceresi } from "@/components/ic-sevk-pdf-ekle";
-import { kgYazi, yuklenenKg, type IcDevir, type IcIsEmri, type IcSevk } from "@/lib/ic-piyasa/is-emri";
+import { kapatmaAciklamasi, kgYazi, yuklenenKg, type IcDevir, type IcIsEmri, type IcSevk } from "@/lib/ic-piyasa/is-emri";
 import type { SiparisEki } from "@/lib/ic-piyasa/siparis-formu";
 import type { DurumHedefi, EmirSatiri } from "@/lib/ic-piyasa/is-emri-veri";
 import type { IsEmirleriDurumu } from "./use-is-emirleri";
@@ -37,15 +37,6 @@ export function usePencereler() {
   };
 }
 export type Pencereler = ReturnType<typeof usePencereler>;
-
-/** Kapatma onayi metni: yuklenen / hedef + musteri mesaji bilgisi (klasikle ayni). */
-function kapatmaAciklamasi(e: EmirSatiri, ss: IcSevk[]): string {
-  const kg = yuklenenKg(e, ss);
-  const hedef = e.hedef_tur === "kg" ? (e.hedef_kg !== null ? kgYazi(Number(e.hedef_kg)) : "-") : `${e.hedef_arac ?? "-"} araç`;
-  const durum = e.hedef_tur === "kg" ? `Yüklenen ${kgYazi(kg)} / hedef ${hedef}.` : `Yüklenen ${ss.length} araç / hedef ${hedef}.`;
-  const mesaj = ss.length ? " Müşteriye “Siparişiniz tamamlandı” mesajı Bildirimler'e hazırlanır." : " Araç yüklenmediği için müşteriye mesaj hazırlanmaz.";
-  return `${durum}${mesaj} İş emri Kantar Panelinden kalkar; gerekirse yeniden açabilirsiniz.`;
-}
 
 export function IsEmriPencereleri({ d, p }: { d: IsEmirleriDurumu; p: Pencereler }) {
   const di = p.durumIslem;

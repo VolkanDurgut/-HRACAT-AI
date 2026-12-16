@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
+import { dosyayaGoreGrupla } from "@/lib/dosya-gruplama";
 import { supabase, Dosya, Rezervasyon, Konteyner, isDosyaAcik } from "@/lib/supabase";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import AppShell from "@/components/app-shell";
@@ -148,21 +149,13 @@ export default function DraftOnayPage() {
       (parcaMap[p.dosya_id] ||= []).push({ fatura_dosya_url: p.fatura_dosya_url });
     });
 
-    const rezMap: Record<string, Rezervasyon[]> = {};
-    (rezRes.data || []).forEach((r: Rezervasyon) => {
-      if (!rezMap[r.dosya_id]) rezMap[r.dosya_id] = [];
-      rezMap[r.dosya_id].push(r);
-    });
-    const kontMap: Record<string, Konteyner[]> = {};
-    (kontRes.data || []).forEach((k: Konteyner) => {
-      if (!kontMap[k.dosya_id]) kontMap[k.dosya_id] = [];
-      kontMap[k.dosya_id].push(k);
-    });
+    const rezMap = dosyayaGoreGrupla<Rezervasyon>(rezRes.data);
+    const kontMap = dosyayaGoreGrupla<Konteyner>(kontRes.data);
 
     const zenginlesmis: DosyaWithRelations[] = dosyaData.map((d) => ({
       ...d,
-      rezervasyonlar: rezMap[d.id] || [],
-      konteynerler: kontMap[d.id] || [],
+      rezervasyonlar: rezMap.get(d.id) || [],
+      konteynerler: kontMap.get(d.id) || [],
     }));
 
     // 25.11.2026 (kullanici): Ana Panel'de yuklemesi tamamlanan is (KT · FT · BL · BY 4/4) de buraya aktarilir

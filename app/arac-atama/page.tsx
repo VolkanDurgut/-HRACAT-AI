@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Anchor, Camera, Check, CheckCircle2, ClipboardCopy, Container, Loader2, MessageCircle, Pencil, Plus, RefreshCw, ShoppingCart, Truck, Wheat, X } from "lucide-react";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
+import { okumayiIzle } from "@/lib/okumayi-izle";
 import { useAuth } from "@/lib/auth-context";
 import { ACCENT, CARD_BG, CARD_BORDER, ROW_HEADER_BG, TEXT_MUTED } from "@/lib/theme";
 import { kontrolHanesi, konteynerGecerli } from "@/lib/konteyner-no";
@@ -350,9 +351,10 @@ function useKalanYukseklik(ref: React.RefObject<HTMLElement>, bosluk = 28): numb
 }
 
 function AracAtamaIcerik() {
-  const { yetkiler } = useAuth();
+  const { yetkiler, companyId, user, loading, rol } = useAuth();
   const yetkili = !!(yetkiler.sayfa_yetkileri.kantar || yetkiler.sayfa_yetkileri.ihracatlar);
-  const [tarih, setTarih] = useState(bugunTr());
+  const [tarih, setGun] = useState(bugunTr());
+  const [yenileme, setYenileme] = useState(0);
   const [veri, setVeri] = useState<Veri | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -366,15 +368,32 @@ function AracAtamaIcerik() {
   const yukseklik = useKalanYukseklik(anaRef);
   const koken = typeof window !== "undefined" ? window.location.origin : "";
 
-  const yukle = useCallback(async () => {
-    setYukleniyor(true); setHata(null);
-    const c = await aracAtamaVeri<Veri>(tarih);
-    setYukleniyor(false);
-    if (!c.ok) { setHata(c.hata); return; }
-    setVeri({ ...c.veri, filo: c.veri.filo ?? [], ic_isler: c.veri.ic_isler ?? [] });
-  }, [tarih]);
-  useEffect(() => { if (yetkili) yukle(); }, [yetkili, yukle]);
-  useEffect(() => { setSecili(null); }, [tarih]);
+  // Geç biten işlemlerin yenilemesi de ekrandaki gün için yapılır.
+  const yukle = useCallback(() => setYenileme((n) => n + 1), []);
+  const setTarih = (gun: string) => {
+    if (gun === tarih) return;
+    setGun(gun);
+    setSecili(null);
+    setVeri(null);
+    setHata(null);
+  };
+  useEffect(() => {
+    if (loading || !yetkili || !user?.id) return;
+    if (!companyId) {
+      setYukleniyor(false);
+      if (rol === null) setHata("Hesabınızın şirket bilgisi doğrulanamadı. Lütfen yeniden deneyin.");
+      else setHata("Hesabınıza bağlı şirket bulunamadı. Araç atama için yöneticinize başvurun.");
+      return;
+    }
+    setYukleniyor(true);
+    setHata(null);
+    return okumayiIzle(aracAtamaVeri<Veri>(tarih), (c) => {
+      setYukleniyor(false);
+      if (!c || (c.ok && !c.veri)) { setHata("Araç atama verileri okunamadı."); return; }
+      if (!c.ok) { setHata(c.hata); return; }
+      setVeri({ ...c.veri, filo: c.veri.filo ?? [], ic_isler: c.veri.ic_isler ?? [] });
+    });
+  }, [loading, rol, yetkili, companyId, user?.id, tarih, yenileme]);
 
   const filo = useMemo(() => veri?.filo ?? [], [veri]);
   const atamalar = useMemo(() => veri?.atamalar ?? [], [veri]);
@@ -668,9 +687,10 @@ function AracAtamaIcerik() {
 }
 
 export default function AracAtamaSayfasi() {
+  const { companyId, user } = useAuth();
   return (
     <AppShell>
-      <AracAtamaIcerik />
+      <AracAtamaIcerik key={`${user?.id}:${companyId}`} />
     </AppShell>
   );
 }

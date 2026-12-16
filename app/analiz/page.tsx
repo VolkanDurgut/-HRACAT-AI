@@ -5,6 +5,7 @@ import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
+import { dosyayaGoreGrupla } from "@/lib/dosya-gruplama";
 import { supabase, Dosya, Rezervasyon, Konteyner, DOSYA_LISTE_KOLONLARI } from "@/lib/supabase";
 import { formatDateTR } from "@/lib/cutoff-utils";
 import { limanAnahtari } from "@/lib/liman-anahtari";
@@ -200,10 +201,12 @@ export default function AnalizPage() {
       supabase.from("rezervasyonlar").select("*").in("dosya_id", dosyaIds).eq("company_id", companyId),
       supabase.from("konteynerler").select("*").in("dosya_id", dosyaIds).eq("company_id", companyId),
     ]);
+    const rezMap = dosyayaGoreGrupla<Rezervasyon>(rezData);
+    const kontMap = dosyayaGoreGrupla<Konteyner>(kontData);
     setDosyalar(dosyaData.map((d: Dosya) => ({
       ...d,
-      rezervasyonlar: (rezData || []).filter((r: Rezervasyon) => r.dosya_id === d.id),
-      konteynerler: (kontData || []).filter((k: Konteyner) => k.dosya_id === d.id),
+      rezervasyonlar: rezMap.get(d.id) || [],
+      konteynerler: kontMap.get(d.id) || [],
     })));
     setLoading(false);
   }, [user?.id, companyId]);

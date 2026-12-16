@@ -261,3 +261,12 @@ export function hataMesaji(e: unknown): string {
   if (/Failed to fetch|NetworkError/i.test(m)) return "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.";
   return m;
 }
+
+/** Klasik ve yeni görünümün ortak kapatma onayı. */
+export function kapatmaAciklamasi(e: Pick<IcIsEmri, "hedef_tur" | "hedef_kg" | "hedef_arac" | "devir_kg">, ss: Pick<IcSevk, "net_kg">[]): string {
+  const kg = yuklenenKg(e, ss);
+  const hedef = e.hedef_tur === "kg" ? (e.hedef_kg !== null ? kgYazi(Number(e.hedef_kg)) : "-") : `${e.hedef_arac ?? "-"} araç`;
+  const durum = e.hedef_tur === "kg" ? `Yüklenen ${kgYazi(kg)} / hedef ${hedef}.` : `Yüklenen ${ss.length} araç / hedef ${hedef}.`;
+  const mesaj = ss.length ? " Müşteriye “Siparişiniz tamamlandı” mesajı Bildirimler'e hazırlanır." : " Araç yüklenmediği için müşteriye mesaj hazırlanmaz.";
+  return `${durum}${mesaj} İş emri Kantar Panelinden kalkar; gerekirse yeniden açabilirsiniz.`;
+}

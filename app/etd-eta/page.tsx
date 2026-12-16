@@ -258,24 +258,29 @@ export default function EtdEtaPage() {
 
   const handleEtaKaydet = async (rezervasyonId: string, etaValue: string) => {
     setSaving(rezervasyonId);
-    const { data, error } = await supabase
-      .from("rezervasyonlar")
-      .update({ eta: etaValue || null, eta_guncelleme_tarihi: etaValue ? new Date().toISOString() : null })
-      .eq("id", rezervasyonId)
-      .eq("company_id", companyId) // Güncelleme işlemi şirket doğrulamasına kilitlendi
-      .select("id");
+    try {
+      const { data, error } = await supabase
+        .from("rezervasyonlar")
+        .update({ eta: etaValue || null, eta_guncelleme_tarihi: etaValue ? new Date().toISOString() : null })
+        .eq("id", rezervasyonId)
+        .eq("company_id", companyId) // Güncelleme işlemi şirket doğrulamasına kilitlendi
+        .select("id");
 
-    const hata = yazmaHatasi(error, data);
-    if (hata) {
-      showToast(`ETA kaydedilemedi: ${hata}`, "error");
-    } else {
-      setSatirlar(prev => prev.map(s =>
-        s.rezervasyon_id === rezervasyonId ? { ...s, eta: etaValue || null, eta_guncelleme_tarihi: etaValue ? new Date().toISOString() : null } : s
-      ));
-      showToast("ETA kaydedildi.", "success");
+      const hata = yazmaHatasi(error, data);
+      if (hata) {
+        showToast(`ETA kaydedilemedi: ${hata}`, "error");
+      } else {
+        setSatirlar(prev => prev.map(s =>
+          s.rezervasyon_id === rezervasyonId ? { ...s, eta: etaValue || null, eta_guncelleme_tarihi: etaValue ? new Date().toISOString() : null } : s
+        ));
+        setEditingEta((aktif) => aktif === editingEta ? null : aktif);
+        showToast("ETA kaydedildi.", "success");
+      }
+    } catch {
+      showToast("ETA kaydedilemedi. Lütfen yeniden deneyin.", "error");
+    } finally {
+      setSaving((aktif) => aktif === rezervasyonId ? null : aktif);
     }
-    setSaving(null);
-    setEditingEta(null);
   };
 
   // Konsimento / odeme durumu (tek satir, elle)

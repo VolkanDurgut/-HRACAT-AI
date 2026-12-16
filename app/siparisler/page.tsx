@@ -9,6 +9,7 @@ import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { EmptyState } from "@/components/empty-state";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
+import { okumayiIzle } from "@/lib/okumayi-izle";
 import { useAuth } from "@/lib/auth-context";
 import {
   BOLUM_BASLIGI, BOLUM_ETIKETI, DURUM_ADI, ON_ODEME_DEGISIR, blNoGosterimi, bolumTuru, bugunIst, yuklemeDevamMi, turetilmisSatir, planBloklari, planGorunumu, planKalemleri, saat, siparisBolumleri,
@@ -643,7 +644,13 @@ function SiparisIcerik() {
   // 08.12.2026 tahsilat defteri penceresi (Kalan hucresindeki "Ödemeler")
   const [odemePencere, setOdemePencere] = useState<{ proformaNo: string | null; dosyaNo: string | null } | null>(null);
   // 21.11.2026 Yukleme Plani ustu "Rezervasyon bekleyen" paneli: navlun teklifleri + proforma basina aksiyon
-  const [navlunTeklifleri, setNavlunTeklifleri] = useState<NavlunTeklifi[] | null>(null); // bellege alinmaz: yalniz bosken okunur
+  const [teklifSurumu, setTeklifSurumu] = useState(0);
+  const teklifAnahtari = yetkili && companyId && user?.id ? [companyId, user.id, teklifSurumu].join(":") : null;
+  const [teklifSonucu, setTeklifSonucu] = useState<{ anahtar: string; liste: NavlunTeklifi[] | null } | null>(null);
+  const teklifOkuma = useRef<{ anahtar: string; istek: Promise<NavlunTeklifi[]> } | null>(null);
+  const guncelTeklif = teklifSonucu?.anahtar === teklifAnahtari ? teklifSonucu : null;
+  const navlunTeklifleri = guncelTeklif?.liste ?? null;
+  const teklifleriYenile = () => setTeklifSurumu((n) => n + 1);
   const [bekleyenDurumlari, setBekleyenDurumlari] = useBellekDurumu<Map<string, BekleyenDurum> | null>(bA("bekleyenDurumlari"), null);
   const [siparisler, setSiparisler] = useBellekDurumu<SiparisSatiri[] | null>(bA("liste"), null);
   const [plan, setPlan] = useBellekDurumu<PlanSatiri[] | null>(bA("plan"), null);
@@ -767,15 +774,21 @@ function SiparisIcerik() {
     planBekleyenDurumlariOku(bekleyenProformalar.split("|")).then((m) => { if (!iptal) setBekleyenDurumlari(m); }).catch(() => { if (!iptal) setBekleyenDurumlari(null); });
     return () => { iptal = true; };
   }, [bekleyenProformalar, setBekleyenDurumlari]);
+  // Diğer sekmelerde Yenile yalnızca eski teklifleri geçersiz kılar.
   useEffect(() => {
-    if (sekme !== "plan" || navlunTeklifleri !== null) return;
-    sonNavlunTeklifleriOku().then(setNavlunTeklifleri).catch(() => setNavlunTeklifleri(null));
-  }, [sekme, navlunTeklifleri]);
+    if (sekme !== "plan" || !teklifAnahtari || guncelTeklif) return;
+    if (teklifOkuma.current?.anahtar !== teklifAnahtari) {
+      teklifOkuma.current = { anahtar: teklifAnahtari, istek: sonNavlunTeklifleriOku() };
+    }
+    return okumayiIzle(teklifOkuma.current.istek, (liste) => {
+      setTeklifSonucu({ anahtar: teklifAnahtari, liste });
+    });
+  }, [sekme, teklifAnahtari, guncelTeklif]);
 
   // 02.12.2026: "Son navlun teklifleri" duzeltmesi; teklif listesi yeniden okunur (panel + pencere ayni listeyi kullanir)
   const teklifDuzeltFn = async (id: string, tutar: number, freeTime: number | null, transit: string | null) => {
     const r = await navlunTeklifDuzelt(id, tutar, freeTime, transit);
-    setNavlunTeklifleri(await sonNavlunTeklifleriOku());
+    teklifleriYenile();
     setBilgi(r.degisti ? "Navlun teklifi güncellendi; navlun değerlendirmesi yeniden hesaplanıyor." : "Teklifte değişiklik yok.");
   };
   // 08.12.2026 navlun girisi (plan + varsa dosyanin navlun / lokal masrafi)
@@ -909,7 +922,7 @@ function SiparisIcerik() {
             <button type="button" onClick={excelIndir} disabled={!siparisler || indiriliyor} className="h-9 px-3 inline-flex items-center gap-2 rounded-lg text-sm font-medium text-white disabled:opacity-60" style={{ backgroundColor: ACCENT }}>
               <Download size={15} /> {indiriliyor ? "Hazırlanıyor…" : "Excel indir"}
             </button>
-            <button type="button" onClick={yukle} disabled={yukleniyor} aria-label="Yenile" className="h-9 w-9 inline-flex items-center justify-center rounded-lg border hover:bg-white/[0.04] disabled:opacity-60" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+            <button type="button" onClick={() => { teklifleriYenile(); void yukle(); }} disabled={yukleniyor} aria-label="Yenile" className="h-9 w-9 inline-flex items-center justify-center rounded-lg border hover:bg-white/[0.04] disabled:opacity-60" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
               <RefreshCw size={15} className={yukleniyor ? "animate-spin" : ""} />
             </button>
           </div>
@@ -1050,6 +1063,11 @@ function SiparisIcerik() {
               {aktarAcik && (
                 <PlanExcelAktar onKapat={() => setAktarAcik(false)} onAktarildi={(m) => { setAktarAcik(false); setBilgi(m); setPlanTum(true); yukle(); }} />
               )}
+              {guncelTeklif?.liste === null && (
+                <p role="alert" className="text-sm text-amber-300">
+                  Navlun teklifleri okunamadı. <button type="button" className="underline" onClick={teklifleriYenile}>Tekrar dene</button>
+                </p>
+              )}
               <NavlunBekleyenPaneli satirlar={navlunBekleyen} teklifler={navlunTeklifleri} yetkili={isaretleyebilir} onKaydet={navlunKaydetFn} />
               <RezervasyonBekleyenPaneli satirlar={bekleyenPlan} siparisler={siparisler} kalanlar={kalanlar} teklifler={navlunTeklifleri}
                 durumlar={bekleyenDurumlari} bugun={bugun} yetkili={isaretleyebilir}
@@ -1060,7 +1078,8 @@ function SiparisIcerik() {
               {rezPencere && (
                 <PlanRezervasyonPenceresi satir={rezPencere} onKapat={() => setRezPencere(null)} onKaydedildi={rezKaydedildi}
                   durum={rezPencere.proforma_no && bekleyenDurumlari ? bekleyenDurumlari.get(rezPencere.proforma_no) || null : null}
-                  navlunlar={navlunTeklifleri ? limanNavlunlari(navlunTeklifleri, rezPencere.varis_limani) : []} />
+                  navlunlar={navlunTeklifleri ? limanNavlunlari(navlunTeklifleri, rezPencere.varis_limani) : null}
+                  teklifHatasi={guncelTeklif?.liste === null} />
               )}
             </>
           )}

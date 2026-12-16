@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useAuth } from "@/lib/auth-context";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
+import { dosyayaGoreGrupla } from "@/lib/dosya-gruplama";
 import { supabase, Dosya, Rezervasyon, Konteyner, DOSYA_LISTE_KOLONLARI, dosyaninStorageUrlleriniTopla, depoDosyalariniTopluSil, yazmaHatasi } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import { formatDateTR, talimatCutoffTamamMi, beyannameCutoffTamamMi, bugunTarihIstanbul, efektifTartimBilgisi } from "@/lib/cutoff-utils";
@@ -24,11 +25,8 @@ import { PanelOzetKartlari } from "@/components/panel-ozet-kartlari";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, PAGE_BG, ROW_HEADER_BG } from "@/lib/theme";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
-import { filoDurumuOku, isEmirleriOku, odemeBekleyenleriOku, yuklemeGecmisiOku } from "@/lib/panel/veri";
-import { filoPlaniKur, type FiloVerisi } from "@/lib/panel/filo-plani";
-import { FiloBolumu } from "@/components/panel/filo-bolumu";
-import { bookingIsi, dosyaIsi, haftalikYukleme, kapasiteHesapla, sabahKarsilastirmasi, yuklemePlaniKur, type Kapasite, type YuklemeIsi } from "@/lib/panel/gunluk-yukleme";
-import { GunlukYuklemeKarti } from "@/components/panel/gunluk-yukleme-karti";
+import { isEmirleriOku, odemeBekleyenleriOku, yuklemeGecmisiOku } from "@/lib/panel/veri";
+import { bookingIsi, dosyaIsi, haftalikYukleme, kapasiteHesapla, yuklemePlaniKur, type Kapasite, type YuklemeIsi } from "@/lib/panel/gunluk-yukleme";
 import type { IsEmriSatiri } from "@/lib/panel/is-emirleri";
 import { yuklemeEvraklariTamam } from "@/lib/yukleme-evrak-tamam";
 import { doluDurumu, isListesiKur, LISTE_FILTRELERI, listeAra, listeFiltresi, listeSayilari, filtreyeUyar, listeGruplari, kapaliGruplariOku, durumGrubu, type ListeFiltresi, type ListeGrubu, type OdemeBekleyen } from "@/lib/panel/is-listesi";
@@ -199,11 +197,9 @@ function PanelContent() {
   const [isEmirleri, setIsEmirleri] = useBellekDurumu<{ rezervasyonlu: IsEmriSatiri[]; onOdeme: IsEmriSatiri[] } | null>(bA("isEmirleri"), null);
   // 23.11.2026: odeme bekleyen siparisler (gri satirlar; panel_odeme_bekleyenleri) - is emirleriyle paralel okunur
   const [odemeler, setOdemeler] = useBellekDurumu<OdemeBekleyen[] | null>(bA("odemeler"), null);
-  // 23.11.2026 gunluk yukleme hedefi: kapasite / is gunleri gecmis tartim gunlerinden (lib/panel/gunluk-yukleme.ts)
+  // 23.11.2026 kapasite / is gunleri gecmis tartim gunlerinden (lib/panel/gunluk-yukleme.ts); "Bu Hafta Yuklenecek" karti kullanir
   const [kapasite, setKapasite] = useBellekDurumu<Kapasite | null>(bA("kapasite"), null);
   const [yuklemeGunleri, setYuklemeGunleri] = useBellekDurumu<string[]>(bA("yuklemeGunleri"), []);
-  // 23.11.2026 aksam: filo ve bugday denklemi (panel_filo_durumu; okunamazsa / yetki yoksa bolum gizli)
-  const [filoVerisi, setFiloVerisi] = useBellekDurumu<FiloVerisi | null>(bA("filo"), null);
   // 28.11.2026 Hat Takip Asama 2: hat ETA ozeti (yalniz "etd_eta" yetkisi olana; okunamazsa serit gizli)
   const [hatOzetleri, setHatOzetleri] = useBellekDurumu<HatEtaOzeti[]>(bA("hatOzetleri"), []);
   const etdYetkisi = !!yetkiler.sayfa_yetkileri.etd_eta;
@@ -217,15 +213,15 @@ function PanelContent() {
     isEmriOkumasi.current.ucusta = true;
     try {
       // Biri okunamazsa (yetki / ag) digeri yine gelir; okunamayan grup listede gorunmez, dosyalar etkilenmez
-      const [ie, od, gc, fl] = await Promise.allSettled([isEmirleriOku(), odemeBekleyenleriOku(), yuklemeGecmisiOku(companyId), filoDurumuOku()]);
+      // 16.12.2026: Gunluk Yukleme Hedefi karti (filo bolumu dahil) kaldirildi -> panel_filo_durumu artik okunmaz
+      const [ie, od, gc] = await Promise.allSettled([isEmirleriOku(), odemeBekleyenleriOku(), yuklemeGecmisiOku(companyId)]);
       if (ie.status === "fulfilled") setIsEmirleri(ie.value);
       if (od.status === "fulfilled") setOdemeler(od.value);
       if (gc.status === "fulfilled") { setKapasite(kapasiteHesapla(gc.value)); setYuklemeGunleri(gc.value); }
-      if (fl.status === "fulfilled") setFiloVerisi(fl.value);
     } finally {
       isEmriOkumasi.current = { ucusta: false, son: Date.now() };
     }
-  }, [user?.id, companyId, setIsEmirleri, setOdemeler, setKapasite, setYuklemeGunleri, setFiloVerisi]);
+  }, [user?.id, companyId, setIsEmirleri, setOdemeler, setKapasite, setYuklemeGunleri]);
   // Hat ozeti ayri okunur: mevcut panel sorgulari etkilenmez; ayni yenileme araligi (sekme gorunurken)
   useEffect(() => {
     if (!user?.id || !companyId || !etdYetkisi) { setHatOzetleri([]); return; }
@@ -273,21 +269,13 @@ function PanelContent() {
       (parcaMap[p.dosya_id] ||= []).push({ sira: p.sira, fatura_dosya_url: p.fatura_dosya_url });
     });
 
-    const rezMap: Record<string, Rezervasyon[]> = {};
-    (rezRes.data || []).forEach((r: Rezervasyon) => {
-      if (!rezMap[r.dosya_id]) rezMap[r.dosya_id] = [];
-      rezMap[r.dosya_id].push(r);
-    });
-    const kontMap: Record<string, Konteyner[]> = {};
-    (kontRes.data || []).forEach((k: Konteyner) => {
-      if (!kontMap[k.dosya_id]) kontMap[k.dosya_id] = [];
-      kontMap[k.dosya_id].push(k);
-    });
+    const rezMap = dosyayaGoreGrupla<Rezervasyon>(rezRes.data);
+    const kontMap = dosyayaGoreGrupla<Konteyner>(kontRes.data);
 
     const enriched = dosyaData.map((d: Dosya) => ({
       ...d,
-      rezervasyonlar: rezMap[d.id] || [],
-      konteynerler: kontMap[d.id] || [],
+      rezervasyonlar: rezMap.get(d.id) || [],
+      konteynerler: kontMap.get(d.id) || [],
       faturaParcalari: (parcaMap[d.id] || []).sort((a, b) => a.sira - b.sira),
     }));
     setDosyalar(enriched);
@@ -362,8 +350,10 @@ function PanelContent() {
   }), []);
   const simdi = Date.now();
 
-  // 23.11.2026 GUNLUK YUKLEME HEDEFI: acik dosyalar + dosyasi acilmamis booking'ler; bugun tartilanlar hedefe sayilir.
+  // 23.11.2026 yukleme plani: acik dosyalar + dosyasi acilmamis booking'ler; bugun tartilanlar hedefe sayilir.
   // Gecmis okunamazsa varsayilan (Pzt-Cmt, kapasite bilinmiyor) ile yine hesaplanir.
+  // 16.12.2026 (kullanici): "Gunluk yukleme hedefi kisminin tamamen kaldirilmasini istiyorum" -> kart, sabah/gerceklesen
+  // karsilastirmasi ve filo bolumu kalkti. Plan yalniz "Bu Hafta Yuklenecek" ozet karti icin hesaplanir.
   const bugunGunu = bugunTarihIstanbul();
   const yuklemeIsleri = useMemo(() => [
     ...dosyalar.map((d) => dosyaIsi(d, d.konteynerler.filter((k) => !!k.dba_dosya_url && efektifTartimBilgisi(k.dba_kontrol_sonucu, k.dba_yukleme_tarihi)?.gun === bugunGunu).length)),
@@ -372,14 +362,8 @@ function PanelContent() {
   const yuklemePlani = useMemo(
     () => yuklemePlaniKur(yuklemeIsleri, kapasite || { gunSayisi: 0, ortalama: 0, p75: 0, max: 0, isGunleri: [] }, bugunGunu),
     [yuklemeIsleri, kapasite, bugunGunu]);
-  // 23.11.2026 aksam: sabah plani / gerceklesen (hedef gun icinde sabit). Kapasite okunmadan hesaplanmaz (is gunleri gecmisten)
-  const karsilastirma = useMemo(() => (kapasite ? sabahKarsilastirmasi(yuklemeIsleri, kapasite, bugunGunu) : null), [yuklemeIsleri, kapasite, bugunGunu]);
-  // 23.11.2026 aksam: filo plani (konteyner araci gunluk yukleme planindan; is gunleri gecmisten)
-  const filoPlani = useMemo(() => (filoVerisi && filoVerisi.filo.length > 0 ? filoPlaniKur(filoVerisi, yuklemePlani, kapasite?.isGunleri?.length ? kapasite.isGunleri : [1, 2, 3, 4, 5, 6]) : null),
-    [filoVerisi, yuklemePlani, kapasite]);
   // 23.11.2026 Ozet karti: bu hafta yuklenmesi gereken (hedef gunu bu hafta / gecmis) + bu hafta yuklenen
   const haftalik = useMemo(() => haftalikYukleme(yuklemeIsleri, yuklemePlani, bugunGunu, yuklemeGunleri), [yuklemeIsleri, yuklemePlani, bugunGunu, yuklemeGunleri]);
-  const isEtiketi = useCallback((a: string) => yuklemeIsleri.find((x) => x.anahtar === a)?.etiket || a, [yuklemeIsleri]);
   const pazarYetkisi = !!yetkiler.sayfa_yetkileri.pazar;
   const kantarYetkisi = !!yetkiler.sayfa_yetkileri.kantar;
 
@@ -591,8 +575,6 @@ function PanelContent() {
       />
 
       {!loading && <PanelOzetKartlari dosyalar={dosyalar} companyId={companyId} yenileme={yenileme} haftalik={haftalik} isEmirleri={isEmirleri?.rezervasyonlu || []} />}
-
-      {!loading && <GunlukYuklemeKarti plan={yuklemePlani} kapasite={kapasite} etiket={isEtiketi} karsilastirma={karsilastirma} filo={filoPlani ? <FiloBolumu plan={filoPlani} /> : null} />}
 
       {!loading && <BetikSaglikSeridi satirlar={betikSagligi} />}
       {!loading && <HatEtaSeridi liste={hatEtaFarklari} />}

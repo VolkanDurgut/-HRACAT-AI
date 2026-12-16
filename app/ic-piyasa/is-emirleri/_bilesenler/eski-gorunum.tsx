@@ -22,7 +22,7 @@ import {
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import {
   DURUM_ETIKET, IC_BELGE_BUCKET, IcDevir, IcIsEmri, IcMusteri, IcSevk, IsEmriDurum,
-  cikisEtiketi, hataMesaji, hedefTamam, hedefYazi, ilerlemeOrani, ilerlemeYazi, kgYazi, tarihSaatYazi, tlYazi, tutarHesapla, yuklenenKg,
+  cikisEtiketi, hataMesaji, hedefTamam, hedefYazi, ilerlemeOrani, ilerlemeYazi, kapatmaAciklamasi, kgYazi, tarihSaatYazi, tlYazi, tutarHesapla, yuklenenKg,
 } from "@/lib/ic-piyasa/is-emri";
 import { fiyatYazi, kdvYazi, vadeYazi } from "@/lib/ic-piyasa/fiyat-formu";
 import { NAKLIYE_ETIKET, SiparisEki, gunAyYil, ozellikleriOku } from "@/lib/ic-piyasa/siparis-formu";
@@ -744,15 +744,6 @@ export function IsEmirleriEskiGorunum() {
       />
     </AppShell>
   );
-}
-
-/** Kapatma onayi metni: yuklenen / hedef + musteri mesaji bilgisi (06.11.2026). */
-function kapatmaAciklamasi(e: EmirSatiri, ss: IcSevk[]): string {
-  const kg = yuklenenKg(e, ss);
-  const hedef = e.hedef_tur === "kg" ? (e.hedef_kg !== null ? kgYazi(Number(e.hedef_kg)) : "-") : `${e.hedef_arac ?? "-"} araç`;
-  const durum = e.hedef_tur === "kg" ? `Yüklenen ${kgYazi(kg)} / hedef ${hedef}.` : `Yüklenen ${ss.length} araç / hedef ${hedef}.`;
-  const mesaj = ss.length ? " Müşteriye “Siparişiniz tamamlandı” mesajı Bildirimler'e hazırlanır." : " Araç yüklenmediği için müşteriye mesaj hazırlanmaz.";
-  return `${durum}${mesaj} İş emri Kantar Panelinden kalkar; gerekirse yeniden açabilirsiniz.`;
 }
 
 function Ozet({ baslik, deger, alt, renk }: { baslik: string; deger: string; alt?: string; renk: string }) {

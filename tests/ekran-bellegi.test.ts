@@ -67,6 +67,6 @@ test("adim 4: bellek kullanan ekranlar ve korunan kurallar", async () => {
   // Duzenlenen veriler bellege ALINMAZ: proforma formu, ic piyasa fiyat tablosu
   assert.match(readFileSync("app/proformalar/page.tsx", "utf8"), /const \[t, setT\] = useState<ProformaTaslak>/);
   assert.match(readFileSync("app/ic-piyasa/page.tsx", "utf8"), /const \[satirlar, setSatirlar\] = useState<Satir\[\]>/);
-  // Yalniz bosken okunan durum bellege alinmaz (donuste tazelenmezdi)
-  assert.match(readFileSync("app/siparisler/page.tsx", "utf8"), /const \[navlunTeklifleri, setNavlunTeklifleri\] = useState</);
+  // Navlun sorgu sonucu ekran belleğine alınmaz.
+  assert.match(readFileSync("app/siparisler/page.tsx", "utf8"), /const \[teklifSonucu, setTeklifSonucu\] = useState</);
 });

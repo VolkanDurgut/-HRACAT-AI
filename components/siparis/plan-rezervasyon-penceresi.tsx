@@ -30,11 +30,12 @@ const girdi = "w-full px-3 py-2 border rounded-lg text-sm text-white";
 const girdiStil = { borderColor: CARD_BORDER, backgroundColor: CARD_BG } as const;
 const para = (n: number, p: string) => `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${p === "USD" ? "$" : p === "EUR" ? "€" : p}`;
 
-export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onKaydedildi }: {
+export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, teklifHatasi, onKapat, onKaydedildi }: {
   satir: PlanSatiri;
   durum?: BekleyenDurum | null;
   /** Varis limaninin son teklifleri (ucuzdan) */
-  navlunlar: LimanNavlunu[];
+  navlunlar: LimanNavlunu[] | null;
+  teklifHatasi: boolean;
   onKapat: () => void;
   /** sonraki: dosyasi acilmamis siparise booking girildi -> sayfa dosyayi bu booking ile acar (08.12.2026) */
   onKaydedildi: (mesaj: string, tur: "success" | "error", sonraki?: { booking: string; konteyner: number | null }) => void;
@@ -247,7 +248,11 @@ export function PlanRezervasyonPenceresi({ satir, durum, navlunlar, onKapat, onK
           ) : null}
         </div>
 
-        {navlunlar.length ? (
+        {navlunlar === null ? (
+          <p role="status" className="mb-3 text-xs" style={{ color: TEXT_MUTED }}>
+            {teklifHatasi ? "Navlun teklifleri okunamadı." : "Navlun teklifleri yükleniyor…"}
+          </p>
+        ) : navlunlar.length ? (
           <div className="mb-3 rounded-lg border px-3 py-2" style={{ borderColor: CARD_BORDER }} data-testid="pencere-teklifler">
             <span className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: TEXT_MUTED }}>Son navlun teklifleri (ucuzdan)</span>
             <div className="mt-1 flex flex-wrap gap-1.5">

@@ -6,6 +6,7 @@ import { useGecisliYonlendirme } from "@/components/sayfa-gecisi";
 import { useAuth } from "@/lib/auth-context";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
+import { dosyayaGoreGrupla } from "@/lib/dosya-gruplama";
 import { supabase, Dosya, Rezervasyon, Konteyner, DOSYA_LISTE_KOLONLARI, dosyaninStorageUrlleriniTopla, depoDosyalariniTopluSil, yazmaHatasi } from "@/lib/supabase";
 import { formatCurrency, formatDateTR } from "@/lib/cutoff-utils";
 import { useRouter } from "next/navigation";
@@ -65,10 +66,12 @@ export default function IhracatlarPage() {
       supabase.from("rezervasyonlar").select("*").eq("company_id", companyId).in("dosya_id", dosyaIds),
       supabase.from("konteynerler").select("*").eq("company_id", companyId).in("dosya_id", dosyaIds),
     ]);
+    const rezMap = dosyayaGoreGrupla<Rezervasyon>(rezData);
+    const kontMap = dosyayaGoreGrupla<Konteyner>(kontData);
     return dosyaList.map((d) => ({
       ...d,
-      rezervasyonlar: (rezData || []).filter((r: Rezervasyon) => r.dosya_id === d.id),
-      konteynerler: (kontData || []).filter((k: Konteyner) => k.dosya_id === d.id),
+      rezervasyonlar: rezMap.get(d.id) || [],
+      konteynerler: kontMap.get(d.id) || [],
     }));
   }, [companyId]);
 

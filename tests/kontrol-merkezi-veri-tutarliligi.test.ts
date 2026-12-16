@@ -68,3 +68,19 @@ test("sayfa: toplamlar USD (kur cevrimiyle), harita basligi kartla ayni konteyne
   const h = readFileSync("components/analiz-harita.tsx", "utf8");
   assert.match(h, /ust\(dosyaKonteyneri \?\? haritadakiDosyaK\)/);
 });
+
+test("doviz gostergesi: son TCMB kuru ve onceki gune gore degisim", async () => {
+  const { kurGostergeleri } = await import("@/lib/analiz-kur");
+  const g = kurGostergeleri([
+    { tarih: "2026-12-15", eur_usd: 1.07, try_usd: 0.02, kaynak: "TCMB 15.12.2026" },
+    { tarih: "2026-12-16", eur_usd: 1.0722, try_usd: 0.019608, kaynak: "TCMB 16.12.2026" },
+  ]);
+  assert.equal(g.tarih, "2026-12-16");
+  const usd = g.gostergeler.find((x) => x.ad === "USD/TRY")!;
+  assert.ok(Math.abs(usd.deger - 51.0) < 0.01);
+  assert.ok(usd.degisim! > 1.9 && usd.degisim! < 2.1); // 50 -> 51
+  assert.ok(g.gostergeler.find((x) => x.ad === "EUR/USD")!.degisim! > 0);
+  assert.deepEqual(kurGostergeleri([]).gostergeler, []);
+  const tek = kurGostergeleri([{ tarih: "2026-12-16", eur_usd: 1.07, try_usd: 0.02, kaynak: "TCMB" }]);
+  assert.equal(tek.gostergeler[0].degisim, null);
+});

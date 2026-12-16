@@ -39,3 +39,26 @@ export function usdKarsiligi(tutar: number | null | undefined, para: string | nu
 export function islemGunu(d: { proforma_tarihi?: string | null; olusturma_tarihi?: string | null }): string {
   return (d.proforma_tarihi || d.olusturma_tarihi || "").slice(0, 10);
 }
+
+/**
+ * Kontrol Merkezi doviz gostergesi (16.12.2026, kullanici: "Kontrol merkezinde uygun bir yerde dolar ile euro canli
+ * yukselis azalis gibi gozukmesi"). Son TCMB kuru ve bir onceki kayitli gune gore degisim (%).
+ * USD/TRY = 1 / try_usd, EUR/TRY = eur_usd / try_usd (tabloda try_usd 6 ondalik: TL kurlari 2 ondalikla gosterilir).
+ */
+export type KurGostergesi = { ad: string; deger: number; ondalik: number; degisim: number | null };
+export function kurGostergeleri(kurlar: DovizKuru[]): { tarih: string | null; kaynak: string | null; oncekiTarih: string | null; gostergeler: KurGostergesi[] } {
+  const son = kurlar[kurlar.length - 1];
+  if (!son) return { tarih: null, kaynak: null, oncekiTarih: null, gostergeler: [] };
+  const onceki = kurlar.length > 1 ? kurlar[kurlar.length - 2] : null;
+  const hesap = (k: DovizKuru) => ({ usdTry: 1 / k.try_usd, eurTry: k.eur_usd / k.try_usd, eurUsd: k.eur_usd });
+  const s = hesap(son), o = onceki ? hesap(onceki) : null;
+  const deg = (a: number, b: number | undefined) => (b && b > 0 ? ((a - b) / b) * 100 : null);
+  return {
+    tarih: son.tarih, kaynak: son.kaynak, oncekiTarih: onceki?.tarih ?? null,
+    gostergeler: [
+      { ad: "USD/TRY", deger: s.usdTry, ondalik: 2, degisim: deg(s.usdTry, o?.usdTry) },
+      { ad: "EUR/TRY", deger: s.eurTry, ondalik: 2, degisim: deg(s.eurTry, o?.eurTry) },
+      { ad: "EUR/USD", deger: s.eurUsd, ondalik: 4, degisim: deg(s.eurUsd, o?.eurUsd) },
+    ],
+  };
+}

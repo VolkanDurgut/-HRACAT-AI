@@ -28,6 +28,7 @@ import { dovizKurlariOku, haritaPlaniOku } from "@/lib/analiz-harita-veri";
 import { ayAdi } from "@/lib/analiz-ozet";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { LimanPerformansTablosu } from "@/components/analiz/liman-performans";
+import { KurSeridi } from "@/components/analiz/kur-seridi";
 import { AcenteNavlunTablosu } from "@/components/analiz/acente-navlun-tablosu";
 import { limanPerformansi, type AcenteOzeti, type TransitToplami } from "@/lib/analiz-tablolar";
 import { islemGunu, paraKodu, usdKarsiligi, type DovizKuru, type UsdKarsiligi } from "@/lib/analiz-kur";
@@ -216,6 +217,12 @@ export default function AnalizPage() {
   }, [user?.id, companyId]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+  // Doviz seridi: sayfa acikken 10 dakikada bir yeni TCMB kuru (gunun kuru 15:30'da yayinlanir, edge 15 dk'da bir yazar)
+  useEffect(() => {
+    if (!user?.id) return;
+    const t = window.setInterval(() => { dovizKurlariOku().then((k) => { if (k.length) setKurlar(k); }).catch(() => {}); }, 10 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, [user?.id]);
 
   useEffect(() => {
     // Yetkiler veritabanindan gelmeden karar verilmez: yuklenirken tum yetkiler
@@ -645,17 +652,11 @@ export default function AnalizPage() {
         <EmptyState icon={<BarChart3 size={48} />} title="Bu filtrede dosya yok" description="Durum veya yıl seçimini değiştirin." />
       ) : (
         <>
-          {/* 16.12.2026: kur cevrimi bilgisi (notr) + cevrilemeyen dosya uyarisi (sari) */}
-          {kurOzeti.cevrilen.length > 0 && (
-            <div className="rounded-xl border px-4 py-2.5 mb-4 flex items-start gap-2 text-xs" style={{ backgroundColor: "rgba(56,189,248,0.06)", borderColor: "rgba(56,189,248,0.25)", color: "#BAE6FD" }} data-kur-bilgisi="">
-              <Wallet size={14} className="shrink-0 mt-0.5" aria-hidden />
-              <span>
-                Tüm tutarlar USD. {kurOzeti.cevrilen.length} dosya ({kurOzeti.paralar.join(", ")}) proforma tarihindeki TCMB kuruyla USD&apos;ye çevrildi
-                {kurOzeti.sonKur ? <> · son kur {kurOzeti.sonKur.kaynak.replace(/^TCMB\s*/, "")}: 1 EUR = {kurOzeti.sonKur.eur_usd.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} USD</> : null}
-                {kurOzeti.yaklasik > 0 ? <> · {kurOzeti.yaklasik} dosyada kur kaydı başlamadan önceki tarih için ilk kayıtlı kur kullanıldı</> : null}.
-              </span>
-            </div>
-          )}
+          {/* 16.12.2026: doviz seridi (TCMB USD/TRY, EUR/TRY, EUR/USD + gunluk degisim) ve kur cevrimi bilgisi */}
+          <KurSeridi kurlar={kurlar} bilgi={kurOzeti.cevrilen.length > 0 ? <>
+            <Wallet size={14} className="shrink-0 mt-0.5" aria-hidden />
+            <span>Tüm tutarlar USD · {kurOzeti.cevrilen.length} dosya ({kurOzeti.paralar.join(", ")}) proforma tarihindeki TCMB kuruyla çevrildi{kurOzeti.yaklasik > 0 ? <> · {kurOzeti.yaklasik} dosyada ilk kayıtlı kur kullanıldı</> : null}</span>
+          </> : undefined} />
           {kurOzeti.cevrilemeyen.length > 0 && (
             <div className="rounded-xl border px-4 py-3 mb-4 flex items-start gap-2 text-xs" style={{ backgroundColor: "rgba(245,158,11,0.08)", borderColor: "rgba(245,158,11,0.3)", color: "#FCD34D" }} data-kur-uyarisi="">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />

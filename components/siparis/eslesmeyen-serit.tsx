@@ -25,7 +25,7 @@ export function EslesmeyenSerit({ satirlar, onGoster, acik: disAcik = null, onAc
   return (
     <AcilirSerit className="mb-4" testId="eslesmeyen-serit" acik={gorunur} onDegistir={() => { setAcik(!gorunur); onAcik?.(!gorunur); }}
       ikon={<FileSpreadsheet size={14} />} baslik={`Sistemde karşılığı olmayan siparişler · ${satirlar.length}`}
-      rozetler={<span className="text-[11px]" style={{ color: "#E2C76B" }}>Durumları yalnız Excel'den gelir</span>}
+      rozetler={<span className="text-[11px]" style={{ color: "#E2C76B" }}>Durumları yalnız Excel&apos;den gelir</span>}
       {...SERIT_TONU.amber}>
       <ul className="max-h-72 overflow-y-auto" data-testid="eslesmeyen-liste">
         {satirlar.map((s) => (
@@ -43,7 +43,7 @@ export function EslesmeyenSerit({ satirlar, onGoster, acik: disAcik = null, onAc
         ))}
       </ul>
       <p className="px-4 py-2 border-t text-[11px]" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-        Sistemde proforması ya da dosyası açılınca satır kendiliğinden sistemden güncellenir ve bu listeden düşer. Eski / kapanmış bir siparişse Excel'de güncelleyip listeyi yeniden yükleyin.
+        Sistemde proforması ya da dosyası açılınca satır kendiliğinden sistemden güncellenir ve bu listeden düşer. Eski / kapanmış bir siparişse Excel&apos;de güncelleyip listeyi yeniden yükleyin.
       </p>
     </AcilirSerit>
   );

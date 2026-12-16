@@ -7,8 +7,6 @@ import assert from "node:assert/strict";
 
 const yukle = (ad: string) => import(new URL(`../supabase/functions/_shared/${ad}.ts`, import.meta.url).href);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Herhangi = any;
 const teklif = (liman: string, acente: string, armator: string | null, tutar: number, tarih: string, ek: Record<string, unknown> = {}) => ({
   tur: "teklif", liman, liman_anahtar: liman, acente, armator, tutar, para_birimi: "USD", ekipman: "20DC", free_time_gun: 14, transit_gun: null, tarih, lokal_dahil: true, ...ek,
 });
@@ -17,7 +15,7 @@ const siparis = (firma: string, liman: string, konteyner: number, onOdeme: strin
   proforma_no: `P-${firma}`, tutar: 1000, para_birimi: "USD", miktar_mt: konteyner * 25,
 });
 
-async function tablo(olaylar: Herhangi[], tarih = "2026-11-18") {
+async function tablo(olaylar: ReturnType<typeof teklif>[], tarih = "2026-11-18") {
   const { navlunTablosuHesapla, esleriYukle } = await yukle("navlun-tablosu");
   esleriYukle([]);
   return navlunTablosuHesapla(olaylar, [], tarih);
@@ -32,7 +30,7 @@ test("limanSonTeklifleri: her acentenin son teklifi, en yeni ustte, en iyi isare
   ]);
   const { teklifler, eski } = limanSonTeklifleri(t, "ORNEKPORT");
   assert.equal(eski, false);
-  assert.deepEqual(teklifler.map((x: Herhangi) => [x.blok, x.navlun, x.enIyi]), [["ACENTE B", 1850, true], ["ACENTE A", 1900, false]]);
+  assert.deepEqual(teklifler.map((x: { blok: string; navlun: number; enIyi: boolean }) => [x.blok, x.navlun, x.enIyi]), [["ACENTE B", 1850, true], ["ACENTE A", 1900, false]]);
 });
 
 test("limanSonTeklifleri: ayni acentenin ayni tutari (hatli / hatsiz) tek satir, hat bilgisi korunur", async () => {
@@ -53,7 +51,7 @@ test("limanSonTeklifleri: 60 gunde teklif yoksa en son teklif 'eski' olarak geli
   const t = await tablo([teklif("ORNEKPORT", "Acente A", null, 2000, "2026-08-01T08:00:00Z"), teklif("ORNEKPORT", "Acente B", null, 2100, "2026-07-01T08:00:00Z")]);
   const s = limanSonTeklifleri(t, "ORNEKPORT");
   assert.equal(s.eski, true);
-  assert.deepEqual(s.teklifler.map((x: Herhangi) => x.navlun), [2000]);
+  assert.deepEqual(s.teklifler.map((x: { navlun: number }) => x.navlun), [2000]);
 });
 
 test("rapor: ayni firmanin kisa / uzun yazimi tek satir; 12.12.2026 yeni sablon (ozet + rezervasyon bekleyen)", async () => {
@@ -66,10 +64,10 @@ test("rapor: ayni firmanin kisa / uzun yazimi tek satir; 12.12.2026 yeni sablon 
   ].map(siparisNormalize);
   const r = siparisRaporHesapla(siparisler, [], "2026-11-18", "aksam");
   const g = bekleyenGruplari(r);
-  assert.deepEqual(g.map((x: Herhangi) => [x.firma, x.kont, x.siparis]), [["ORNEK FIRMA", 4, 2], ["IKINCI FIRMA", 3, 1]]);
+  assert.deepEqual(g.map((x: { firma: string; kont: number; siparis: number }) => [x.firma, x.kont, x.siparis]), [["ORNEK FIRMA", 4, 2], ["IKINCI FIRMA", 3, 1]]);
   const t = await tablo([teklif("ORNEKPORT", "Acente A", null, 1500, "2026-11-15T08:00:00Z")]);
   const n = bekleyenNavlunlari(r, t);
-  assert.deepEqual(n.map((x: Herhangi) => [x.liman, x.kont, x.teklifler.length]), [["ORNEKPORT", 4, 1], ["IKİNCİPORT", 3, 0]]);
+  assert.deepEqual(n.map((x: { liman: string; kont: number; teklifler: readonly unknown[] }) => [x.liman, x.kont, x.teklifler.length]), [["ORNEKPORT", 4, 1], ["IKİNCİPORT", 3, 0]]);
   // 12.12.2026 yeni sablon (kullanici onayli): basit ve oz - navlun tablosu, BL eksik satiri, imza ve alt not yok
   const html = siparisRaporHtml(r, "Ornek");
   assert.ok(html.includes("Unex AI - Sipariş Raporu"));

@@ -37,7 +37,6 @@ test("bookingAdresEki: kodlanir; konteyner yoksa bos", () => {
 test("bookingKarari: 750 MTS proforma + 10 FCL booking -> takip, bu dosya 250 MTS", () => {
   const k = bookingKarari(750, 10);
   assert.equal(k.tur, "takip");
-  if (k.tur === "belirsiz") return;
   assert.equal(k.hedefFcl, 30);
   assert.equal(k.sevkiyatMts, 250);
 });

@@ -11,6 +11,7 @@ import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/t
 import { EvrakAsistanYukleme, EvrakAsistanKilitli, EvrakAsistanIsleniyor } from "@/components/evrak-asistan";
 import { Users, Container, Anchor, Scale, Hash } from "lucide-react";
 import KonsimentoTalimatHazirlik from "@/components/konsimento-talimat-hazirlik";
+import { konsimentoKonteynerleriHazir } from "@/lib/document-readiness";
 import KonsimentoHariciIsaret from "@/components/konsimento-harici-isaret";
 import { BelgeKontrolListesi, YenidenKontrolDugmesi } from "@/components/belge-kontrol-listesi";
 import { talimatModeli } from "@/lib/konsimento/talimat";
@@ -82,8 +83,7 @@ export default function KonsimentoTalimatiSection({
 
   // Anlamli bir AI kontrolu icin rezervasyondaki tum konteynerlerin dosyaya
   // eklenmis olmasi gerekir (eskisiyle BIREBIR AYNI esik, tasima sirasinda degistirilmedi).
-  const rezervasyonKonteynerAdedi = rezervasyonlar.reduce((s, r) => s + (r.konteyner_adedi || 0), 0);
-  const konsimentoHazir = rezervasyonKonteynerAdedi > 0 && konteynerler.length === rezervasyonKonteynerAdedi;
+  const konsimentoHazir = konsimentoKonteynerleriHazir(dosyaId, rezervasyonlar, konteynerler);
 
   // --- Hatirlatma maili durumu ---
   const [hatirlatma, setHatirlatma] = useState<Hatirlatma | null>(null);

@@ -1,6 +1,35 @@
 import { Dosya, Rezervasyon, Konteyner } from "@/lib/supabase";
 import { tarimBelgesiAliciEksigi } from "@/lib/tarim-alici";
 
+/** Boş ekipman teslimi. Kantar, DBA ve belge onayı ayrı adımlardır. */
+export function konsimentoKonteynerleriHazir(
+  dosyaId: string,
+  rezervasyonlar: readonly Pick<Rezervasyon, "id" | "dosya_id" | "konteyner_adedi">[],
+  konteynerler: readonly Pick<Konteyner, "id" | "dosya_id" | "rezervasyon_id" | "konteyner_no">[],
+): boolean {
+  if (!dosyaId?.trim() || !rezervasyonlar?.length || !konteynerler?.length) return false;
+  const kalan = new Map<string, number>();
+  for (const r of rezervasyonlar) {
+    if (!r?.id?.trim() || r.dosya_id !== dosyaId || kalan.has(r.id) ||
+        !Number.isSafeInteger(r.konteyner_adedi) || r.konteyner_adedi <= 0) return false;
+    kalan.set(r.id, r.konteyner_adedi);
+  }
+  const kimlikler = new Set<string>();
+  const numaralar = new Set<string>();
+  for (const k of konteynerler) {
+    const no = k?.konteyner_no?.toUpperCase().replace(/\s/g, "");
+    if (!k?.id?.trim() || k.dosya_id !== dosyaId || !no || kimlikler.has(k.id) || numaralar.has(no)) return false;
+    kimlikler.add(k.id);
+    numaralar.add(no);
+    // Tek rezervasyonda eski bağlantısız kayıtların kapsamı dosyadan bellidir.
+    const id = k.rezervasyon_id ?? (rezervasyonlar.length === 1 ? rezervasyonlar[0].id : null);
+    const adet = id && kalan.get(id);
+    if (!id || !adet) return false;
+    kalan.set(id, adet - 1);
+  }
+  return Array.from(kalan.values()).every(adet => adet === 0);
+}
+
 export type ReadinessResult = {
   hazir: boolean;
   eksikler: string[];

@@ -10,6 +10,7 @@ import { supabase, type Dosya, type Konteyner, type Rezervasyon } from "@/lib/su
 import { useAuth } from "@/lib/auth-context";
 import { girisSonrasiTemizle } from "@/lib/giris-donus";
 import { talimatModeli, sayiTr } from "@/lib/konsimento/talimat";
+import { konsimentoKonteynerleriHazir } from "@/lib/document-readiness";
 import { konsimentoGumrukMusaviri } from "@/components/konsimento-talimat-hazirlik";
 import { KONSIMENTO_SABLON_ADI } from "@/supabase/functions/_shared/konsimento-sablon";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
@@ -28,45 +29,63 @@ const KIMLIK = /^[0-9a-z-]{2,64}$/i;
 
 function KonsimentoIcerik() {
   const params = useSearchParams();
-  const { companyId, loading: authLoading } = useAuth();
+  const { user, session, companyId, loading: authLoading } = useAuth();
   const dosyaId = params.get("d");
+  useEffect(() => { girisSonrasiTemizle(); }, []);
+  if (authLoading || !companyId || !user?.id || session?.user.id !== user.id) {
+    return <div className="flex justify-center py-24"><Loader2 className="animate-spin" size={26} /></div>;
+  }
+  // Kimlik değiştiğinde önceki model, bağlantılar ve PDF aynı render'da ayrılır.
+  return <KonsimentoBelgesi key={JSON.stringify([user.id, companyId, dosyaId])} companyId={companyId} dosyaId={dosyaId} />;
+}
+
+function KonsimentoBelgesi({ companyId, dosyaId }: { companyId: string; dosyaId: string | null }) {
   const [veri, setVeri] = useState<{ dosya: Dosya; rez: Rezervasyon[]; kont: Konteyner[]; musavir: string | null } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [adres, setAdres] = useState<string | null>(null);
-
-  useEffect(() => { girisSonrasiTemizle(); }, []);
+  const [pdf, setPdf] = useState<{ model: ReturnType<typeof talimatModeli>; url: string } | null>(null);
 
   useEffect(() => {
-    if (authLoading || !companyId) return;
     let iptal = false;
     (async () => {
       setHata(null); setVeri(null);
       if (!dosyaId || !KIMLIK.test(dosyaId)) { setHata("Bağlantı geçersiz."); return; }
       const [d, r, k, musavir] = await Promise.all([
         supabase.from("ihracat_dosyalari").select("*").eq("id", dosyaId).eq("company_id", companyId).maybeSingle(),
-        supabase.from("rezervasyonlar").select("*").eq("dosya_id", dosyaId).order("olusturma_tarihi"),
-        supabase.from("konteynerler").select("*").eq("dosya_id", dosyaId).order("olusturma_tarihi"),
+        supabase.from("rezervasyonlar").select("*").eq("dosya_id", dosyaId).eq("company_id", companyId).order("olusturma_tarihi"),
+        supabase.from("konteynerler").select("*").eq("dosya_id", dosyaId).eq("company_id", companyId).order("olusturma_tarihi"),
         konsimentoGumrukMusaviri(companyId),
       ]);
       if (iptal) return;
-      if (!d.data) { setHata("Dosya bulunamadı ya da görüntüleme yetkiniz yok."); return; }
-      setVeri({ dosya: d.data as Dosya, rez: (r.data || []) as Rezervasyon[], kont: (k.data || []) as Konteyner[], musavir });
-    })();
+      if (d.error || !d.data || d.data.id !== dosyaId || d.data.company_id !== companyId) {
+        setHata("Dosya bulunamadı ya da görüntüleme yetkiniz yok."); return;
+      }
+      if (r.error || k.error || !Array.isArray(r.data) || !Array.isArray(k.data)) {
+        setHata("Rezervasyon veya konteyner bilgileri alınamadı. Lütfen sayfayı yenileyin."); return;
+      }
+      setVeri({ dosya: d.data as Dosya, rez: r.data as Rezervasyon[], kont: k.data as Konteyner[], musavir });
+    })().catch(() => {
+      if (!iptal) setHata("Dosya bilgileri alınamadı. Lütfen sayfayı yenileyin.");
+    });
     return () => { iptal = true; };
-  }, [authLoading, companyId, dosyaId]);
+  }, [companyId, dosyaId]);
 
   const model = useMemo(() => (veri ? talimatModeli({ dosya: veri.dosya, rezervasyonlar: veri.rez, konteynerler: veri.kont, gumrukMusaviri: veri.musavir }) : null), [veri]);
   const rezAdedi = (veri?.rez || []).reduce((s, r) => s + (r.konteyner_adedi || 0), 0);
-  const tamam = !!veri && rezAdedi > 0 && veri.kont.length === rezAdedi;
+  // Manuel PDF için eksik ekipman uyarıdır. Operasyon hazırlığı ayrı değerlendirilir.
+  const tamam = !!veri && konsimentoKonteynerleriHazir(veri.dosya.id, veri.rez, veri.kont);
+  const adres = pdf && pdf.model === model ? pdf.url : null;
 
   useEffect(() => {
-    if (!model || model.sablon === "msc_web") { setAdres(null); return; }
+    setPdf(null);
+    if (!model || model.sablon === "msc_web") return;
     let url: string | null = null; let iptal = false;
     import("@/lib/konsimento/talimat-pdf").then(({ talimatPdf }) => {
       if (iptal) return;
       const b = talimatPdf(model);
-      if (b) { url = URL.createObjectURL(b); setAdres(url); }
-    }).catch(() => setHata("Talimat oluşturulamadı. Lütfen sayfayı yenileyin."));
+      if (b) { url = URL.createObjectURL(b); setPdf({ model, url }); }
+    }).catch(() => {
+      if (!iptal) setHata("Talimat oluşturulamadı. Lütfen sayfayı yenileyin.");
+    });
     return () => { iptal = true; if (url) URL.revokeObjectURL(url); };
   }, [model]);
 
@@ -114,7 +133,9 @@ function KonsimentoIcerik() {
       {model && model.sablon !== "msc_web" && (!tamam || model.eksikler.length > 0) && (
         <div className="mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs text-amber-300" style={{ borderColor: "rgba(251,191,36,0.35)", backgroundColor: "rgba(251,191,36,0.06)" }} data-testid="konsimento-sayfa-uyari">
           <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-          <span>{!tamam ? `Konteynerler henüz tamamlanmadı (${veri?.kont.length || 0}/${rezAdedi}). ` : ""}{model.eksikler.length ? `Eksik: ${model.eksikler.join(", ")}. Dosyanın Konşimento Talimatı kartından tamamlayabilirsiniz.` : ""}</span>
+          <span>{!tamam && (rezAdedi > 0 && veri?.kont.length === rezAdedi
+            ? "Konteynerlerin rezervasyon eşleşmesi eksik veya hatalı. Lütfen rezervasyon dağılımını kontrol edin. "
+            : `Konteynerler henüz tamamlanmadı (${veri?.kont.length || 0}/${rezAdedi}). `)}{model.eksikler.length ? `Eksik: ${model.eksikler.join(", ")}. Dosyanın Konşimento Talimatı kartından tamamlayabilirsiniz.` : ""}</span>
         </div>
       )}
 

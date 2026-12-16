@@ -5,8 +5,42 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  konsimentoKonteynerleriHazir as hazir,
   checkCertificateOfOriginReadiness, checkCommercialInvoiceReadiness, checkPackingListReadiness,
 } from "@/lib/document-readiness";
+
+test("Konşimento: aynı proformanın diğer dosyası veya fazla ekipman eksiği kapatmaz", () => {
+  const a = { id: "a", dosya_id: "d", konteyner_adedi: 1 };
+  const b = { ...a, id: "b" };
+  const x = { id: "x", dosya_id: "d", rezervasyon_id: "a", konteyner_no: "TEST0000001" };
+  const y = { ...x, id: "y", rezervasyon_id: "b", konteyner_no: "TEST0000002" };
+  assert.equal(hazir("d", [a], [x]), true);
+  assert.equal(hazir("d", [a], [{ ...x, rezervasyon_id: null }]), true);
+  assert.equal(hazir("d", [a], [{ ...x, rezervasyon_id: "yabanci" }]), false);
+  assert.equal(hazir("d", [a], [x, { ...y, rezervasyon_id: "a" }]), false);
+  assert.equal(hazir("d", [], []), false);
+  assert.equal(hazir("d", [a, { ...b, konteyner_adedi: 0 }], [x]), false);
+  assert.equal(hazir("d", [a, { ...b, dosya_id: "d2" }], [x, y]), false);
+  assert.equal(hazir("d", [a, b], [x, y]), true);
+  for (const fark of [{ dosya_id: "d2" }, { rezervasyon_id: "a" }, { rezervasyon_id: null },
+    { konteyner_no: " " }, { konteyner_no: "test 0000001" }, { id: "x" }]) {
+    assert.equal(hazir("d", [a, b], [x, { ...y, ...fark }]), false, JSON.stringify(fark));
+  }
+  assert.equal(hazir("d", [a, { ...b, konteyner_adedi: NaN }], [x]), false);
+});
+
+test("Konşimento: kısmi sevkiyatın kendi adedi, tekrar ve kayıt kaldırılması", () => {
+  const r = { id: "r", dosya_id: "d", konteyner_adedi: 2 };
+  const x = { id: "x", dosya_id: "d", rezervasyon_id: "r", konteyner_no: "TEST0000001" };
+  const liste = [x, { ...x, id: "y", konteyner_no: "TEST0000002" }];
+  const kontrol = () => hazir("d", [r], liste);
+  assert.equal(kontrol(), true);
+  assert.equal(kontrol(), true);
+  liste.pop();
+  assert.equal(kontrol(), false);
+  liste.pop();
+  assert.equal(kontrol(), false);
+});
 import type { Dosya, Konteyner, Rezervasyon } from "@/lib/supabase";
 
 const dosya = (x: Record<string, unknown>) => x as unknown as Dosya;

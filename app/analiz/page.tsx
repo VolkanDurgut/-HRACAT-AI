@@ -27,7 +27,6 @@ import { ETA_YOKSA_GUN, TRANSIT_PAYI as TRANSIT_PAYI_GUN, limanAktiflikleri, lim
 import { haritaPlaniOku } from "@/lib/analiz-harita-veri";
 import { ayAdi } from "@/lib/analiz-ozet";
 import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
-import { TutarsizliklarKarti } from "@/components/analiz/tutarsizliklar-karti";
 import { LimanPerformansTablosu } from "@/components/analiz/liman-performans";
 import { AcenteNavlunTablosu } from "@/components/analiz/acente-navlun-tablosu";
 import { limanPerformansi, type AcenteOzeti, type TransitToplami } from "@/lib/analiz-tablolar";
@@ -667,11 +666,11 @@ export default function AnalizPage() {
               dipnot={<>Tamamlanma: <span className="text-white font-semibold">{yuzde(filtrelenmis.length > 0 ? kapaliSayisi / filtrelenmis.length : 0)}</span></>} />
           </div>
 
-          {/* 16.11.2026: veri tutarsizliklari (salt okunur). Sadelestirme: yalniz kalem varsa ince, acilir-kapanir cubuk */}
-          <TutarsizliklarKarti className="mb-4" />
+          {/* 16.12.2026 (kullanici): "Veri tutarsizliklari kisminin kaldirilmasini istiyorum" -> kart kalkti.
+              Sipariş Listesi'ndeki "kaynak eski" uyari seridi (ayni veri kaynagi) ayri ve yerinde. */}
 
           {/* 16.11.2026 sadelestirme (kullanici): 13 bilesen tek sayfada yerine 3 sekme; hesaplar AYNI, yalniz yerlesim.
-              Ustteki filtreler, gosterge kartlari ve tutarsizlik cubugu her sekmede gorunur. */}
+              Ustteki filtreler ve gosterge kartlari her sekmede gorunur. */}
           <SekmeCubugu varyant="alt-cizgi" ariaLabel="Kontrol Merkezi bölümleri" secili={sekme} onSec={setSekme}
             ogeler={SEKMELER.map((x) => ({ deger: x.deger, etiket: x.ad, ikon: x.ikon }))} />
 

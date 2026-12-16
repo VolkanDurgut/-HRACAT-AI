@@ -184,9 +184,14 @@ function akkon(doc: jsPDF, m: TalimatModeli) {
 
 /** Talimat PDF'i (msc_web icin null). */
 export function talimatPdf(m: TalimatModeli): Blob | null {
+  return talimatPdfBelgesi(m)?.output("blob") ?? null;
+}
+
+/** 16.12.2026: belge nesnesi (mail eki sunucuda base64 alir; lib/konsimento/talimat-ek.ts). MSC web -> null. */
+export function talimatPdfBelgesi(m: TalimatModeli): jsPDF | null {
   if (m.sablon === "msc_web") return null;
   const doc = yeniBelge();
   doc.setProperties({ title: `Konşimento Talimatı ${m.booking || m.dosyaNo}`, creator: "İhracat AI" }); // disariya giden evrak; isim degisikliginde bilincli olarak korundu (20.11.2026)
   if (m.sablon === "akkon") akkon(doc, m); else standart(doc, m);
-  return doc.output("blob");
+  return doc;
 }

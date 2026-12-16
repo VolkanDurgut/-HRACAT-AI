@@ -88,7 +88,13 @@ export function khOzet(v: KhVeri) {
 // ---------------------------------------------------------------------------
 // HTML
 // ---------------------------------------------------------------------------
-export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string; gercekCc: string[]; tetik: "otomatik" | "elle"; isteyen?: string | null }): { konu: string; html: string } {
+/**
+ * 16.12.2026 (kullanici: "Fatura talimatinda yaptigimiz gibi Konsimento talimati maillerinde de konsimento talimati ekli
+ * olarak mailde gonderilmeli"): ek = "ekli" -> talimat PDF'i ekte (metin + eksik bilgi uyarisi); "uretilemedi" -> eksiz,
+ * uyari + "Talimati Gor" dugmesi. Verilmezse eski metin. MSC (web) icin ek YOK.
+ */
+export type KhEkDurumu = "ekli" | "uretilemedi";
+export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string; gercekCc: string[]; tetik: "otomatik" | "elle"; isteyen?: string | null; ek?: KhEkDurumu | null; ekEksikleri?: string[] }): { konu: string; html: string } {
   // 05.11.2026 SADELESTIRME. Kullanici: "Konteynerlerin hepsi alindiginda konsimento talimati SADECE
   // HATIRLATMA gecmeli. Dosya bilgisi vermemeli." Rezervasyon / taraflar / mal / konteyner tablosu /
   // dosya-proforma-lot-beyanname bloklari KALDIRILDI. Kalan: hangi dosya (no + alici), konteyner
@@ -112,9 +118,13 @@ export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string;
   // 17.11.2026: ortak operasyon mail kalibi (operasyon-mail.ts; fatura talimati ve VGM raporu ayni kalip)
   const girisHtml = `<b>${kacis(v.dosya_no)}</b>${v.alici_firma ? ` · ${kacis(v.alici_firma)}` : ""} · Tüm boş ekipmanlar teslim alındı (<b>${kont.length}/${o.rezAdedi}</b>). ${msc
     ? "Acente <b>MSC</b>: konşimento talimatını <b>MSC web sitesinden</b> giriniz."
-    : `Konşimento talimatı sistem bilgileriyle oluşturuldu (<b>${kacis(KONSIMENTO_SABLON_ADI[sablon])}</b>). Kontrol edip acenteye iletebilirsiniz.`}`;
+    : `Konşimento talimatı sistem bilgileriyle oluşturuldu (<b>${kacis(KONSIMENTO_SABLON_ADI[sablon])}</b>)${secenek.ek === "ekli" ? " ve bu e-postaya <b>PDF olarak eklendi</b>" : ""}. Kontrol edip acenteye iletebilirsiniz.`}`;
   const uyarilar: OpUyari[] = [];
   if (!msc && tarafEksik) uyarilar.push({ ton: "amber", html: "<b>Consignee / notify eksik.</b> Talimatı göndermeden önce dosyanın Konşimento Talimatı kartından tamamlayın." });
+  if (!msc && secenek.ek === "uretilemedi") uyarilar.push({ ton: "amber", html: "<b>Talimat PDF eki oluşturulamadı.</b> Talimatı aşağıdaki “Talimatı Gör” düğmesinden açıp indirebilirsiniz." });
+  // Ekteki talimatta eksik kalan bilgiler (sayfadaki "eksik bilgi" listesi; consignee / notify yukarida ayrica uyarilir)
+  const ekEksik = (secenek.ekEksikleri || []).filter((e) => !(tarafEksik && /^(Consignee|Notify)$/.test(e)));
+  if (!msc && secenek.ek === "ekli" && ekEksik.length) uyarilar.push({ ton: "amber", html: `<b>Ekteki talimatta eksik bilgi:</b> ${kacis(ekEksik.join(", "))}. Acenteye iletmeden önce dosyada tamamlayın.` });
   if (enYakinCutoff) uyarilar.push({ ton: cutoffGecti ? "kirmizi" : "amber", html: `<b>Talimat son tarihi (cut-off):</b> ${kacis(cutoffYazi(enYakinCutoff))}${cutoffGecti ? " · <b>SÜRE GEÇTİ</b>" : ""}` });
 
   const adres = `${KH_SITE}/dosya/${v.dosya_id}?tab=evraklar`;
@@ -129,7 +139,9 @@ export function khMail(v: KhVeri, secenek: { test: boolean; gercekAlici: string;
     dugmeler: msc
       ? [{ metin: "Dosyayı uygulamada aç", href: adres, birincil: true }]
       : [{ metin: "Talimatı Gör", href: talimatAdres, birincil: true }, { metin: "Dosyayı aç", href: adres }],
-    dugmeNotuHtml: msc ? null : "Talimat, açıldığı anda sistemdeki güncel bilgilerle oluşturulur; sayfadan indirilebilir.",
+    dugmeNotuHtml: msc ? null : secenek.ek === "ekli"
+      ? "Ek, gönderim anındaki sistem bilgileriyle oluşturuldu. “Talimatı Gör” sayfası her açılışta güncel bilgilerle yeniden oluşturur."
+      : "Talimat, açıldığı anda sistemdeki güncel bilgilerle oluşturulur; sayfadan indirilebilir.",
     altNotHtml: `Bu hatırlatma UNEX-AI tarafından ${secenek.tetik === "elle" ? `${kacis(secenek.isteyen || "bir kullanıcı")} isteğiyle` : "son konteyner girildiğinde otomatik olarak"} gönderildi. Konşimento talimatı yüklendiğinde dosyada uyum kontrolü otomatik yapılır.`,
   });
   return { konu, html };

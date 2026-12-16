@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { khMail, KH_VARSAYILAN_ALICI, KH_VARSAYILAN_CC, type KhVeri } from "../_shared/konsimento-hatirlatma.ts";
+import { khMail, KH_VARSAYILAN_ALICI, KH_VARSAYILAN_CC, type KhEkDurumu, type KhVeri } from "../_shared/konsimento-hatirlatma.ts";
 import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
+// 16.12.2026: talimat PDF eki - /belge/konsimento sayfasiyla AYNI model + uretici (uretilmis paket: scripts/fatura-talimati-paketi.mjs)
+import { konsimentoTalimatiEki } from "../_shared/konsimento-talimati-pdf.paket.js";
 
 // ============================================================================
 // KONSIMENTO TALIMATI HATIRLATMASI (konsimento-hatirlatma) - 27.10.2026
@@ -15,6 +17,10 @@ import { etiketliKonu, UNEX_AI_GONDEREN } from "../_shared/unex-ai.ts";
 // Alicilar (secret, virgulle): KONSIMENTO_HATIRLATMA_ALICI (varsayilan operation@),
 //   KONSIMENTO_HATIRLATMA_CC (varsayilan bbt@, execution@, export@, sales@ - 10.11.2026; export2@ 18.11.2026 sales@ oldu).
 //  - "ayar"  : (10.11.2026) salt okunur; mod + alici + CC doner (secret degeri / dosya verisi YOK). Canli dogrulama icin.
+// 16.12.2026 (kullanici: "Fatura talimatinda yaptigimiz gibi Konsimento talimati maillerinde de konsimento talimati ekli
+//   olarak mailde gonderilmeli"): MSC disindaki acentelerde talimat PDF'i maile EKLENIR. Veri service_role ile, sayfadaki
+//   sorgularin aynisiyla okunur (dosya + rezervasyon + konteyner + sirketin gumruk musaviri). Talimatta eksik bilgi varsa
+//   mailde uyari yazar. PDF uretilemezse mail EKSIZ gider (uyari + "Talimati Gor"); hatirlatma hic gecikmez.
 // MOD: KONSIMENTO_HATIRLATMA_CANLI = "evet" degilse mail SADECE test adresine
 //   (KONSIMENTO_HATIRLATMA_TEST_ALICISI (secret; 13.11.2026 kod varsayilani kaldirildi: tanimli degilse test maili GITMEZ)) "[TEST]" konuyla gider.
 // ============================================================================
@@ -67,6 +73,27 @@ async function rpc<T>(ad: string, govde: Record<string, unknown>, yetki: "servis
   return (metin ? JSON.parse(metin) : null) as T;
 }
 
+const servis = { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` };
+async function oku<T>(yol: string): Promise<T[]> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${yol}`, { headers: servis });
+  if (!res.ok) throw new Error(`${yol.split("?")[0]} okunamadı (HTTP ${res.status}): ${(await res.text()).slice(0, 200)}`);
+  return (await res.json()) as T[];
+}
+type EkDosya = { filename: string; content: string };
+/** Talimat PDF'i (mail eki): /belge/konsimento sayfasindaki sorgular + talimatModeli + talimatPdf. MSC -> null. */
+async function talimatEki(dosyaId: string): Promise<{ ek: EkDosya; eksikler: string[] } | null> {
+  const d = await oku<Record<string, unknown> & { id: string; company_id: string }>(`ihracat_dosyalari?select=*&id=eq.${dosyaId}`);
+  if (!d[0]?.company_id) throw new Error("Dosya okunamadı.");
+  const sirket = d[0].company_id;
+  const [r, k, s] = await Promise.all([
+    oku<Record<string, unknown>>(`rezervasyonlar?select=*&dosya_id=eq.${dosyaId}&company_id=eq.${sirket}&order=olusturma_tarihi.asc`),
+    oku<Record<string, unknown>>(`konteynerler?select=*&dosya_id=eq.${dosyaId}&company_id=eq.${sirket}&order=olusturma_tarihi.asc`),
+    oku<{ konsimento_gumruk_musaviri: string | null }>(`companies?select=konsimento_gumruk_musaviri&id=eq.${sirket}`).catch(() => []),
+  ]);
+  const e = konsimentoTalimatiEki({ dosya: d[0], rezervasyonlar: r, konteynerler: k, gumrukMusaviri: s[0]?.konsimento_gumruk_musaviri ?? null });
+  return e ? { ek: { filename: e.ad, content: e.base64 }, eksikler: e.eksikler } : null;
+}
+
 type Is = { id: string; tetik: "otomatik" | "elle"; isteyen_email: string | null; veri: KhVeri };
 type Sonuc = { id: string; dosya_no: string | null; mail: "gonderildi" | "hata"; test: boolean; alicilar: string[]; cc: string[]; hata?: string };
 
@@ -75,11 +102,16 @@ async function gonder(is: Is): Promise<Sonuc> {
   const cc = CANLI ? CC : [];
   try {
     if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY tanımlı değil.");
-    const { konu, html } = khMail(is.veri, { test: !CANLI, gercekAlici: ALICI.join(", "), gercekCc: CC, tetik: is.tetik, isteyen: is.isteyen_email });
+    // 16.12.2026: talimat PDF eki (MSC web haric); uretilemezse eksiz + uyari
+    let ek: { ek: EkDosya; eksikler: string[] } | null = null;
+    let ekDurumu: KhEkDurumu | null = null;
+    try { ek = await talimatEki(is.veri.dosya_id); ekDurumu = ek ? "ekli" : null; } // MSC (web) -> null: ek yok
+    catch (e) { ekDurumu = "uretilemedi"; console.error("konsimento-hatirlatma PDF eki:", is.veri?.dosya_no, e instanceof Error ? e.message : String(e)); }
+    const { konu, html } = khMail(is.veri, { test: !CANLI, gercekAlici: ALICI.join(", "), gercekCc: CC, tetik: is.tetik, isteyen: is.isteyen_email, ek: ekDurumu, ekEksikleri: ek?.eksikler || [] });
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: GONDEREN, to, ...(cc.length ? { cc } : {}), subject: etiketliKonu("Hatırlatma", konu), html }),
+      body: JSON.stringify({ from: GONDEREN, to, ...(cc.length ? { cc } : {}), subject: etiketliKonu("Hatırlatma", konu), html, ...(ek ? { attachments: [ek.ek] } : {}) }),
     });
     if (!res.ok) throw new Error(`Resend HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     await rpc("kh_sonuc", { p_id: is.id, p_basarili: true, p_test: !CANLI, p_alicilar: to.join(", "), p_cc: cc.join(", ") || null })

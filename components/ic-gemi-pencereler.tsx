@@ -30,9 +30,9 @@ function Pencere({ baslik, aciklama, ikon, kapat, mesgul, children, genis = fals
   baslik: string; aciklama?: string; ikon: React.ReactNode; kapat: () => void; mesgul: boolean; children: React.ReactNode; genis?: boolean; testId?: string;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label={baslik} data-testid={testId}
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label={baslik} data-testid={testId}
       onKeyDown={(e) => { if (e.key === "Escape" && !mesgul) kapat(); }}>
-      <div className={`w-full ${genis ? "max-w-3xl" : "max-w-lg"} rounded-2xl border shadow-2xl my-8`} style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+      <div className={`w-full ${genis ? "max-w-3xl" : "max-w-lg"} rounded-2xl border shadow-2xl my-8 sm:my-auto`} style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b" style={{ borderColor: CARD_BORDER }}>
           <div>
             <h2 className="text-white font-semibold flex items-center gap-2">{ikon} {baslik}</h2>

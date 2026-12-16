@@ -111,8 +111,8 @@ export function IcGecmisSevkPenceresi({ emir, companyId, onKapat, onKaydedildi }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="gecmis-sevk-baslik">
-      <div className="w-full max-w-lg rounded-2xl border shadow-2xl my-8" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="gecmis-sevk-baslik">
+      <div className="w-full max-w-lg rounded-2xl border shadow-2xl my-8 sm:my-auto" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
         <div className="flex items-start justify-between px-5 py-4 border-b" style={{ borderColor: CARD_BORDER }}>
           <div>
             <h2 id="gecmis-sevk-baslik" className="text-base font-bold text-white flex items-center gap-2"><History size={16} style={{ color: ACCENT }} /> Sistem Öncesi Araç Ekle</h2>

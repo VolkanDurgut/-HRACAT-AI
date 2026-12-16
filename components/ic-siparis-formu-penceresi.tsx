@@ -299,8 +299,8 @@ export function IcSiparisFormuPenceresi({ acik, kapat, musteriler, musterilerDeg
   const hizliDegistir = (alan: keyof Hizli, deger: string) => setHizli((h) => (h ? { ...h, [alan]: deger } : h));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="siparis-formu-baslik">
-      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-8" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="siparis-formu-baslik">
+      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-8 sm:my-auto" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: CARD_BORDER }}>
           <div>
             <h2 id="siparis-formu-baslik" className="text-base font-semibold text-white">Sipariş Formundan İş Emri</h2>

@@ -621,8 +621,8 @@ function TedarikciListesi({ tedarikciler, siparisler, yenile }: { tedarikciler: 
       )}
 
       {duzen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="tedarikci-baslik">
-          <div className="w-full max-w-xl rounded-2xl border shadow-2xl my-8" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="tedarikci-baslik">
+          <div className="w-full max-w-xl rounded-2xl border shadow-2xl my-8 sm:my-auto" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
             <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: CARD_BORDER }}>
               <h2 id="tedarikci-baslik" className="text-base font-bold text-white">{duzen.id ? "Tedarikçiyi düzenle" : "Yeni tedarikçi"}</h2>
               <button onClick={() => setDuzen(null)} disabled={isleniyor} className="p-1.5 rounded hover:bg-white/5" style={{ color: TEXT_MUTED }} aria-label="Kapat"><X size={16} /></button>

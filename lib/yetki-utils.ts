@@ -28,7 +28,7 @@ export function ilkErisilebilirSayfa(sayfaYetkileri: Record<string, boolean> | u
     { key: "yeni_dosya", yol: "/yeni-dosya" },
     { key: "etd_eta", yol: "/etd-eta" },
     { key: "draft_onay", yol: "/draft-onay" },
-    { key: "ic_piyasa", yol: "/ic-piyasa/is-emirleri" },
+    { key: "ic_piyasa", yol: "/ic-piyasa/rapor" }, // 16.12.2026: acilis Ozet (siparis raporu)
     { key: "proformalar", yol: "/proformalar" },
     { key: "satin_alma", yol: "/satin-alma" },
     { key: "ic_alis", yol: "/ic-piyasa/alis" },

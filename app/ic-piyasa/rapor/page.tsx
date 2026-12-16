@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { IcPiyasaSekmeler } from "@/components/ic-piyasa-sekmeler";
-import { Sheet, Loader2, AlertCircle, Download, RefreshCw, FileText } from "lucide-react";
+import { Sheet, Loader2, AlertCircle, Download, RefreshCw, FileText, FileSignature, Upload, ArrowRight } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, ROW_HEADER_BG } from "@/lib/theme";
 import { tonYazi } from "@/lib/ic-piyasa/is-emri";
 import { PARA_SEMBOL, bugunTRIso, gunTR } from "@/lib/ic-piyasa/alis";
@@ -22,6 +23,10 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
  * Lojistigin her gun elle hazirladigi Excel'in (SATIS + ALIS SIPARIS RAPORU)
  * sistemden uretilen hali; ayni duzende .xlsx indirilir. Satis tablosu "ic_piyasa",
  * alis tablosu "ic_alis" yetkisiyle gorunur. Hesap: lib/ic-piyasa/siparis-raporu.ts.
+ * 16.12.2026 (kullanici: "Ic piyasa tiklandiginda siparis raporu sayfasi acilmali ... Excel indir butonu da orada ust
+ *   kisimda olmali"): Ic Piyasa'nin OZET (acilis) sayfasi. Ustte Siparis Formu Olustur / Yukle + Excel Indir; Tamamlanan
+ *   secimi, Yenile ve Ozet PDF tablolarin ustundeki arac satirinda; tablo basliklarinda "Detay" -> Is Emirleri / Alis.
+ *   Hesaplar, veri okuma ve Excel / PDF ciktilari DEGISMEDI.
  */
 
 const TAMAMLANAN_SECENEK: { gun: number; etiket: string }[] = [
@@ -101,26 +106,39 @@ export default function SiparisRaporuPage() {
       <div className="p-4 md:p-8 max-w-[1700px] mx-auto">
         <SayfaBasligi
           ikon={<Sheet size={20} />}
-          baslik="Satış & Alış Sipariş Raporu"
-          aciklama={`Aktif bekleyen ve tamamlanan siparişler · ${gunTR(bugun)} · tamamlanan satırlar yeşil`}
+          baslik="İç Piyasa"
+          aciklama={`Satış & alış sipariş raporu · aktif bekleyen ve tamamlanan · ${gunTR(bugun)}`}
           sag={
             <div className="flex flex-wrap items-center gap-2">
-              <select value={tamamlananGun} onChange={(e) => setTamamlananGun(Number(e.target.value))} aria-label="Tamamlanan siparişler"
-                className="px-3 py-2 rounded-lg border text-sm text-white" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
-                {TAMAMLANAN_SECENEK.map((s) => <option key={s.gun} value={s.gun}>Tamamlanan: {s.etiket}</option>)}
-              </select>
-              <button onClick={getir} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}><RefreshCw size={13} /> Yenile</button>
-              <button onClick={ozetIndir} disabled={ozetHazirlaniyor || yukleniyor} data-testid="rapor-ozet-pdf"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm text-white hover:bg-white/5 disabled:opacity-50" style={{ borderColor: CARD_BORDER }}>
-                {ozetHazirlaniyor ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Özet PDF
+              <button onClick={indir} disabled={indiriliyor || yukleniyor} data-testid="rapor-excel"
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border text-sm font-semibold text-white hover:bg-white/5 disabled:opacity-50" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
+                {indiriliyor ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} style={{ color: ACCENT }} />} Excel İndir
               </button>
-              <button onClick={indir} disabled={indiriliyor || yukleniyor} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50" style={{ backgroundColor: ACCENT }}>
-                {indiriliyor ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Excel İndir
-              </button>
+              <Link href="/ic-piyasa/siparis-yukle" data-testid="rapor-siparis-yukle"
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border text-sm font-medium text-white hover:bg-white/5" style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }}>
+                <Upload size={15} style={{ color: TEXT_MUTED }} /> Sipariş Formu Yükle
+              </Link>
+              <Link href="/ic-piyasa/siparis-formu" data-testid="rapor-siparis-olustur"
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg text-sm font-bold text-white hover:brightness-110" style={{ backgroundColor: ACCENT }}>
+                <FileSignature size={15} /> Sipariş Formu Oluştur
+              </Link>
             </div>
           }
         />
         <IcPiyasaSekmeler />
+
+        <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="rapor-arac-satiri">
+          <select value={tamamlananGun} onChange={(e) => setTamamlananGun(Number(e.target.value))} aria-label="Tamamlanan siparişler"
+            className="h-9 px-3 rounded-lg border text-sm text-white" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+            {TAMAMLANAN_SECENEK.map((s) => <option key={s.gun} value={s.gun}>Tamamlanan: {s.etiket}</option>)}
+          </select>
+          <button onClick={getir} className="inline-flex items-center gap-1 h-9 px-3 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}><RefreshCw size={13} /> Yenile</button>
+          <button onClick={ozetIndir} disabled={ozetHazirlaniyor || yukleniyor} data-testid="rapor-ozet-pdf"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm hover:bg-white/5 disabled:opacity-50" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+            {ozetHazirlaniyor ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />} Özet PDF
+          </button>
+          <span className="text-xs ml-auto" style={{ color: TEXT_MUTED }}>Tamamlanan satırlar yeşil</span>
+        </div>
 
         {hata && (
           <div className="mb-4 flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm text-red-300" style={{ borderColor: "#7F1D1D", backgroundColor: "rgba(127,29,29,0.2)" }}>
@@ -140,6 +158,7 @@ export default function SiparisRaporuPage() {
             </div>
 
             <RaporTablosu baslik="SATIŞ SİPARİŞ RAPORU (AKTİF BEKLEYEN & TAMAMLANAN)" bos="Aktif satış siparişi yok."
+              detay={{ href: "/ic-piyasa/is-emirleri", etiket: "İş Emirleri" }}
               basliklar={["No", "Fiş Tarihi", "Cari Hesap Ünvanı", "Sipariş No", "Malzeme Açıklaması", "Birim", "Sipariş Miktarı (kg)", "Sevk Edilen (kg)", "Bekleyen (kg)", "Birim Fiyat", "Vade", "Toplam Tutar", "Termin", "Teslim / Satış", "Sistem No"]}
               sagaYasli={[0, 6, 7, 8, 9, 11]}
               satirlar={satis.map((s: RaporSatisSatiri, i) => ({
@@ -156,6 +175,7 @@ export default function SiparisRaporuPage() {
                 <p className="text-sm text-amber-300 flex items-center gap-2"><AlertCircle size={14} /> Alış tablosu okunamadı (veritabanı güncellemesi uygulanmamış olabilir).</p>
               ) : (
                 <RaporTablosu baslik="ALIŞ SİPARİŞ RAPORU (AKTİF BEKLEYEN & TAMAMLANAN)" bos="Aktif alış siparişi yok."
+                  detay={{ href: "/ic-piyasa/alis", etiket: "Alış" }}
                   basliklar={["No", "Fiş Tarihi", "Cari Hesap Ünvanı", "Sipariş No", "Malzeme Açıklaması", "Birim", "Sipariş Miktarı (kg)", "Teslim Alınan (kg)", "Bekleyen (kg)", "Birim Fiyat", "Vade", "Termin", "Teslim / Alım", "Toplam Tutar", "Sistem No"]}
                   sagaYasli={[0, 6, 7, 8, 9, 13]}
                   satirlar={alis.map((a: RaporAlisSatiri, i) => ({
@@ -192,12 +212,22 @@ function Kutu({ e, d, a, renk = "text-white" }: { e: string; d: string; a: strin
 /** Uzun metin sutunlari satir kirabilir (cari / siparis no / malzeme); digerleri tek satir. */
 const GENIS_SUTUN: Record<number, string> = { 2: "min-w-[190px]", 3: "min-w-[170px]", 4: "min-w-[140px]" };
 
-function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos }: {
+function RaporTablosu({ baslik, basliklar, satirlar, toplam, sagaYasli, bos, detay }: {
   baslik: string; basliklar: string[]; satirlar: { key: string; tamam: boolean; hucreler: string[] }[]; toplam: string[]; sagaYasli: number[]; bos: string;
+  /** 16.12.2026: baslik sagindaki "Detay" baglantisi (Is Emirleri / Alis) */
+  detay?: { href: string; etiket: string };
 }) {
   return (
     <section className="rounded-xl border overflow-hidden" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }} aria-label={baslik}>
-      <h2 className="px-4 py-3 text-sm font-bold text-white text-center border-b" style={{ borderColor: CARD_BORDER }}>{baslik}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b" style={{ borderColor: CARD_BORDER }}>
+        <h2 className="text-sm font-bold text-white">{baslik}</h2>
+        {detay && (
+          <Link href={detay.href} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm font-semibold hover:bg-white/5"
+            style={{ borderColor: "rgba(16,185,129,0.45)", color: "#34D399" }}>
+            Detay <ArrowRight size={14} /> {detay.etiket}
+          </Link>
+        )}
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[1400px]">
           <thead style={{ backgroundColor: ROW_HEADER_BG }}>

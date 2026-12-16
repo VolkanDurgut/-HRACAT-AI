@@ -74,8 +74,8 @@ export function IcAlisBirlestirPenceresi({ adaylar, tedarikciler, kapat, tamamla
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="alis-birlestir-baslik" data-testid="alis-birlestir">
-      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-8" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="alis-birlestir-baslik" data-testid="alis-birlestir">
+      <div className="w-full max-w-3xl rounded-2xl border shadow-2xl my-8 sm:my-auto" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b" style={{ borderColor: CARD_BORDER }}>
           <div>
             <h2 id="alis-birlestir-baslik" className="text-white font-semibold flex items-center gap-2"><Merge size={16} style={{ color: ACCENT }} /> Bakiye Birleştir</h2>

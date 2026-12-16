@@ -53,11 +53,12 @@ const opsItems: MenuItem[] = [
 // menulerin aksine soluk/kilitli hali de gosterilmez - bu bolum ihracat
 // kullanicilarinin ekranini degistirmesin).
 // 22.10.2026: acilis sayfasi Is Emirleri (kullanici karari); tum /ic-piyasa alt sayfalarinda aktif.
+// 16.12.2026 (kullanici): "Ic piyasa tiklandiginda siparis raporu sayfasi acilmali" -> acilis Ozet (/ic-piyasa/rapor).
 // 02.12.2026 (kullanici: "Ic piyasa ve ic piyasa alis sayfalari fazlalik ... Sadece ic piyasa olacak"): TEK menu ogesi;
 // Alis, Siparis Formu Olustur ve digerleri ust sekmelerde (IcPiyasaSekmeler). Yalniz "ic_alis" yetkisi olan
 // kullanicida oge Alis'a gider (yetkiler degismedi).
 function icPiyasaMenusu(y: Record<string, boolean | undefined>): MenuItem[] {
-  if (y.ic_piyasa) return [{ label: "İç Piyasa", href: "/ic-piyasa/is-emirleri", icon: <Wheat size={18} />, yetkiKey: "ic_piyasa" }];
+  if (y.ic_piyasa) return [{ label: "İç Piyasa", href: "/ic-piyasa/rapor", icon: <Wheat size={18} />, yetkiKey: "ic_piyasa" }];
   if (y.ic_alis) return [{ label: "İç Piyasa", href: "/ic-piyasa/alis", icon: <Wheat size={18} />, yetkiKey: "ic_alis" }];
   return [];
 }

@@ -156,9 +156,9 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
             Günlük Rapor
           </button>
         </div>
-        <p className="text-[11px] mt-0.5" style={{ color: TEXT_MUTED }}>DBA tartım tarihine göre</p>
+        {/* 16.12.2026 (kullanici): "DBA tartim tarihine gore" alt yazisi kaldirildi */}
         {dbaBekleyen.toplam > 0 && (
-          <p className="text-[11px] truncate text-amber-400" data-dba-bekleyen
+          <p className="text-[11px] mt-0.5 truncate text-amber-400" data-dba-bekleyen
             title={`Boş ekipmanı alınmış, DBA'sı henüz yüklenmemiş:\n${dbaBekleyen.dosyalar.map((x) => `${x.dosyaNo} · ${x.sayi} konteyner`).join("\n")}`}>
             +{dbaBekleyen.toplam} konteyner alındı · DBA bekleniyor
           </p>

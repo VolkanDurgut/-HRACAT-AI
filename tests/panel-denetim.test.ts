@@ -96,3 +96,8 @@ test("DBA bekleyen konteynerler: yalniz DBA'siz olanlar, dosya bazinda, en cok b
   assert.deepEqual(r.dosyalar, [{ dosyaNo: "IHR-DEMO-2", sayi: 2 }, { dosyaNo: "IHR-DEMO-1", sayi: 1 }]);
   assert.match(readFileSync("components/panel-ozet-kartlari.tsx", "utf8"), /data-dba-bekleyen/);
 });
+
+test("16.12.2026 kullanici: iki aciklama metni kaldirildi", () => {
+  assert.doesNotMatch(readFileSync("components/panel-ozet-kartlari.tsx", "utf8"), />DBA tartım tarihine göre</);
+  assert.doesNotMatch(readFileSync("components/panel/eksik-bilgi-seridi.tsx", "utf8"), /Cut-off tarihi boş olan iş/);
+});

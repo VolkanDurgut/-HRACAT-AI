@@ -6,7 +6,7 @@
 import React from "react";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
-import { CARD_BORDER, TEXT_MUTED } from "@/lib/theme";
+import { CARD_BORDER } from "@/lib/theme";
 import { AcilirSerit, SERIT_TONU, useAcikTercihi } from "@/components/erp/acilir-serit";
 import type { EksikBilgi } from "@/lib/panel/eksik-bilgi";
 
@@ -40,9 +40,6 @@ export function EksikBilgiSeridi({ liste }: { liste: EksikBilgi[] }) {
           </li>
         ))}
       </ul>
-      <p className="px-4 py-2 border-t text-[10.5px]" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-        Cut-off tarihi boş olan iş cut-off uyarılarına girmez. Düzeltme dosyanın Rezervasyon sekmesinden yapılır; bilgi girilince satır kendiliğinden kalkar.
-      </p>
     </AcilirSerit>
   );
 }

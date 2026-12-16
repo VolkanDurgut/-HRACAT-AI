@@ -5,6 +5,8 @@
  * ozet kolonlar listede gosterilir. PDF her zaman taslaktan yeniden uretilir.
  */
 import { kalemleriHesapla, toplamlar, type ProformaTaslak } from "@/lib/proforma/belge";
+import { unvanAnahtari } from "@/lib/proforma/gecmis";
+import { bankaMasrafiGecerli, type BankaMasrafi } from "@/lib/proforma/sabitler";
 import { proformaHataMesaji } from "@/lib/proforma/kayit";
 
 export type ProformaKaydi = {
@@ -19,10 +21,24 @@ export type ProformaKaydi = {
   guncelleyen_email: string | null;
   created_at: string;
   updated_at: string;
+  /** taslak.bankaMasrafi (16.12.2026; eski kayit / eski bellek -> null / yok = "OUR") */
+  banka_masrafi?: string | null;
 };
 
-/** Listede okunan kolonlar (taslak HARIC; acilinca ayrica okunur). */
-export const KAYIT_LISTE_KOLONLARI = "id, proforma_no, alici_unvan, tarih, para_birimi, toplam, toplam_mts, olusturan_email, guncelleyen_email, created_at, updated_at";
+/** Listede okunan kolonlar (taslak HARIC; acilinca ayrica okunur). banka_masrafi = taslak icindeki tek alan. */
+export const KAYIT_LISTE_KOLONLARI = "id, proforma_no, alici_unvan, tarih, para_birimi, toplam, toplam_mts, olusturan_email, guncelleyen_email, created_at, updated_at, banka_masrafi:taslak->>bankaMasrafi";
+
+/**
+ * Musteri secilince banka masrafi ifadesi (16.12.2026): ayni aliciya (unvan anahtari) ait EN SON
+ * guncellenen kayitli proformadaki secim; kayit yoksa / gecersizse "OUR".
+ */
+export function sonBankaMasrafi(kayitlar: ProformaKaydi[], musteriAnahtari: string | null | undefined): BankaMasrafi {
+  if (!musteriAnahtari) return "OUR";
+  const son = kayitlar
+    .filter((k) => unvanAnahtari(k.alici_unvan) === musteriAnahtari)
+    .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0];
+  return son && bankaMasrafiGecerli(son.banka_masrafi) ? son.banka_masrafi : "OUR";
+}
 
 /** Kaydetmek icin en az: unvan + gecerli proforma no (diger alanlar yarim kalabilir = taslak). */
 export function kayitEksigi(t: ProformaTaslak): string | null {

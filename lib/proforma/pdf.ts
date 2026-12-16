@@ -546,8 +546,14 @@ function sayfa2(doc: jsPDF, b: ProformaBelgesi, sik = 0): number {
 }
 
 const OZEL_SART_CARPAN = 1.38;
+/** 16.12.2026: Special Conditions + banka/imza 3. sayfaya sigmazsa (ornegin uzun banka masrafi maddesi) sik=1: satir araligi 1,17, madde payi 3 pt, banka oncesi bosluk 6 pt. Sigan belge (sik=0) birebir eskisi gibi. */
+const OZEL_SART_SIK = { carpan: 1.17, pay: 3, bosluk: 6 } as const;
 
-function sayfa3(doc: jsPDF, b: ProformaBelgesi) {
+/** Cizilen sayfa sayisi doner (1 = Special Conditions + banka + imza tek sayfada). */
+function sayfa3(doc: jsPDF, b: ProformaBelgesi, sik = 0): number {
+  const ilk = doc.getNumberOfPages();
+  const carpan = sik >= 1 ? OZEL_SART_SIK.carpan : OZEL_SART_CARPAN;
+  const pay = sik >= 1 ? OZEL_SART_SIK.pay : 5;
   const K = KOL2;
   const x = (i: number) => kx(K, i);
   const w = (i: number, j: number) => kw(K, i, j);
@@ -561,17 +567,17 @@ function sayfa3(doc: jsPDF, b: ProformaBelgesi) {
   const genis = w(0, 10);
   for (const madde of b.ozelSartlar) {
     // Orijinalde paragraf ici satir araligi ~13,8 pt (10 pt yazi)
-    const h = Math.max(14.4, yukseklik(doc, madde, genis - 2 * PAD, 10, false, OZEL_SART_CARPAN) + 5);
+    const h = Math.max(14.4, yukseklik(doc, madde, genis - 2 * PAD, 10, false, carpan) + pay);
     if (y + h > ALT_SINIR) {
       doc.addPage();
       ustBilgi(doc, b);
       y = BASLIK_UST + 64.2 + 10;
     }
-    hucre(doc, madde, x(0), y, genis, h, { boy: 10, satirCarpani: OZEL_SART_CARPAN });
+    hucre(doc, madde, x(0), y, genis, h, { boy: 10, satirCarpani: carpan });
     y += h;
   }
   // 61-62. 18.11.2026: bosluk 42,6 -> 10 pt; 12. madde (GAFTA) eklenince banka + imza blogu 3. sayfada kalsin (onceki pay 4,4 pt korunur)
-  y += 10;
+  y += sik >= 1 ? OZEL_SART_SIK.bosluk : 10;
 
   // 63-75: banka + imza bolumu bir arada kalsin
   const bankaBlokH = 14.4 + 14.4 + 7 * 14.4 + 14.4 + 15.6 + 28.8 + 70;
@@ -590,6 +596,7 @@ function sayfa3(doc: jsPDF, b: ProformaBelgesi) {
   hucre(doc, SATICI.unvan, x(0), y, w(0, 4), 14.4, { boy: 11, kalin: true, hiza: "center" });
   onayAlicisi(doc, b, x(5), y, w(5, 9));
   imzaCiz(doc, b, x(1) + 37.2, y + 13.2, 103.8);
+  return doc.getNumberOfPages() - ilk;
 }
 
 // ================================================================== disari ===
@@ -602,10 +609,12 @@ export function proformaPdf(b: ProformaBelgesi): jsPDF {
   while (s1 < 2 && sayfa1(yeniBelge(), b, s1) > sinir) s1++;
   let s2 = 0;
   while (s2 < 2 && sayfa2(yeniBelge(), b, s2) > SAYFA_Y - 36) s2++;
+  let s3 = 0;
+  while (s3 < 1 && sayfa3(yeniBelge(), b, s3) > 1) s3++;
   sayfa1(doc, b, s1);
   doc.addPage();
   sayfa2(doc, b, s2);
-  sayfa3(doc, b);
+  sayfa3(doc, b, s3);
   altBilgiler(doc, b);
   return doc;
 }

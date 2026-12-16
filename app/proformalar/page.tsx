@@ -11,12 +11,12 @@ import { FileSignature, Plus, Trash2, Loader2, Download, AlertCircle, CheckCircl
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NavlunLimanReferansi } from "@/components/navlun/liman-referansi";
 import { yazmaHatasi } from "@/lib/supabase";
-import { KAYIT_LISTE_KOLONLARI, kayitEksigi, kayitHataMesaji, kayitSatiri, kayitZamani, type ProformaKaydi } from "@/lib/proforma/kayitli";
+import { KAYIT_LISTE_KOLONLARI, kayitEksigi, kayitHataMesaji, kayitSatiri, kayitZamani, sonBankaMasrafi, type ProformaKaydi } from "@/lib/proforma/kayitli";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT } from "@/lib/theme";
 import { BANKA_PRESETLERI } from "@/lib/bankalar";
-import type { GecmisDosya } from "@/lib/proforma/gecmis";
+import { unvanAnahtari, type GecmisDosya } from "@/lib/proforma/gecmis";
 import { proformaHataMesaji, kodTemizle, type IhracatMusteri, type IhracatUrun, type ProformaAyar } from "@/lib/proforma/kayit";
-import { VARSAYILAN_ALT_BILGI, VARSAYILAN_EVRAKLAR, VARSAYILAN_OZEL_SARTLAR, VARSAYILAN_UST_BILGI, aliciKoduOner, sigortaEvrakiMi, sigortaSatictaMi } from "@/lib/proforma/sabitler";
+import { BANKA_MASRAFI_TR_AYRIK, VARSAYILAN_ALT_BILGI, VARSAYILAN_EVRAKLAR, VARSAYILAN_OZEL_SARTLAR, VARSAYILAN_UST_BILGI, aliciKoduOner, sigortaEvrakiMi, sigortaSatictaMi } from "@/lib/proforma/sabitler";
 import {
   BOS_KALEM,
   EK_SATIR_SINIR,
@@ -188,7 +188,8 @@ export default function YeniProformaPage() {
 
   const musteriSec = (m: MusteriSecenegi) => {
     setKodElle(false);
-    guncelle((x) => musteriUygula(x, m, sablon.evraklar));
+    // Banka masrafi ifadesi: bu musterinin son kayitli proformasindan (16.12.2026)
+    guncelle((x) => musteriUygula(x, m, sablon.evraklar, sonBankaMasrafi(kayitlar, m.anahtar)));
   };
   const yeniMusteri = (unvan: string) => {
     setKodElle(false);
@@ -197,6 +198,8 @@ export default function YeniProformaPage() {
       unvan: unvan.toUpperCase(),
       kod: aliciKoduOner(unvan, tumKodlar),
       evraklar: [...sablon.evraklar],
+      // Listede olmayan (kartsiz / dosyasiz) musteri: ayni unvanli son kayitli proformadan (16.12.2026)
+      bankaMasrafi: sonBankaMasrafi(kayitlar, unvanAnahtari(unvan)),
     }));
   };
   const unvanDegis = (v: string) =>
@@ -538,6 +541,12 @@ export default function YeniProformaPage() {
                 <select value={t.paraBirimi} onChange={(e) => alan("paraBirimi", e.target.value === "EUR" ? "EUR" : "USD")} className={inp} style={inpStil}>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
+                </select>
+              </Alan>
+              <Alan etiket="Banka masrafı ifadesi" tam not={t.bankaMasrafi === "TR_AYRIK" ? `1. sayfa alt bilgi ve Special Conditions'ta: "${BANKA_MASRAFI_TR_AYRIK}"` : "Standart metin: \"... BANK CHARGES : OUR\" (tüm müşteriler)."}>
+                <select value={t.bankaMasrafi} onChange={(e) => alan("bankaMasrafi", e.target.value === "TR_AYRIK" ? "TR_AYRIK" : "OUR")} className={inp} style={inpStil} aria-label="Banka masrafı ifadesi">
+                  <option value="OUR">Standart · tüm banka masrafları göndericiye (OUR)</option>
+                  <option value="TR_AYRIK">Türkiye içi satıcıya · Türkiye dışı alıcıya</option>
                 </select>
               </Alan>
               <Alan etiket="1. sayfadaki ödeme kutusu" tam not={t.ikinciElle ? undefined : "Ödeme metninden önerildi (ör. %30 avans → tutarın %30'u)."}>

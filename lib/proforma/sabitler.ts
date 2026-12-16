@@ -60,6 +60,29 @@ export const VARSAYILAN_ALT_BILGI: string[] = [
   "GOODS ARE OF TURKISH ORIGIN",
 ];
 
+/**
+ * BANKA MASRAFI IFADESI (16.12.2026, kullanici: musteriye ozel proforma). Proforma bazinda secilir:
+ *  - "OUR"      : sablondaki metin aynen (varsayilan; tum eski kayitlar).
+ *  - "TR_AYRIK" : 1. sayfa alt bilgideki ve SPECIAL CONDITIONS'taki "bank charges ... OUR" satiri
+ *                 asagidaki metinle DEGISIR (iki yerde birebir ayni; kullanicinin verdigi metin).
+ * Diger satirlar (QUALITY..., GOODS ARE OF TURKISH ORIGIN, diger maddeler) degismez.
+ */
+export type BankaMasrafi = "OUR" | "TR_AYRIK";
+export const BANKA_MASRAFLARI: BankaMasrafi[] = ["OUR", "TR_AYRIK"];
+export const BANKA_MASRAFI_TR_AYRIK =
+  "ALL BANKING CHARGES INSIDE TURKIYE ARE FOR SELLERS' ACCOUNT. ALL BANKING CHARGES OUTSIDE TURKIYE ARE FOR THE BUYERS' ACCOUNT.";
+
+/** Sablondaki "...bank charges ... OUR" satiri (alt bilgi + ozel sart; buyuk/kucuk harf fark etmez). */
+const OUR_SATIRI = /\bbank\s+charges\b[\s\S]*\bOUR\b/i;
+
+export const bankaMasrafiGecerli = (v: unknown): v is BankaMasrafi => v === "OUR" || v === "TR_AYRIK";
+
+/** Secime gore metin listesi (alt bilgi veya ozel sartlar). "OUR" -> liste aynen (yeni dizi). */
+export function bankaMasrafiUygula(liste: string[], secim: BankaMasrafi | null | undefined): string[] {
+  if (secim !== "TR_AYRIK") return [...liste];
+  return liste.map((s) => (OUR_SATIRI.test(s) ? BANKA_MASRAFI_TR_AYRIK : s));
+}
+
 /** 2-3. sayfa sag ust: sablonun kendi surum bilgisi (proforma tarihi DEGIL). */
 export const VARSAYILAN_UST_BILGI = { tarih: "28/09/26", revizyon: "01" } as const;
 

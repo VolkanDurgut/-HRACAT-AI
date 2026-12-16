@@ -14,7 +14,10 @@ import { musteriAdaylari, unvanAnahtari, urunAdaylari, type GecmisDosya } from "
 import type { IhracatMusteri, IhracatUrun } from "@/lib/proforma/kayit";
 import {
   VARSAYILAN_EVRAKLAR,
+  bankaMasrafiGecerli,
+  bankaMasrafiUygula,
   teslimeGoreEvraklar,
+  type BankaMasrafi,
   urunAciklamasi,
   urunVeMarkaAyir,
   yazimDuzelt,
@@ -67,6 +70,8 @@ export type ProformaTaslak = {
   evraklar: string[];
   /** Sayfa 2 ilave satirlar (03.11.2026). Eski kayitlarda yok -> taslakNormalle [] yapar. */
   ekSatirlar: EkSatir[];
+  /** Banka masrafi ifadesi (16.12.2026). Eski kayitlarda yok -> "OUR" (sablon metni aynen). */
+  bankaMasrafi: BankaMasrafi;
 };
 
 /** Musteri listesindeki bir secenek: secilince forma yazilacak her sey. */
@@ -384,6 +389,7 @@ export function bosTaslak(tarih = bugunISO()): ProformaTaslak {
     markaElle: false,
     evraklar: [...VARSAYILAN_EVRAKLAR],
     ekSatirlar: [],
+    bankaMasrafi: "OUR",
   };
 }
 
@@ -410,11 +416,20 @@ export function taslakNormalle(ham: unknown): ProformaTaslak | null {
   t.ekSatirlar = (t.ekSatirlar as unknown[]).filter((e) => e && typeof e === "object")
     .map((e) => ({ baslik: String((e as EkSatir).baslik ?? ""), deger: String((e as EkSatir).deger ?? "") }))
     .slice(0, EK_SATIR_SINIR.adet);
+  if (!bankaMasrafiGecerli(t.bankaMasrafi)) t.bankaMasrafi = "OUR";
   return t;
 }
 
-/** Musteri secilince: tum alanlar o musterinin son bilgileriyle dolar (tarih korunur). */
-export function musteriUygula(t: ProformaTaslak, m: MusteriSecenegi, varsayilanEvraklar: string[]): ProformaTaslak {
+/**
+ * Musteri secilince: tum alanlar o musterinin son bilgileriyle dolar (tarih korunur).
+ * bankaMasrafi: o musterinin son KAYITLI proformasindaki secim (16.12.2026; yoksa "OUR").
+ */
+export function musteriUygula(
+  t: ProformaTaslak,
+  m: MusteriSecenegi,
+  varsayilanEvraklar: string[],
+  bankaMasrafi: BankaMasrafi = "OUR"
+): ProformaTaslak {
   return otomatikAlanlar({
     ...t,
     musteriAnahtari: m.anahtar,
@@ -434,6 +449,7 @@ export function musteriUygula(t: ProformaTaslak, m: MusteriSecenegi, varsayilanE
     paketlemeElle: false,
     markaElle: false,
     evraklar: [...(m.evraklar || varsayilanEvraklar)],
+    bankaMasrafi: bankaMasrafiGecerli(bankaMasrafi) ? bankaMasrafi : "OUR",
   });
 }
 
@@ -575,8 +591,8 @@ export function belgeOlustur(
     paraBirimi: t.paraBirimi,
     banka: (t.banka || "denizbank") as BankaAnahtari,
     evraklar: teslimeGoreEvraklar(t.evraklar.map((e) => e.trim()).filter(Boolean), teslimSekli),
-    ozelSartlar: sablon.ozelSartlar,
-    altBilgi: sablon.altBilgi,
+    ozelSartlar: bankaMasrafiUygula(sablon.ozelSartlar, t.bankaMasrafi),
+    altBilgi: bankaMasrafiUygula(sablon.altBilgi, t.bankaMasrafi),
     ustBilgi: sablon.ustBilgi,
     imzali,
     ekSatirlar: (t.ekSatirlar || [])

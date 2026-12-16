@@ -25,16 +25,6 @@ export default function SiparisFormuPage() {
     );
   }
   if (tema.acik) return <SiparisFormuYeniGorunum klasigeGec={tema.klasigeGec} />;
-  return (
-    <>
-      <SiparisFormuEskiGorunum />
-      {tema.izinli && (
-        <button type="button" onClick={tema.yeniyeGec} data-testid="yeni-gorunum"
-          className="fixed bottom-20 right-5 z-30 inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-semibold text-white shadow-lg hover:brightness-110"
-          style={{ backgroundColor: "#047857" }}>
-          Yeni görünüm
-        </button>
-      )}
-    </>
-  );
+  // 16.12.2026 (kullanici): klasik gorunumdeki yuzen "Yeni görünüm" dugmesi kaldirildi (Sorun Bildir ile ust uste biniyordu).
+  return <SiparisFormuEskiGorunum />;
 }

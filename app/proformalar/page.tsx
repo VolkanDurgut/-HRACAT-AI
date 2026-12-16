@@ -7,7 +7,7 @@ import { useToast } from "@/lib/toast-context";
 import AppShell from "@/components/app-shell";
 import { SayfaBasligi } from "@/components/sayfa-basligi";
 import { MetinListesiEditor } from "@/components/metin-listesi-editor";
-import { FileSignature, Plus, Trash2, Loader2, Download, AlertCircle, CheckCircle2, ChevronDown, Search, RotateCcw, ExternalLink, Save, FolderOpen, FilePlus2, Pencil, History, Orbit, LayoutList } from "lucide-react";
+import { FileSignature, Plus, Trash2, Loader2, Download, AlertCircle, CheckCircle2, ChevronDown, Search, RotateCcw, ExternalLink, Save, FolderOpen, FilePlus2, Pencil, History } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NavlunLimanReferansi } from "@/components/navlun/liman-referansi";
 import { yazmaHatasi } from "@/lib/supabase";
@@ -46,8 +46,6 @@ import SayfaYukleniyor from "@/components/sayfa-yukleniyor";
 import { bellekAnahtari, useBellekDurumu } from "@/lib/bellek";
 import { SilinenProformalar } from "@/components/proforma/silinen-proformalar";
 import { proformaGeriYukle, silinenProformalarOku } from "@/lib/proforma/veri";
-import { AsamaliSahne } from "@/components/proforma/asamali-sahne";
-import { GORUNUM_ANAHTARI, asamaEksikleri, gorunumOku, type Gorunum } from "@/lib/proforma/asamalar";
 import type { SilinenProforma } from "@/lib/proforma/silinen";
 
 /**
@@ -117,19 +115,6 @@ export default function YeniProformaPage() {
   const [aciliyor, setAciliyor] = useState<string | null>(null);
   const [onay, setOnay] = useState<{ tur: "ac"; kayit: ProformaKaydi } | { tur: "yeni" } | { tur: "sil"; kayit: ProformaKaydi } | null>(null);
   const [siliniyor, setSiliniyor] = useState(false);
-  // 16.12.2026 ASAMALI GORUNUM (lib/proforma/asamalar.ts): varsayilan asamali; kullanicinin secimi tarayicida hatirlanir.
-  // Kayitli proforma acilinca klasik (bu oturumluk; tercih degismez). Yeni proforma tercihe ve 1. asamaya doner.
-  const [gorunum, setGorunum] = useState<Gorunum>("asamali");
-  const [asama, setAsama] = useState(0);
-  const gorunumTercihi = useCallback((): Gorunum => {
-    try { return gorunumOku(window.localStorage.getItem(GORUNUM_ANAHTARI)); } catch { return "asamali"; }
-  }, []);
-  useEffect(() => { setGorunum(gorunumTercihi()); }, [gorunumTercihi]);
-  const gorunumSec = (g: Gorunum) => {
-    setGorunum(g);
-    try { window.localStorage.setItem(GORUNUM_ANAHTARI, g); } catch { /* depolama kapali */ }
-  };
-  const asamali = gorunum === "asamali";
 
   // ------------------------------------------------------------- veri ---
   const getir = useCallback(async () => {
@@ -239,8 +224,6 @@ export default function YeniProformaPage() {
     setKayitId(null);
     setKayitBilgi(null);
     setT({ ...bosTaslak(), evraklar: [...sablon.evraklar] });
-    setAsama(0);
-    setGorunum(gorunumTercihi());
   };
   const yeniProforma = () => (degisti ? setOnay({ tur: "yeni" }) : bosForm());
 
@@ -283,7 +266,6 @@ export default function YeniProformaPage() {
     setKayitBilgi(data as ProformaKaydi);
     setDegisti(false);
     setListeAcik(false);
-    setGorunum("klasik"); // duzenleme tum alanlari ayni anda ister (tercih degismez)
     window.scrollTo({ top: 0, behavior: "smooth" });
     showToast(`${k.proforma_no} açıldı; değişiklikler aynı kayda yazılır.`, "success");
   };
@@ -344,7 +326,6 @@ export default function YeniProformaPage() {
   const hesapli = useMemo(() => kalemleriHesapla(t.kalemler), [t.kalemler]);
   const top = useMemo(() => toplamlar(hesapli), [hesapli]);
   const eksik = useMemo(() => eksikler(t), [t]);
-  const asamaEksik = useMemo(() => asamaEksikleri(eksik), [eksik]);
   const simge = paraSimgesi(t.paraBirimi);
   const teslimSekli = teslimSekliBul(t.teslimIfadesi, t.teslimSekli);
 
@@ -404,11 +385,55 @@ export default function YeniProformaPage() {
     );
   }
 
-  // ---------------------------------------------- bolumler (16.12.2026) ---
-  // Ayni JSX iki gorunumde kullanilir: klasik (alt alta) ve asamali (components/proforma/asamali-sahne.tsx).
-  // 1 MUSTERI
-  const musteriBolumu = (
-          <Kutu no={1} cam={asamali} baslik="Müşteri" sag="Listeden seçin ya da yeni ünvan yazın">
+  return (
+    <AppShell>
+      <SayfaBasligi
+        ikon={<FileSignature size={20} />}
+        baslik={kayitId ? "Proforma Düzenle" : "Yeni Proforma"}
+        aciklama={
+          <>
+            {t.proformaNo ? <>Proforma No <span className="font-mono font-semibold text-emerald-400">{t.proformaNo}</span> · </> : null}
+            {kayitId ? "Kayıtlı proforma açık; değişiklikler aynı kayda yazılır." : "Müşteriyi seçin, ürünleri girin, kontrol edip kaydedin ve PDF'i indirin."}
+          </>
+        }
+        sag={
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => { setSilinenAcik((a) => !a); setListeAcik(false); }} aria-expanded={silinenAcik} data-testid="silinen-ac"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: silinenAcik ? ACCENT : CARD_BORDER, color: silinenAcik ? "#E6F4EE" : TEXT_MUTED }}>
+              <History size={14} /> Silinen Proformalar{silinenler?.length ? ` (${silinenler.length})` : ""}
+            </button>
+            <button onClick={() => { setListeAcik((a) => !a); setSilinenAcik(false); }} aria-expanded={listeAcik} data-testid="kayitli-ac"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: listeAcik ? ACCENT : CARD_BORDER, color: listeAcik ? "#E6F4EE" : TEXT_MUTED }}>
+              <FolderOpen size={14} /> Kayıtlı Proformalar{kayitlar.length ? ` (${kayitlar.length})` : ""}
+            </button>
+            <button onClick={yeniProforma} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+              <FilePlus2 size={14} /> Yeni proforma
+            </button>
+          </div>
+        }
+      />
+
+      {okumaHatasi && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm" style={{ borderColor: "#7F1D1D", backgroundColor: "rgba(127,29,29,0.15)", color: "#FCA5A5" }}>
+          <span className="flex items-center gap-2"><AlertCircle size={16} /> {okumaHatasi}</span>
+          <button onClick={getir} className="underline">Yeniden dene</button>
+        </div>
+      )}
+
+      {silinenAcik && (
+        <SilinenProformalar liste={silinenler} hata={silinenHata} mesgul={geriYukleniyor}
+          onGeriYukle={geriYukle} onYenile={silinenleriGetir} onKapat={() => setSilinenAcik(false)} />
+      )}
+      {listeAcik && (
+        <KayitliProformalar kayitlar={kayitlar} hata={kayitHatasi} aktifId={kayitId} aciliyor={aciliyor}
+          onAc={acIste} onSil={(k) => setOnay({ tur: "sil", kayit: k })} onYenile={kayitlariGetir} onKapat={() => setListeAcik(false)} />
+      )}
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_460px]">
+        {/* ------------------------------------------------ SOL: FORM --- */}
+        <div className="min-w-0 space-y-4">
+          {/* 1 MUSTERI */}
+          <Kutu no={1} baslik="Müşteri" sag="Listeden seçin ya da yeni ünvan yazın">
             <MusteriSecici secenekler={secenekler} secili={secili} unvan={t.unvan} onSec={musteriSec} onYeni={yeniMusteri} />
             {secili && (
               <p className="mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: "rgba(16,185,129,0.3)", backgroundColor: "rgba(16,185,129,0.08)", color: "#6EE7B7" }}>
@@ -435,10 +460,9 @@ export default function YeniProformaPage() {
               </div>
             )}
           </Kutu>
-  );
-  // 2 URUNLER
-  const urunBolumu = (
-          <Kutu no={2} cam={asamali} baslik="Ürünler" sag={`1 FCL = ${FCL_MTS} MTS`}>
+
+          {/* 2 URUNLER */}
+          <Kutu no={2} baslik="Ürünler" sag={`1 FCL = ${FCL_MTS} MTS`}>
             <datalist id="pf-urunler">{urunListesi.map((u) => <option key={u.ad} value={u.ad} />)}</datalist>
             <datalist id="pf-markalar">{markaListesi.map((m) => <option key={m} value={m} />)}</datalist>
             <div className="space-y-2">
@@ -492,10 +516,9 @@ export default function YeniProformaPage() {
               <span>Tutar <b className="text-white">{paraYaz(top.tutar)} {t.paraBirimi}</b></span>
             </div>
           </Kutu>
-  );
-  // 3 ODEME VE SEVKIYAT
-  const odemeBolumu = (
-          <Kutu no={3} cam={asamali} baslik="Ödeme ve Sevkiyat" sag={secili ? "Son proformadan geldi · gerekirse değiştirin" : undefined}>
+
+          {/* 3 ODEME VE SEVKIYAT */}
+          <Kutu no={3} baslik="Ödeme ve Sevkiyat" sag={secili ? "Son proformadan geldi · gerekirse değiştirin" : undefined}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Alan etiket="Teslim (SHIPMENT TERMS)">
                 <input value={t.teslimIfadesi} onChange={(e) => alan("teslimIfadesi", e.target.value)} placeholder="CIF DJIBOUTI PORT BASIS" className={inp} style={inpStil} />
@@ -612,9 +635,8 @@ export default function YeniProformaPage() {
               </div>
             )}
           </Kutu>
-  );
-  // ALT CUBUK (kaydet / PDF indir)
-  const altCubuk = (
+
+          {/* ALT CUBUK */}
           <div className="sticky bottom-0 z-10 rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
             <div className="min-w-0 text-xs" style={{ color: TEXT_MUTED }}>
               {eksik.length ? (
@@ -639,9 +661,10 @@ export default function YeniProformaPage() {
               </button>
             </div>
           </div>
-  );
-  // CANLI ONIZLEME
-  const onizlemeKarti = (
+        </div>
+
+        {/* ------------------------------------------- SAG: ONIZLEME --- */}
+        <div className="min-w-0">
           <div className="xl:sticky xl:top-4 rounded-xl border p-3" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-[11px] font-semibold uppercase tracking-wider text-white">Canlı Önizleme</h2>
@@ -670,75 +693,8 @@ export default function YeniProformaPage() {
             )}
             <p className="mt-2 text-[11px]" style={{ color: TEXT_MUTED }}>Siz yazdıkça güncellenir. İndirilen PDF birebir bu belgedir (şablonunuzla aynı, 3 sayfa).</p>
           </div>
-  );
-
-  return (
-    <AppShell>
-      <SayfaBasligi
-        ikon={<FileSignature size={20} />}
-        baslik={kayitId ? "Proforma Düzenle" : "Yeni Proforma"}
-        aciklama={
-          <>
-            {t.proformaNo ? <>Proforma No <span className="font-mono font-semibold text-emerald-400">{t.proformaNo}</span> · </> : null}
-            {kayitId ? "Kayıtlı proforma açık; değişiklikler aynı kayda yazılır." : "Müşteriyi seçin, ürünleri girin, kontrol edip kaydedin ve PDF'i indirin."}
-          </>
-        }
-        sag={
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => { setSilinenAcik((a) => !a); setListeAcik(false); }} aria-expanded={silinenAcik} data-testid="silinen-ac"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: silinenAcik ? ACCENT : CARD_BORDER, color: silinenAcik ? "#E6F4EE" : TEXT_MUTED }}>
-              <History size={14} /> Silinen Proformalar{silinenler?.length ? ` (${silinenler.length})` : ""}
-            </button>
-            <button onClick={() => { setListeAcik((a) => !a); setSilinenAcik(false); }} aria-expanded={listeAcik} data-testid="kayitli-ac"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: listeAcik ? ACCENT : CARD_BORDER, color: listeAcik ? "#E6F4EE" : TEXT_MUTED }}>
-              <FolderOpen size={14} /> Kayıtlı Proformalar{kayitlar.length ? ` (${kayitlar.length})` : ""}
-            </button>
-            <button onClick={yeniProforma} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-              <FilePlus2 size={14} /> Yeni proforma
-            </button>
-            <button onClick={() => gorunumSec(asamali ? "klasik" : "asamali")} data-testid="gorunum-degistir"
-              title={asamali ? "Tüm bölümler tek ekranda, alt alta" : "Müşteri → Ürünler → Ödeme ve Sevkiyat, üç aşamada"}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm hover:bg-white/5" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
-              {asamali ? <><LayoutList size={14} /> Klasik görünüm</> : <><Orbit size={14} /> Aşamalı görünüm</>}
-            </button>
-          </div>
-        }
-      />
-
-      {okumaHatasi && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm" style={{ borderColor: "#7F1D1D", backgroundColor: "rgba(127,29,29,0.15)", color: "#FCA5A5" }}>
-          <span className="flex items-center gap-2"><AlertCircle size={16} /> {okumaHatasi}</span>
-          <button onClick={getir} className="underline">Yeniden dene</button>
         </div>
-      )}
-
-      {silinenAcik && (
-        <SilinenProformalar liste={silinenler} hata={silinenHata} mesgul={geriYukleniyor}
-          onGeriYukle={geriYukle} onYenile={silinenleriGetir} onKapat={() => setSilinenAcik(false)} />
-      )}
-      {listeAcik && (
-        <KayitliProformalar kayitlar={kayitlar} hata={kayitHatasi} aktifId={kayitId} aciliyor={aciliyor}
-          onAc={acIste} onSil={(k) => setOnay({ tur: "sil", kayit: k })} onYenile={kayitlariGetir} onKapat={() => setListeAcik(false)} />
-      )}
-
-      {/* 16.12.2026 ASAMALI GORUNUM (varsayilan): ayni bolumler kilavuz tarzi uc evren olarak sirayla; canli PDF her asamada yanda.
-          Klasik gorunum: eski tek ekran (bolumler alt alta), duzen ve davranis aynen. */}
-      {asamali ? (
-        <AsamaliSahne asama={asama} asamaDegis={setAsama} eksikler={asamaEksik}
-          bolum={[musteriBolumu, urunBolumu, odemeBolumu][asama]} onizleme={onizlemeKarti} altCubuk={altCubuk} />
-      ) : (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_460px]">
-          {/* ------------------------------------------------ SOL: FORM --- */}
-          <div className="min-w-0 space-y-4">
-            {musteriBolumu}
-            {urunBolumu}
-            {odemeBolumu}
-            {altCubuk}
-          </div>
-          {/* ------------------------------------------- SAG: ONIZLEME --- */}
-          <div className="min-w-0">{onizlemeKarti}</div>
-        </div>
-      )}
+      </div>
 
       <ConfirmDialog
         open={onay !== null}
@@ -826,16 +782,7 @@ function KayitliProformalar({ kayitlar, hata, aktifId, aciliyor, onAc, onSil, on
   );
 }
 
-function Kutu({ no, baslik, sag, cam, children }: { no: number; baslik: string; sag?: string; cam?: boolean; children: React.ReactNode }) {
-  // cam: asamali gorunumde baslik ve kart cercevesi sahnede (AsamaliSahne); yalniz icerik ve kisa not
-  if (cam) {
-    return (
-      <div data-bolum={no}>
-        {sag && <p className="mb-3 text-xs" style={{ color: TEXT_MUTED }}>{sag}</p>}
-        {children}
-      </div>
-    );
-  }
+function Kutu({ no, baslik, sag, children }: { no: number; baslik: string; sag?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border" style={{ backgroundColor: CARD_BG, borderColor: CARD_BORDER }}>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b" style={{ borderColor: CARD_BORDER }}>

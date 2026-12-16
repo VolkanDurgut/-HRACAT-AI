@@ -7,7 +7,7 @@ import { bugunTarihIstanbul, cutoffKalanMs, CUTOFF_YAKLASIYOR_MS, efektifTartimB
 import { gunEtiketi, type HaftalikYukleme } from "@/lib/panel/gunluk-yukleme";
 import type { IsEmriSatiri } from "@/lib/panel/is-emirleri";
 import { dosyaAkisiHesapla, rezervasyonlariSirala } from "@/lib/dashboard-akis";
-import { cutoffUyarilari as cutoffUyarilariHesapla } from "@/lib/panel-gorunum";
+import { cutoffIsSayisi as cutoffIsSayisiHesapla, cutoffUyarilari as cutoffUyarilariHesapla } from "@/lib/panel-gorunum";
 import InfoTooltip from "@/components/info-tooltip";
 import { ACCENT, CARD_BG, CARD_BORDER, TEXT_MUTED } from "@/lib/theme";
 
@@ -35,10 +35,14 @@ import { ACCENT, CARD_BG, CARD_BORDER, TEXT_MUTED } from "@/lib/theme";
  */
 type PanelDosyasi = Dosya & { rezervasyonlar: Rezervasyon[]; konteynerler: Konteyner[] };
 
-type KartUyarisi = { anahtar: string; musteri: string; tur: "Talimat" | "Beyanname"; saat: string; dosyaNo: string | null };
+type KartUyarisi = { anahtar: string; is: string; musteri: string; tur: "Talimat" | "Beyanname"; saat: string; dosyaNo: string | null };
 
-export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isEmirleri = [] }: {
+export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isEmirleri = [], isVerisiHazir = true, aktarilan = 0 }: {
   dosyalar: PanelDosyasi[]; companyId: string | null; yenileme: number; haftalik: HaftalikYukleme; isEmirleri?: IsEmriSatiri[];
+  /** 16.12.2026: is emirleri / yukleme gecmisi ilk kez okunana kadar ilgili sayilar "0" degil iskelet gosterir */
+  isVerisiHazir?: boolean;
+  /** Evraki tamamlanip Ihracat Evraklari'na aktarilan (listede gorunmeyen) acik dosya sayisi */
+  aktarilan?: number;
 }) {
   const [bugunYuklenen, setBugunYuklenen] = useState<number | null>(null);
 
@@ -78,13 +82,16 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
   const yuklenecekToplam = haftalik.gereken;
   const cutoffUyarilari = useMemo<KartUyarisi[]>(() => {
     const simdi = Date.now();
-    const dosyaUyari = cutoffUyarilariHesapla(dosyalar, simdi).map((u) => ({ anahtar: `${u.dosyaId}:${u.tur}`, musteri: u.musteri || u.dosyaNo, tur: u.tur, saat: u.saat || "", dosyaNo: u.dosyaNo }));
+    const dosyaUyari = cutoffUyarilariHesapla(dosyalar, simdi).map((u) => ({ anahtar: `${u.dosyaId}:${u.tur}`, is: `dosya:${u.dosyaId}`, musteri: u.musteri || u.dosyaNo, tur: u.tur, saat: u.saat || "", dosyaNo: u.dosyaNo }));
     // Dosyasi acilmamis booking: belge yok, iki cut-off da acik
     const isUyari = isEmirleri.flatMap((s) => ([["Talimat", s.talimat_cutoff], ["Beyanname", s.beyan_cutoff]] as const)
       .filter(([, c]) => { const k = cutoffKalanMs(c, simdi); return k !== null && k <= CUTOFF_YAKLASIYOR_MS; })
-      .map(([tur, c]) => ({ anahtar: `${s.anahtar}:${tur}`, musteri: s.musteri || s.booking_no || "—", tur, saat: c || "", dosyaNo: null })));
+      .map(([tur, c]) => ({ anahtar: `${s.anahtar}:${tur}`, is: `is:${s.anahtar}`, musteri: s.musteri || s.booking_no || "—", tur, saat: c || "", dosyaNo: null })));
     return [...dosyaUyari, ...isUyari].sort((a, b) => (cutoffKalanMs(a.saat, simdi) ?? 0) - (cutoffKalanMs(b.saat, simdi) ?? 0));
   }, [dosyalar, isEmirleri]);
+  // 16.12.2026 (Ana Panel denetimi): kart IS sayar (eskiden talimat ve beyanname ayri ayri: 7 uyari = 5 is); pencere 24 saat
+  // ve gecmisler - listedeki "Cut-off yaklasan" sekmesi 3 gunluk penceredir, kartin alt yazisi bunu acikca soyler.
+  const cutoffIsSayisi = useMemo(() => cutoffIsSayisiHesapla(cutoffUyarilari), [cutoffUyarilari]);
   const enYakin = cutoffUyarilari[0] || null;
   const enYakinKalan = enYakin ? cutoffKalanMs(enYakin.saat) : null;
   const acilCutoff = enYakinKalan !== null && enYakinKalan <= 10 * 3600_000;
@@ -121,9 +128,17 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
           )}
         </div>
         <p className="text-2xl font-bold text-white">{aciklar.length}</p>
-        <p className={`text-[11px] mt-0.5 ${bekleyenRez > 0 ? "text-amber-400" : ""}`} style={bekleyenRez > 0 ? undefined : { color: TEXT_MUTED }}>
-          {bekleyenRez > 0 ? `${bekleyenRez} dosya rezervasyon bekliyor` : "Tüm dosyalarda rezervasyon var"}
+        {/* 16.12.2026 (Ana Panel denetimi): "4 dosya rezervasyon bekliyor" basliktaki / sekmedeki "13 rezervasyon bekliyor"
+            (dosyasi acilmamis on odemeli siparisler) ile karisiyordu. Bu dosyalar listede Acik Sevkiyatlar'da
+            "Henuz rezervasyon alinmadi" satiridir (11.12.2026 karari) -> ayni dil. */}
+        <p className={`text-[11px] mt-0.5 ${bekleyenRez > 0 ? "text-amber-400" : ""}`} style={bekleyenRez > 0 ? undefined : { color: TEXT_MUTED }} data-rezervasyonsuz-dosya>
+          {bekleyenRez > 0 ? `${bekleyenRez} dosyada rezervasyon girilmedi` : "Tüm dosyalarda rezervasyon var"}
         </p>
+        {aktarilan > 0 && (
+          <p className="text-[11px] truncate" style={{ color: TEXT_MUTED }} data-aktarilan-dosya title="Dört evrakı (KT · FT · BL · BY) tamamlanan dosyalar iş listesinde gösterilmez; dosya kapatılana kadar aktif sayılır">
+            {aktarilan} dosyanın evrakı tamam · İhracat Evrakları&apos;nda
+          </p>
+        )}
       </div>
 
       {/* 2) Bugun Yuklenen + Gunluk Rapor */}
@@ -133,7 +148,7 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
           <p className="text-xs font-medium flex-1 truncate" style={{ color: TEXT_MUTED }}>Bugün Yüklenen</p>
         </div>
         <div className="flex items-end justify-between gap-2">
-          <p className="text-2xl font-bold text-white">{bugunYuklenen ?? "—"} <span className="text-xs font-medium" style={{ color: TEXT_MUTED }}>konteyner</span></p>
+          <p className="text-2xl font-bold text-white">{bugunYuklenen ?? <Iskelet />} <span className="text-xs font-medium" style={{ color: TEXT_MUTED }}>konteyner</span></p>
           <button onClick={() => window.open("/rapor/gunluk", "_blank")}
             className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white hover:brightness-110 transition-all shrink-0"
             style={{ backgroundColor: ACCENT }}>
@@ -163,9 +178,9 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
             </InfoTooltip>
           )}
         </div>
-        <p className="text-2xl font-bold text-white">{yuklenecekToplam} <span className="text-xs font-medium" style={{ color: TEXT_MUTED }}>konteyner</span></p>
+        <p className="text-2xl font-bold text-white">{isVerisiHazir ? yuklenecekToplam : <Iskelet />} <span className="text-xs font-medium" style={{ color: TEXT_MUTED }}>konteyner</span></p>
         <p className="text-[11px] mt-0.5 truncate" style={{ color: TEXT_MUTED }}>
-          {gunEtiketi(haftalik.bas)} – {gunEtiketi(haftalik.son)} · {haftalik.isler.length} iş · bu hafta yüklenen {haftalik.yuklenen}
+          {gunEtiketi(haftalik.bas)} – {gunEtiketi(haftalik.son)}{isVerisiHazir ? ` · ${haftalik.isler.length} iş · bu hafta yüklenen ${haftalik.yuklenen}` : " · yükleniyor…"}
         </p>
       </div>
 
@@ -177,15 +192,25 @@ export function PanelOzetKartlari({ dosyalar, companyId, yenileme, haftalik, isE
             style={{ backgroundColor: cutoffUyarilari.length > 0 ? "#2A1519" : CARD_BORDER, color: cutoffUyarilari.length > 0 ? "#F87171" : TEXT_MUTED }}><Timer size={16} /></div>
           <p className="text-xs font-medium flex-1 truncate" style={{ color: TEXT_MUTED }}>Cut-off Uyarısı</p>
         </div>
-        <p className={`text-2xl font-bold ${cutoffUyarilari.length > 0 ? "text-red-400" : "text-white"}`}>{cutoffUyarilari.length}</p>
-        {enYakin ? (
+        <p className={`text-2xl font-bold ${cutoffIsSayisi > 0 ? "text-red-400" : "text-white"}`} data-cutoff-is-sayisi>
+          {isVerisiHazir ? cutoffIsSayisi : <Iskelet />} <span className="text-xs font-medium" style={{ color: TEXT_MUTED }}>iş</span>
+        </p>
+        {!isVerisiHazir ? (
+          <p className="text-[11px] mt-0.5" style={{ color: TEXT_MUTED }}>yükleniyor…</p>
+        ) : enYakin ? (
           <p className="text-[11px] mt-0.5 text-red-300 truncate" data-cutoff-ozet title={cutoffUyarilari.map((u) => `${u.musteri} · ${u.tur} ${formatDateTR(u.saat.slice(0, 10))} ${formatCutoffSaat(u.saat)}`).join("\n")}>
-            En yakın: {enYakin.musteri} · {enYakin.tur.toLocaleLowerCase("tr")} {formatCutoffSaat(enYakin.saat)}{cutoffUyarilari.length > 1 ? ` · +${cutoffUyarilari.length - 1}` : ""}
+            En yakın: {enYakin.musteri} · {enYakin.tur.toLocaleLowerCase("tr")} {formatCutoffSaat(enYakin.saat)}{cutoffIsSayisi > 1 ? ` · +${cutoffIsSayisi - 1} iş` : ""}
           </p>
         ) : (
           <p className="text-[11px] mt-0.5" style={{ color: TEXT_MUTED }}>24 saat içinde bekleyen cut-off yok</p>
         )}
+        <p className="text-[11px] truncate" style={{ color: TEXT_MUTED }} data-cutoff-pencere>Belgesi verilmemiş · 24 saat içinde ya da geçmiş</p>
       </div>
     </section>
   );
+}
+
+/** 16.12.2026: veri ilk kez gelene kadar sayi yerine (eskiden "—" ya da yaniltici "0"). */
+function Iskelet() {
+  return <span className="inline-block h-6 w-9 rounded-md bg-white/10 animate-pulse align-[-4px]" role="status" aria-label="Yükleniyor" data-iskelet />;
 }

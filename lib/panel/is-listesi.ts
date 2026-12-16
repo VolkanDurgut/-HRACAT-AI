@@ -307,6 +307,8 @@ export type ListeGrupBolumu<D extends ListeDosyasi> = {
   grup: ListeGrubu; ogeler: ListeOgesi<D>[]; konteyner: number;
   /** Yalniz sevkiyat: durum dagilimi (sari / kirmizi / yesil) */
   dagilim: Partial<Record<ListeDurumu, number>>;
+  /** 16.12.2026: grup basligindaki rozetler filtre sekmeleriyle AYNI sayiyi gostersin (Cut-off yaklasan = sari + kirmizi) */
+  sekmeSayilari: { basladi: number; cutoff: number };
 };
 
 /** Sirali listeyi 3 gruba boler (sira korunur; bos grup donmez). */
@@ -316,7 +318,11 @@ export function listeGruplari<D extends ListeDosyasi>(ogeler: ListeOgesi<D>[]): 
     const g = ogeler.filter((o) => durumGrubu(o.durum) === grup);
     const dagilim: Partial<Record<ListeDurumu, number>> = {};
     for (const o of g) dagilim[o.durum] = (dagilim[o.durum] || 0) + 1;
-    return { grup, ogeler: g, konteyner: g.reduce((t, o) => t + ogeKonteyner(o), 0), dagilim };
+    const sekmeSayilari = {
+      basladi: g.filter((o) => filtreyeUyar(o.durum, "basladi", o.cutoffYakin)).length,
+      cutoff: g.filter((o) => filtreyeUyar(o.durum, "cutoff", o.cutoffYakin)).length,
+    };
+    return { grup, ogeler: g, konteyner: g.reduce((t, o) => t + ogeKonteyner(o), 0), dagilim, sekmeSayilari };
   }).filter((b) => b.ogeler.length > 0);
 }
 

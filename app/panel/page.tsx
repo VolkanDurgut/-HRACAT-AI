@@ -16,7 +16,7 @@ import { SayfaBasligi } from "@/components/sayfa-basligi";
 import AppShell from "@/components/app-shell";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Trash2, ExternalLink, FolderX, FileText, FolderOpen, CheckCircle2, CircleDashed, ChevronDown, ChevronRight, FileCheck2, Search, CalendarDays } from "lucide-react";
+import { Trash2, ExternalLink, FolderX, FileText, FolderOpen, CheckCircle2, CircleDashed, ChevronDown, ChevronRight, FileCheck2, Search, CalendarDays, Rows3, Rows4 } from "lucide-react";
 import { dosyaEslesir, EVRAK_KISA } from "@/lib/panel-gorunum";
 import { kantarDosyaYolu } from "@/lib/kantar-gorunum";
 import { adresiGuncelle } from "@/lib/url-durumu";
@@ -36,6 +36,8 @@ import { IcPiyasaPanelBolumu } from "@/components/panel/ic-piyasa-bolumu";
 import { hatEtaOzetleriOku } from "@/lib/hat-takip/veri";
 import { etaFarkiOlanlar, type HatEtaOzeti } from "@/lib/hat-takip/eta-uyari";
 import { HatEtaSeridi } from "@/components/hat-takip/hat-eta-uyarisi";
+import { EksikBilgiSeridi } from "@/components/panel/eksik-bilgi-seridi";
+import { eksikBilgiler } from "@/lib/panel/eksik-bilgi";
 import { BetikSaglikSeridi, useBetikSagligi } from "@/components/betik/betik-saglik";
 import { DoluGostergesi, DurumHucresi, durumKenari, IsEmriListeSatiri, OdemeListeSatiri, CutoffSatiri, HUCRE, HUCRE_TAM, HUCRE_EVRAK, LISTE_TABLO, LISTE_GOVDE, LISTE_BASLIK, LISTE_SATIR, LISTE_SUTUN_SAYISI, EVRAK_SAYAC_DAR, HUCRE_GENIS, HUCRE_ISLEM } from "@/components/panel/is-listesi-satirlari";
 
@@ -207,6 +209,8 @@ function PanelContent() {
   const betikSagligi = useBetikSagligi(!!user?.id && !!companyId && (!!yetkiler.sayfa_yetkileri.navlun || !!yetkiler.sayfa_yetkileri.pazar));
   // 08.12.2026 (Ana Panel yavasligi): ayni anda tek okuma; sekmeye her donuste degil, son okumadan 1 dk sonra
   const isEmriOkumasi = useRef<{ ucusta: boolean; son: number }>({ ucusta: false, son: 0 });
+  // 16.12.2026 (Ana Panel denetimi): ilk okuma bitene kadar is emri / odeme sayilari "0" yazilmaz (iskelet / "…")
+  const [isOkumasiBitti, setIsOkumasiBitti] = useState(false);
   const isEmirleriniGetir = useCallback(async () => {
     if (!user?.id || !companyId) return;
     if (isEmriOkumasi.current.ucusta) return;
@@ -220,6 +224,7 @@ function PanelContent() {
       if (gc.status === "fulfilled") { setKapasite(kapasiteHesapla(gc.value)); setYuklemeGunleri(gc.value); }
     } finally {
       isEmriOkumasi.current = { ucusta: false, son: Date.now() };
+      setIsOkumasiBitti(true);
     }
   }, [user?.id, companyId, setIsEmirleri, setOdemeler, setKapasite, setYuklemeGunleri]);
   // Hat ozeti ayri okunur: mevcut panel sorgulari etkilenmez; ayni yenileme araligi (sekme gorunurken)
@@ -336,13 +341,25 @@ function PanelContent() {
   const tumOgeler = useMemo(() => isListesiKur(dosyalar, isEmirleri, odemeler), [dosyalar, isEmirleri, odemeler]);
   const ogeler = useMemo(() => tumOgeler.filter((o) => !(o.tur === "dosya" && yuklemeEvraklariTamam(o.dosya, o.dosya.faturaParcalari))), [tumOgeler]);
   const aktarilanSayisi = tumOgeler.length - ogeler.length;
+  // 16.12.2026: listede gorunen dosyalarda gecersiz / bos rezervasyon alanlari (yalniz uyari; lib/panel/eksik-bilgi.ts)
+  const eksikler = useMemo(() => eksikBilgiler(ogeler.flatMap((o) => (o.tur === "dosya" ? [o.dosya] : []))), [ogeler]);
   const sayilar = useMemo(() => listeSayilari(ogeler), [ogeler]);
+  // Bellekte onceki veri varsa hemen hazir; yoksa ilk okuma (basarili / basarisiz) bitince
+  const isVerisiHazir = isOkumasiBitti || (isEmirleri !== null && odemeler !== null);
+  const sayiYaz = (n: number) => (isVerisiHazir ? String(n) : "…");
   const gorunenler = useMemo(() => listeAra(ogeler.filter((o) => filtreyeUyar(o.durum, activeFilter, o.cutoffYakin)), arama), [ogeler, activeFilter, arama]);
   const listeYetkisi = !!yetkiler.sayfa_yetkileri.proformalar;
   // 25.11.2026 grup cerceveleri: siraya dokunmadan 3 gruba bolunur; daraltma tarayicida hatirlanir
   const gruplar = useMemo(() => listeGruplari(gorunenler), [gorunenler]);
   const [kapaliGruplar, setKapaliGruplar] = useState<Set<ListeGrubu>>(() => new Set());
   useEffect(() => { try { setKapaliGruplar(kapaliGruplariOku(window.localStorage.getItem("panel-grup-kapali"))); } catch { /* depolama kapali */ } }, []);
+  // 16.12.2026 (Ana Panel denetimi): istege bagli sik gorunum (genis ekranda satir ic boslugu azalir); tarayicida hatirlanir
+  const [sikisik, setSikisik] = useState(false);
+  useEffect(() => { try { setSikisik(window.localStorage.getItem("panel-sikisik") === "1"); } catch { /* depolama kapali */ } }, []);
+  const sikisikDegistir = useCallback(() => setSikisik((v) => {
+    try { window.localStorage.setItem("panel-sikisik", v ? "0" : "1"); } catch { /* depolama kapali */ }
+    return !v;
+  }), []);
   const grupDegistir = useCallback((g: ListeGrubu) => setKapaliGruplar((s) => {
     const y = new Set(s); if (y.has(g)) y.delete(g); else y.add(g);
     try { window.localStorage.setItem("panel-grup-kapali", JSON.stringify(Array.from(y))); } catch { /* depolama kapali */ }
@@ -559,7 +576,7 @@ function PanelContent() {
       <SayfaBasligi
         ikon={<FolderOpen size={20} />}
         baslik="Ana Panel"
-        aciklama={`${sayilar.acik} açık sevkiyat · ${sayilar.rez_bekliyor} rezervasyon bekliyor · ${sayilar.odeme} ödeme bekliyor${aktarilanSayisi > 0 ? ` · ${aktarilanSayisi} tamamlanan iş İhracat Evrakları'nda` : ""}`}
+        aciklama={`${sayiYaz(sayilar.acik)} açık sevkiyat · ${sayiYaz(sayilar.rez_bekliyor)} rezervasyon bekliyor · ${sayiYaz(sayilar.odeme)} ödeme bekliyor${aktarilanSayisi > 0 ? ` · ${aktarilanSayisi} tamamlanan iş İhracat Evrakları'nda` : ""}`}
         sag={<BildirimIzniButonu />}
       />
 
@@ -574,23 +591,33 @@ function PanelContent() {
         destructive
       />
 
-      {!loading && <PanelOzetKartlari dosyalar={dosyalar} companyId={companyId} yenileme={yenileme} haftalik={haftalik} isEmirleri={isEmirleri?.rezervasyonlu || []} />}
+      {!loading && <PanelOzetKartlari dosyalar={dosyalar} companyId={companyId} yenileme={yenileme} haftalik={haftalik} isEmirleri={isEmirleri?.rezervasyonlu || []}
+        isVerisiHazir={isVerisiHazir} aktarilan={aktarilanSayisi} />}
 
       {!loading && <BetikSaglikSeridi satirlar={betikSagligi} />}
       {!loading && <HatEtaSeridi liste={hatEtaFarklari} />}
+      {!loading && <EksikBilgiSeridi liste={eksikler} />}
 
       {/* 23.11.2026 TEK IS LISTESI: ayri cut-off cubugu / is emri seritleri / dosya sekmeleri kalkti; tek filtre cubugu
           (durumlar, adreste ?filtre=) + arama. Durum renkleri ve sira kayitlardan otomatik (lib/panel/is-listesi.ts). */}
       {!loading && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SekmeCubugu testId="panel-filtreler" veriOzelligi="filtre" sayiBicimi="duz" secili={activeFilter} onSec={setActiveFilter}
-            ogeler={LISTE_FILTRELERI.map((f) => ({ deger: f.key, etiket: f.label, sayi: sayilar[f.key] }))} />
-          <label className="relative mb-4 w-full sm:w-72">
+            ogeler={LISTE_FILTRELERI.map((f) => ({ deger: f.key, etiket: f.label, sayi: isVerisiHazir ? sayilar[f.key] : null }))} />
+          <div className="flex items-center gap-2 mb-4 w-full sm:w-auto">
+          <button type="button" onClick={sikisikDegistir} aria-pressed={sikisik} data-sikisik-dugme
+            title={sikisik ? "Normal satır aralığına dön" : "Sık görünüm: daha çok iş tek ekranda"}
+            className="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors hover:text-white"
+            style={{ borderColor: sikisik ? ACCENT : CARD_BORDER, backgroundColor: CARD_BG, color: sikisik ? "#FFFFFF" : TEXT_MUTED }}>
+            {sikisik ? <Rows4 size={14} /> : <Rows3 size={14} />} Sık görünüm
+          </button>
+          <label className="relative w-full sm:w-72">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: TEXT_MUTED }} />
             <input value={arama} onChange={(e) => setArama(e.target.value)} placeholder="Müşteri, proforma, booking ara" aria-label="Listede ara" data-testid="panel-arama"
               className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               style={{ borderColor: CARD_BORDER, backgroundColor: CARD_BG }} />
           </label>
+          </div>
         </div>
       )}
 
@@ -599,11 +626,11 @@ function PanelContent() {
       ) : gorunenler.length === 0 ? (
         <EmptyState icon={<FolderX size={48} />} title="Bu görünümde iş yok" description={arama ? "Aramayı temizleyin ya da başka bir filtre seçin." : "Başka bir filtre seçin ya da yeni dosya açın."} />
       ) : (
-        <div className="flex flex-col gap-4" data-testid="panel-gruplar">
+        <div className="flex flex-col gap-4" data-testid="panel-gruplar" data-sikisik={sikisik ? "" : undefined}>
           {/* 25.11.2026 GRUP CERCEVELERI: 3 grup (Acik Sevkiyatlar / Rezervasyon Bekleyenler / Odeme Bekleyenler) ayri kutu,
               renkli kenar + baslik; daraltilabilir (localStorage panel-grup-kapali). Satirlar ve sira aynen (lib/panel/is-listesi.ts). */}
           {gruplar.map((b) => (
-            <ListeGrupCercevesi key={b.grup} grup={b.grup} sayi={b.ogeler.length} konteyner={b.konteyner} dagilim={b.dagilim}
+            <ListeGrupCercevesi key={b.grup} grup={b.grup} sayi={b.ogeler.length} konteyner={b.konteyner} sekmeSayilari={b.sekmeSayilari}
               kapali={kapaliGruplar.has(b.grup)} degistir={() => grupDegistir(b.grup)}>
               <div className="overflow-x-auto">
                 {/* 23.11.2026 her ekrana uyum: 6 sutun; 1500 px alti Evraklar gizli (kisa sayac), 1280 px alti kart (components/panel/is-listesi-satirlari.tsx) */}
@@ -625,6 +652,10 @@ function PanelContent() {
               </div>
             </ListeGrupCercevesi>
           ))}
+          {/* 16.12.2026: Evraklar sutunu gorunurken kisaltmalar acik yazilir (yalniz uzerine gelince degil) */}
+          <p className="hidden min-[1500px]:block -mt-2 text-[10.5px]" style={{ color: TEXT_MUTED }} data-evrak-aciklama>
+            Evraklar: <b className="text-slate-300">KT</b> Konşimento Talimatı · <b className="text-slate-300">FT</b> Fatura · <b className="text-slate-300">BL</b> Draft BL · <b className="text-slate-300">BY</b> Beyanname · yeşil tamam, kesikli eksik
+          </p>
         </div>
       )}
 

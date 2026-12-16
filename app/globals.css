@@ -34,6 +34,12 @@ html, body {
   --ua-soluk: 180 190 204;      /* #B4BECC */
 }
 
+/* Ana Panel sik gorunum (16.12.2026, "Sık görünüm" dugmesi): yalniz tablo duzeninde (xl ve ustu) satir ic boslugu azalir.
+   Kart duzenine (dar ekran) dokunmaz. */
+@media (min-width: 1280px) {
+  [data-sikisik] tbody td { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+}
+
 /* Faz 2 acik tema (05.12.2026): YALNIZ bu ozniteligi tasiyan alanin icinde gecerli (components/ua/tema-kapsami.tsx).
    Donusmemis ekranlar ve pencereler bu alanin disinda kaldigi icin koyu kalir. Kontrastlar beyaz kart / #F5F5F7 zeminde
    olculdu (yaz 4,5:1 ve ustu): metin 16,8 · soluk 5,1 · vurgu 5,5 · uyari 6,0 · hata 6,1 · bilgi 6,0; %10 rozet zemininde hepsi 4,7 ve ustu. */

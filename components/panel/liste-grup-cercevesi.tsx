@@ -4,7 +4,9 @@ import React from "react";
 import { ChevronDown, ChevronRight, Ship, CalendarDays, Wallet } from "lucide-react";
 import { CARD_BG, TEXT_MUTED } from "@/lib/theme";
 import { DURUM_RENGI } from "@/components/panel/is-listesi-satirlari";
-import { DURUM_ETIKETI, LISTE_GRUPLARI, type ListeDurumu, type ListeGrubu } from "@/lib/panel/is-listesi";
+import { LISTE_FILTRELERI, LISTE_GRUPLARI, type ListeGrubu } from "@/lib/panel/is-listesi";
+
+const SEKME_ETIKETI = Object.fromEntries(LISTE_FILTRELERI.map((f) => [f.key, f.label])) as Record<string, string>;
 
 /**
  * Ana Panel is listesi grup cercevesi (25.11.2026): her grup (Acik Sevkiyatlar / Rezervasyon Bekleyenler / Odeme
@@ -15,8 +17,8 @@ const IKON: Record<ListeGrubu, React.ReactNode> = {
   sevkiyat: <Ship size={15} />, rezervasyon: <CalendarDays size={15} />, odeme: <Wallet size={15} />,
 };
 
-export function ListeGrupCercevesi({ grup, sayi, konteyner, dagilim, kapali, degistir, children }: {
-  grup: ListeGrubu; sayi: number; konteyner: number; dagilim: Partial<Record<ListeDurumu, number>>;
+export function ListeGrupCercevesi({ grup, sayi, konteyner, sekmeSayilari, kapali, degistir, children }: {
+  grup: ListeGrubu; sayi: number; konteyner: number; sekmeSayilari: { basladi: number; cutoff: number };
   kapali: boolean; degistir: () => void; children: React.ReactNode;
 }) {
   const g = LISTE_GRUPLARI[grup];
@@ -34,13 +36,17 @@ export function ListeGrupCercevesi({ grup, sayi, konteyner, dagilim, kapali, deg
         </span>
         <span className="text-sm font-bold text-white tabular-nums" data-grup-sayi>{sayi} iş</span>
         {konteyner > 0 && <span className="text-xs tabular-nums" style={{ color: TEXT_MUTED }}>· {konteyner} konteyner</span>}
+        {/* 16.12.2026 (Ana Panel denetimi): rozetler filtre sekmeleriyle AYNI tanim ve sayi. Eskiden "Cut-off yaklasiyor 4"
+            (yalniz kirmizi satirlar) sekmedeki "Cut-off yaklasan 6" (cut-off'u yakin sari satirlar dahil) ile celisiyordu;
+            "Acik sevkiyat 17" de sekmedeki 23 ile. Toplam is sayisi zaten basliktaki "N is". */}
         {grup === "sevkiyat" && (
           <span className="flex flex-wrap items-center gap-1.5">
-            {(["basladi", "cutoff", "acik"] as const).filter((d) => dagilim[d]).map((d) => (
-              <span key={d} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+            {(["basladi", "cutoff"] as const).filter((d) => sekmeSayilari[d] > 0).map((d) => (
+              <span key={d} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold" data-grup-rozet={d}
+                title={d === "cutoff" ? "Belgesi verilmemiş cut-off'u 3 gün içinde olan işler (yüklemesi sürenler dahil)" : "En az bir konteyneri alınmış, yüklemesi süren işler"}
                 style={{ backgroundColor: DURUM_RENGI[d].zemin, color: DURUM_RENGI[d].renk }}>
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: DURUM_RENGI[d].kenar }} />
-                {DURUM_ETIKETI[d]} {dagilim[d]}
+                {SEKME_ETIKETI[d]} {sekmeSayilari[d]}
               </span>
             ))}
           </span>

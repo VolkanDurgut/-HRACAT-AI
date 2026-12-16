@@ -85,6 +85,11 @@ export function cutoffUyarilari(dosyalar: UyariDosyasi[], simdi: number = Date.n
   }).sort((a, b) => a.gun - b.gun);
 }
 
+/** 16.12.2026: Cut-off karti IS sayar - ayni isin talimat ve beyanname uyarisi tek is (anahtar: "dosya:<id>" / "is:<anahtar>"). */
+export function cutoffIsSayisi(uyarilar: { is: string }[]): number {
+  return new Set(uyarilar.map((u) => u.is)).size;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Kompakt evrak rozetleri (KT · FT · BL · BY)
 export const EVRAK_KISA: Record<string, string> = { "Konşimento Talimatı": "KT", "Fatura": "FT", "Draft BL": "BL", "Beyanname": "BY" };

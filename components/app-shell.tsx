@@ -153,7 +153,7 @@ export function KabukCercevesi({ children }: { children: React.ReactNode }) {
       <ArkaPlanGorseli tur="uygulama" />
       <Sidebar />
       <main className="md:ml-[240px] min-h-screen w-full md:w-[calc(100%-240px)] max-w-full overflow-x-hidden">
-        <div className="p-4 md:p-6 pt-16 md:pt-6">
+        <div className="p-4 md:p-6 pt-16 md:pt-6 pb-24 md:pb-6">
           {/* 22.11.2026: yalniz Netlify onizlemesinde (lib/ortam.ts); canlida hicbir sey cizmez */}
           <TestOrtamiSeridi />
           {/* Son 10 saate girmis cut-off'lar - her sayfada (talep: 01.10.2026) */}

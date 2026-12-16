@@ -9,6 +9,11 @@
  * 16.11.2026 (kullanici: "su an sevkiyati olan limanlar yesil olarak belirtilmeli"): YESIL = su an sevkiyati olan
  * liman (yolda / yuklemede; lib/sevkiyat-aktif.ts), GRI = sevkiyati tamamlanmis liman; rotalar da ayni renkte.
  * 17.11.2026: yukleme planindaki dosyasi acilmamis booking'ler de (app/analiz haritaLimanlari); aktif sayilar "sevkiyat".
+ * 16.12.2026 (kullanici: "Bati Afrika bolgesinde (Freetown, Tema, Bata) etiketler ve noktalar birbirinin uzerine binmis.
+ * Haritaya yakinlastirma (zoom/pan) ozelligi eklenmeli"): YAKINLASTIRMA / KAYDIRMA. +/- / sifirla dugmeleri, cift tik
+ * (o noktaya 2x), Ctrl/Cmd + tekerlek (duz tekerlek sayfayi kaydirir; ipucu gosterilir), surukleyerek kaydirma.
+ * Gorunum harita kirpmasinin bir alt penceresidir (viewBox + piksel izdusumu ayni pencereden): yakinlastikca noktalar
+ * acilir, etiket yerlestirme yeniden hesaplanir ve cakisma yuzunden gizlenen etiketler gorunur. Veri / hesap degismez.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +32,23 @@ const MARKA_TURUNCU = "#F4A07C";
 /** Sevkiyati tamamlanmis liman / rota (16.11.2026). */
 const PASIF = "#64748B";
 const tarihKisa = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}`;
+
+/** Yakinlastirma penceresi: z = katsayi (1 = tum harita), fx / fy = sol-ust kose (kirpmaya gore 0-1). */
+export type HaritaGorunumu = { z: number; fx: number; fy: number };
+export const HARITA_EN_COK_YAKIN = 8;
+const sinirla = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** (px, py) ekran noktasi (0-1, kutuya gore) sabit kalacak sekilde katsayiyi `carpan` kadar degistirir. */
+export function yakinlastir(g: HaritaGorunumu, carpan: number, px = 0.5, py = 0.5): HaritaGorunumu {
+  const z = sinirla(g.z * carpan, 1, HARITA_EN_COK_YAKIN);
+  const ux = g.fx + px / g.z, uy = g.fy + py / g.z;
+  return { z, fx: sinirla(ux - px / z, 0, 1 - 1 / z), fy: sinirla(uy - py / z, 0, 1 - 1 / z) };
+}
+
+/** Kutu oranina gore (dx, dy: 0-1) kaydirir; pencere haritanin disina tasmaz. */
+export function kaydir(g: HaritaGorunumu, dx: number, dy: number): HaritaGorunumu {
+  return { z: g.z, fx: sinirla(g.fx - dx / g.z, 0, 1 - 1 / g.z), fy: sinirla(g.fy - dy / g.z, 0, 1 - 1 / g.z) };
+}
 
 type Etiket = { ad: string; x: number; y: number; yon: "sag" | "sol" | "ust" | "alt" };
 
@@ -58,6 +80,31 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
   const kutuRef = useRef<HTMLDivElement>(null);
   const [boyut, setBoyut] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [secili, setSecili] = useState<string | null>(null);
+  const [gorunum, setGorunum] = useState<HaritaGorunumu>({ z: 1, fx: 0, fy: 0 });
+  const [tekerlekIpucu, setTekerlekIpucu] = useState(false);
+  const surukle = useRef<{ x: number; y: number; id: number; oynadi: boolean } | null>(null);
+  const [surukleniyor, setSurukleniyor] = useState(false);
+
+  // Ctrl / Cmd + tekerlek: imlecin oldugu noktaya yakinlastir. Duz tekerlek sayfayi kaydirir (ipucu gosterilir).
+  // React'in onWheel'i pasif oldugu icin preventDefault icin yerel dinleyici.
+  useEffect(() => {
+    const el = kutuRef.current;
+    if (!el) return;
+    let zamanlayici = 0;
+    const tekerlek = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) {
+        setTekerlekIpucu(true);
+        window.clearTimeout(zamanlayici);
+        zamanlayici = window.setTimeout(() => setTekerlekIpucu(false), 1400);
+        return;
+      }
+      e.preventDefault();
+      const k = el.getBoundingClientRect();
+      setGorunum((g) => yakinlastir(g, e.deltaY < 0 ? 1.25 : 0.8, (e.clientX - k.left) / k.width, (e.clientY - k.top) / k.height));
+    };
+    el.addEventListener("wheel", tekerlek, { passive: false });
+    return () => { el.removeEventListener("wheel", tekerlek); window.clearTimeout(zamanlayici); };
+  }, []);
 
   useEffect(() => {
     const el = kutuRef.current;
@@ -118,10 +165,15 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
     ];
     return haritaKirpmasi(noktalar, boyut.w > 0 && boyut.h > 0 ? boyut.w / boyut.h : 2.2);
   }, [cizilenler, cikislar, rotalar, boyut]);
+  // Veri / filtre degisince (kirpma degisir) tum haritaya don
+  useEffect(() => { setGorunum({ z: 1, fx: 0, fy: 0 }); }, [kirpma.x, kirpma.y, kirpma.g, kirpma.y2]);
+  // Ekrandaki pencere: kirpmanin yakinlastirilmis alt penceresi (SVG viewBox ve piksel izdusumu AYNI pencere)
+  const pencere = { x: kirpma.x + gorunum.fx * kirpma.g, y: kirpma.y + gorunum.fy * kirpma.y2, g: kirpma.g / gorunum.z, y2: kirpma.y2 / gorunum.z };
+  const yakin = gorunum.z > 1.001;
 
   const pikselde = (enlem: number, boylam: number) => {
     const [x, y] = izdusum(enlem, boylam);
-    return { x: ((x - kirpma.x) / kirpma.g) * boyut.w, y: ((y - kirpma.y) / kirpma.y2) * boyut.h };
+    return { x: ((x - pencere.x) / pencere.g) * boyut.w, y: ((y - pencere.y) / pencere.y2) * boyut.h };
   };
 
   const maxK = Math.max(1, ...cizilenler.map((l) => l.konteyner));
@@ -141,6 +193,8 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
       )
     : [];
   const etiketHaritasi = new Map(etiketler.map((e) => [e.ad, e]));
+  // Ekranda olup etiketi cakisma yuzunden gizlenen limanlar: yakinlastirma ipucu (16.12.2026)
+  const gizliEtiket = noktalar.filter((n) => n.x >= 0 && n.y >= 0 && n.x <= boyut.w && n.y <= boyut.h && !etiketHaritasi.has(n.ad));
   const toplamK = cizilenler.reduce((t, l) => t + l.konteyner, 0);
   const seciliNokta = noktalar.find((n) => n.ad === secili) || null;
   const maxHat = Math.max(1, ...hatlar.map((h) => h.konteyner));
@@ -154,9 +208,35 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
       govdeSinifi="flex flex-col"
       data-sevkiyat-haritasi=""
     >
-      <div ref={kutuRef} className="relative flex-1 min-h-[240px] sm:min-h-[320px] overflow-hidden" style={{ background: "radial-gradient(120% 90% at 50% 40%, rgba(16,185,129,0.06), rgba(0,0,0,0) 70%)" }} onMouseLeave={() => setSecili(null)}>
+      <div
+        ref={kutuRef}
+        className="relative flex-1 min-h-[240px] sm:min-h-[320px] overflow-hidden select-none"
+        style={{ background: "radial-gradient(120% 90% at 50% 40%, rgba(16,185,129,0.06), rgba(0,0,0,0) 70%)", cursor: surukleniyor ? "grabbing" : yakin ? "grab" : undefined, touchAction: yakin ? "none" : "pan-y" }}
+        onMouseLeave={() => setSecili(null)}
+        onPointerDown={(e) => {
+          if (!yakin || e.button !== 0 || (e.target as HTMLElement).closest("[data-harita-kontrol]")) return;
+          surukle.current = { x: e.clientX, y: e.clientY, id: e.pointerId, oynadi: false };
+        }}
+        onPointerMove={(e) => {
+          const s0 = surukle.current;
+          if (!s0 || s0.id !== e.pointerId || boyut.w === 0) return;
+          const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+          if (!s0.oynadi && Math.hypot(dx, dy) < 3) return;
+          if (!s0.oynadi) { s0.oynadi = true; setSurukleniyor(true); setSecili(null); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
+          s0.x = e.clientX; s0.y = e.clientY;
+          setGorunum((g) => kaydir(g, dx / boyut.w, dy / boyut.h));
+        }}
+        onPointerUp={() => { surukle.current = null; setSurukleniyor(false); }}
+        onPointerCancel={() => { surukle.current = null; setSurukleniyor(false); }}
+        onDoubleClick={(e) => {
+          if ((e.target as HTMLElement).closest("[data-harita-kontrol]") || boyut.w === 0) return;
+          const k = e.currentTarget.getBoundingClientRect();
+          setGorunum((g) => yakinlastir(g, 2, (e.clientX - k.left) / k.width, (e.clientY - k.top) / k.height));
+        }}
+        data-yakinlik={gorunum.z.toFixed(2)}
+      >
         {boyut.w > 0 && (
-          <svg className="absolute inset-0 w-full h-full" viewBox={`${kirpma.x} ${kirpma.y} ${kirpma.g} ${kirpma.y2}`} preserveAspectRatio="none" role="img" aria-label="Sevkiyat haritası: çıkış limanından varış limanlarına temsili hatlar">
+          <svg className="absolute inset-0 w-full h-full" viewBox={`${pencere.x} ${pencere.y} ${pencere.g} ${pencere.y2}`} preserveAspectRatio="none" role="img" aria-label="Sevkiyat haritası: çıkış limanından varış limanlarına temsili hatlar">
             {/* enlem / boylam cizgileri (20 derece) */}
             <g stroke="rgba(255,255,255,0.035)" strokeWidth="1" vectorEffect="non-scaling-stroke">
               {Array.from({ length: 17 }, (_, i) => i * 20 + 20).map((x) => <line key={`b${x}`} x1={x} x2={x} y1={0} y2={180} vectorEffect="non-scaling-stroke" />)}
@@ -226,6 +306,40 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
           );
         })}
 
+        {/* Yakinlastirma dugmeleri (sag ust) */}
+        {cizilenler.length > 0 && (
+          <div className="absolute right-2 top-2 z-20 flex flex-col rounded-lg border overflow-hidden shadow-lg" style={{ backgroundColor: "rgba(18,22,31,0.92)", borderColor: "#2A3141" }} data-harita-kontrol="" role="group" aria-label="Harita yakınlaştırma">
+            {([
+              { ad: "Yakınlaştır", simge: "+", f: () => setGorunum((g) => yakinlastir(g, 1.6)), kapali: gorunum.z >= HARITA_EN_COK_YAKIN - 0.001 },
+              { ad: "Uzaklaştır", simge: "−", f: () => setGorunum((g) => yakinlastir(g, 1 / 1.6)), kapali: !yakin },
+              { ad: "Tüm harita", simge: "⤢", f: () => setGorunum({ z: 1, fx: 0, fy: 0 }), kapali: !yakin },
+            ]).map((d, i) => (
+              <button key={d.ad} type="button" onClick={d.f} disabled={d.kapali} title={d.ad} aria-label={d.ad}
+                className={`w-8 h-8 flex items-center justify-center text-base leading-none text-slate-200 hover:bg-white/[0.08] disabled:opacity-35 disabled:hover:bg-transparent transition-colors ${i > 0 ? "border-t" : ""}`}
+                style={{ borderColor: "#2A3141" }} data-harita-dugme={d.ad}>
+                {d.simge}
+              </button>
+            ))}
+          </div>
+        )}
+        {yakin && (
+          <span className="absolute right-12 top-2 z-20 px-2 h-6 inline-flex items-center rounded-md text-[11px] tabular-nums text-slate-200 pointer-events-none" style={{ backgroundColor: "rgba(18,22,31,0.85)" }} data-yakinlik-etiketi="">{(Math.round(gorunum.z * 10) / 10).toLocaleString("tr-TR")}×</span>
+        )}
+        {gizliEtiket.length > 0 && !tekerlekIpucu && (
+          <button type="button" data-harita-kontrol="" data-gizli-etiket={gizliEtiket.length}
+            onClick={() => { const n = gizliEtiket[0]; setGorunum((g) => yakinlastir(g, 2.5, n.x / boyut.w, n.y / boyut.h)); }}
+            className="absolute left-2 bottom-2 z-20 px-2 h-6 inline-flex items-center rounded-md text-[11px] text-slate-200 hover:text-white"
+            style={{ backgroundColor: "rgba(18,22,31,0.85)", border: "1px solid #2A3141" }}
+            title={gizliEtiket.map((n) => n.ad).join(", ")}>
+            {gizliEtiket.length} liman adı sığmadı · yakınlaştır
+          </button>
+        )}
+        {tekerlekIpucu && !yakin && (
+          <div className="absolute inset-x-0 bottom-3 z-20 flex justify-center pointer-events-none" data-tekerlek-ipucu="">
+            <span className="px-3 py-1.5 rounded-md text-[11px] text-slate-100 shadow-lg" style={{ backgroundColor: "rgba(11,15,20,0.88)" }}>Yakınlaştırmak için Ctrl + tekerlek ya da çift tıklayın</span>
+          </div>
+        )}
+
         {/* Ayrinti karti */}
         {seciliNokta && (
           <div
@@ -273,7 +387,8 @@ export function SevkiyatHaritasi({ limanlar, hatlar, className = "" }: { limanla
           <p className="absolute inset-0 flex items-center justify-center text-xs" style={{ color: TEXT_MUTED }}>Haritada gösterilecek liman yok</p>
         )}
       </div>
-      <div className="px-4 py-2 border-t text-[10px] flex flex-wrap gap-x-4 gap-y-1" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+      <div className="px-4 py-2 border-t text-[11px] flex flex-wrap gap-x-4 gap-y-1" style={{ borderColor: CARD_BORDER, color: TEXT_MUTED }}>
+        <span data-yakinlastirma-notu="">Yakınlaştırma: + / − düğmeleri, çift tık ya da Ctrl + tekerlek; yakınken sürükleyerek kaydırın</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2" style={{ borderColor: MARKA_TURUNCU }} /> Çıkış limanı</span>
         <span className="inline-flex items-center gap-1.5" data-lejant-aktif=""><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "rgba(16,185,129,0.45)", border: `1px solid ${ACCENT}` }} /> Şu an sevkiyatı olan liman (yolda / yüklemede)</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "rgba(100,116,139,0.3)", border: `1px solid ${PASIF}` }} /> Sevkiyatı tamamlanmış liman · büyüklük = konteyner</span>

@@ -91,7 +91,7 @@ export function GostergeKutusu({ etiket, deger, alt, seri, ilerleme, serit, dipn
     <div className={`rounded-xl border p-4 animate-fade-up stagger-${Math.min(sira, 6)} flex flex-col ${className}`} style={{ background: KART_ZEMINI, borderColor: CARD_BORDER }} data-gosterge={etiket}>
       <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: TEXT_MUTED }}>{etiket}</p>
       <p className="text-2xl font-bold text-white tabular-nums mt-1 leading-tight truncate">{deger}</p>
-      <p className="text-[10px] mt-0.5 truncate" style={{ color: TEXT_MUTED }}>{alt}</p>
+      <p className="text-[11px] mt-0.5 truncate" style={{ color: TEXT_MUTED }}>{alt}</p>
       <div className="mt-auto">
         {/* 2 ayla egilim cizgisi anlamsiz (duz cizgi) - en az 3 ay */}
         {seri && seri.length >= 3 && <Egilim seri={seri} etiket={etiket} />}
@@ -106,7 +106,7 @@ export function GostergeKutusu({ etiket, deger, alt, seri, ilerleme, serit, dipn
           </div>
         )}
         {dipnot && (
-          <p className="text-[10px] mt-3 pt-2 border-t truncate" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }} data-dipnot="">{dipnot}</p>
+          <p className="text-[11px] mt-3 pt-2 border-t truncate" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }} data-dipnot="">{dipnot}</p>
         )}
       </div>
     </div>
@@ -126,10 +126,10 @@ function guzelOlcek(max: number, adet = 4): { ust: number; adim: number } {
   return { ust: Math.ceil(max / adim) * adim, adim };
 }
 
-export function AylikGrafik({ veri, buAy, tutarKisa, tutarTam, paraBirimi, ikon, className = "xl:col-span-8" }: {
+export function AylikGrafik({ veri, buAy, tutarTam, paraBirimi, ikon, className = "xl:col-span-8" }: {
   veri: AylikVeri[];
   buAy: string;
-  tutarKisa: (n: number) => string;
+  /** 16.12.2026 sayi standardi: eksen, cubuk etiketi ve ipucu AYNI tam bicim ("$1.734.210"); kisaltma yok. */
   tutarTam: (n: number) => string;
   paraBirimi: string;
   ikon?: React.ReactNode;
@@ -137,14 +137,15 @@ export function AylikGrafik({ veri, buAy, tutarKisa, tutarTam, paraBirimi, ikon,
   className?: string;
 }) {
   const [olcu, setOlcu] = useState<Olcu>("tutar");
-  const bicim = (v: number, kisa = true) =>
-    olcu === "tutar" ? (kisa ? tutarKisa(v) : tutarTam(v)) : olcu === "mts" ? `${v.toLocaleString("tr-TR", { maximumFractionDigits: kisa ? 0 : 2 })}${kisa ? "" : " MTS"}` : v.toLocaleString("tr-TR");
+  const bicim = (v: number) =>
+    olcu === "tutar" ? tutarTam(v) : v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
   const degerler = veri.map((v) => v[olcu]);
   const { ust, adim } = useMemo(() => guzelOlcek(Math.max(...degerler, 0)), [degerler]);
   const cizgiler: number[] = [];
   for (let v = 0; v <= ust + adim / 2; v += adim) cizgiler.push(v);
   const planlananVar = veri.some((v) => v.anahtar > buAy && v[olcu] > 0);
-  const etiketleriGoster = veri.length <= 12;
+  // Tam bicimli etiket (or. "$1.734.210") dar cubuk ustune sigmaz: 7 aydan fazlasinda deger ipucunda / eksende
+  const etiketleriGoster = veri.length <= 7;
   const olculer: { deger: Olcu; ad: string }[] = [
     { deger: "tutar", ad: `Hacim (${paraBirimi})` },
     { deger: "konteyner", ad: "Konteyner" },
@@ -173,7 +174,7 @@ export function AylikGrafik({ veri, buAy, tutarKisa, tutarTam, paraBirimi, ikon,
     >
       <div className="flex gap-2">
         {/* Y ekseni */}
-        <div className="relative shrink-0 w-12 text-[10px] tabular-nums" style={{ height: YUKSEKLIK, color: TEXT_MUTED }} aria-hidden>
+        <div className="relative shrink-0 w-[68px] text-[10px] tabular-nums" style={{ height: YUKSEKLIK, color: TEXT_MUTED }} aria-hidden>
           {cizgiler.map((v) => (
             <span key={v} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${(1 - v / ust) * 100}%` }}>{bicim(v)}</span>
           ))}
@@ -193,7 +194,7 @@ export function AylikGrafik({ veri, buAy, tutarKisa, tutarTam, paraBirimi, ikon,
                   <div className={`absolute mb-6 ${hiza} text-white text-[10px] px-2 py-1.5 rounded-md border whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none shadow-lg`} style={{ backgroundColor: "#1A1F2B", borderColor: "#2A3141", bottom: `${Math.min(yuzde, 62)}%` }} data-ipucu="">
                     <p className="font-semibold">{item.ay}{planlanan ? " · planlanan" : ""}</p>
                     <p>{tutarTam(item.tutar)}</p>
-                    <p style={{ color: TEXT_MUTED }}>{item.dosya} dosya · {item.konteyner} konteyner · {item.mts.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} MTS</p>
+                    <p style={{ color: TEXT_MUTED }}>{item.dosya} dosya · {item.konteyner} konteyner · {item.mts.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} MTS</p>
                   </div>
                   {etiketleriGoster && v > 0 && (
                     <span className="text-[10px] font-semibold mb-1 tabular-nums whitespace-nowrap" style={{ color: planlanan ? TEXT_MUTED : "#E2E8F0" }}>{bicim(v)}</span>
@@ -215,16 +216,16 @@ export function AylikGrafik({ veri, buAy, tutarKisa, tutarTam, paraBirimi, ikon,
       </div>
       {/* X ekseni */}
       <div className="flex gap-2 mt-1.5">
-        <div className="w-12 shrink-0" />
+        <div className="w-[68px] shrink-0" />
         <div className="flex-1 min-w-0 flex gap-2 sm:gap-3 px-1">
           {veri.map((item) => (
             <div key={item.anahtar} className="flex-1 text-center min-w-0">
-              <p className="text-[10px] truncate" style={{ color: item.anahtar === buAy ? "#E2E8F0" : TEXT_MUTED }}>{item.ay}</p>
+              <p className="text-[11px] truncate" style={{ color: item.anahtar === buAy ? "#E2E8F0" : TEXT_MUTED }}>{item.ay}</p>
             </div>
           ))}
         </div>
       </div>
-      <p className="text-[10px] mt-2 flex flex-wrap gap-x-3 gap-y-1" style={{ color: TEXT_MUTED }}>
+      <p className="text-[11px] mt-2 flex flex-wrap gap-x-3 gap-y-1" style={{ color: TEXT_MUTED }}>
         <span>Gemi kalkış (ETD) ayına göre</span>
         {planlananVar && (
           <span className="inline-flex items-center gap-1">
@@ -246,20 +247,31 @@ export type DagilimSatiri = { anahtar: string; ad: string; deger: string; pay: n
 
 /** Sayfa basina satir (= kategorik renk sayisi: renkler sayfadaki SIRAYA gore, sayfa icinde tekil). */
 export const DAGILIM_SAYFA_BOYUTU = KATEGORI_RENKLERI.length;
-const OTOMATIK_GECIS_MS = 8000;
 const SOLUK_BOLUM = "#2A3343";
 
+/** Arama karsilastirmasi: Turkce kucuk harf, I/İ ve aksan farki gozetmez ("atici" -> "ATICILAR"). */
+export function aramaAnahtari(metin: string): string {
+  return metin.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim();
+}
+
+/** Aramaya uyan satirlar; her satir genel siradaki yerini (sira, 0'dan) korur. Bos arama -> hepsi. */
+export function dagilimFiltrele<T extends { ad: string; alt?: string }>(satirlar: T[], arama: string): (T & { sira: number })[] {
+  const q = aramaAnahtari(arama);
+  const hepsi = satirlar.map((s, sira) => ({ ...s, sira }));
+  return q ? hepsi.filter((s) => aramaAnahtari(`${s.ad} ${s.alt ?? ""}`).includes(q)) : hepsi;
+}
+
 /**
- * Pay seridi + sayfali lejant (26.10.2026, kullanici: "Diger (14) cirkin, butun musteriler
- * gorunmeli; 2. sayfaya kart / donme animasyonuyla gecilsin"). "Diger" YOK: tum satirlar
- * {sayfaBoyutu}'lik sayfalarda, sira numarasiyla. Seritte TUM satirlar var; o anki sayfanin
- * bolumleri renkli (lejanttaki noktayla ayni renk), digerleri soluk — renk, ekranda gorunen
- * satiri isaretler (8. renk uretilmez). Seritte bir bolume tiklamak o satirin sayfasina gider.
- * Gecis: satirlar yukaridan asagi sirayla cevrilerek gelir (globals.css .dagilim-cevir);
- * birden fazla sayfa varsa 8 sn'de bir kendiliginden ilerler — fare ustundeyken / odak
- * icerideyken / "hareketi azalt" acikken DURUR.
+ * Pay seridi + sayfali lejant (26.10.2026, kullanici: "Diger (14) cirkin, butun musteriler gorunmeli"). "Diger" YOK:
+ * tum satirlar {sayfaBoyutu}'lik sayfalarda, genel sira numarasiyla. Seritte TUM satirlar var; ekranda gorunen satirlarin
+ * bolumleri renkli (lejanttaki noktayla ayni renk), digerleri soluk. Seritte bir bolume tiklamak o satirin sayfasina gider.
+ * 16.12.2026 (kullanici: "Musteri dagilimi listesi 4. sayfadan (4/7) acilmis gorunuyor. Varsayilan olarak her zaman
+ * 1. sayfadan (en yuksek hacimli musterilerden) baslamali ve liste icine hizli bir arama cubugu eklenmeli"):
+ * 8 sn'lik KENDILIGINDEN sayfa gecisi KALDIRILDI (listeyi 4/7'de birakan buydu); liste her zaman 1. sayfadan acilir,
+ * sayfa yalniz kullanici oklarla / seritle degistirince degisir. Arama (ad + alt satir) listeyi suzer; genel sira no
+ * korunur, arama ya da veri degisince 1. sayfaya donulur.
  */
-export function DagilimKarti({ baslik, ikon, olcuEtiketi, satirlar, altBilgi, sayfaBoyutu = DAGILIM_SAYFA_BOYUTU, className = "", ...rest }: {
+export function DagilimKarti({ baslik, ikon, olcuEtiketi, satirlar, altBilgi, sayfaBoyutu = DAGILIM_SAYFA_BOYUTU, aramaYeri = "Ara...", className = "", ...rest }: {
   baslik: string;
   ikon?: React.ReactNode;
   olcuEtiketi: string;
@@ -267,17 +279,23 @@ export function DagilimKarti({ baslik, ikon, olcuEtiketi, satirlar, altBilgi, sa
   /** Kartin en altinda (ayrac cizgili) toplam bilgisi. */
   altBilgi?: React.ReactNode;
   sayfaBoyutu?: number;
+  /** Arama kutusunun ipucu metni; arama, satir sayisi bir sayfadan fazlaysa gosterilir. */
+  aramaYeri?: string;
   className?: string;
 } & React.HTMLAttributes<HTMLElement>) {
   const boyut = Math.max(1, Math.min(sayfaBoyutu, KATEGORI_RENKLERI.length));
-  const sayfaSayisi = Math.max(1, Math.ceil(satirlar.length / boyut));
   const [sayfa, setSayfa] = useState(0);
-  const [duraklat, setDuraklat] = useState(false);
+  const [arama, setArama] = useState("");
   const [hareketAzalt, setHareketAzalt] = useState(false);
   const [gecisNo, setGecisNo] = useState(0);
 
-  // Filtre degisip satir sayisi azalirsa ilk sayfaya don
-  useEffect(() => { setSayfa(0); }, [satirlar.length]);
+  const liste = useMemo(() => dagilimFiltrele(satirlar, arama), [satirlar, arama]);
+  const sayfaSayisi = Math.max(1, Math.ceil(liste.length / boyut));
+  const aramaGoster = satirlar.length > boyut;
+
+  // Veri (filtre) ya da arama degisince her zaman 1. sayfa (en yuksek hacim)
+  const veriImzasi = satirlar.map((s) => s.anahtar).join("|");
+  useEffect(() => { setSayfa(0); }, [veriImzasi, arama]);
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -290,32 +308,24 @@ export function DagilimKarti({ baslik, ikon, olcuEtiketi, satirlar, altBilgi, sa
     setSayfa(((yeni % sayfaSayisi) + sayfaSayisi) % sayfaSayisi);
     setGecisNo((n) => n + 1);
   };
-  useEffect(() => {
-    if (sayfaSayisi < 2 || duraklat || hareketAzalt) return;
-    const t = window.setInterval(() => {
-      setSayfa((s) => (s + 1) % sayfaSayisi);
-      setGecisNo((n) => n + 1);
-    }, OTOMATIK_GECIS_MS);
-    return () => window.clearInterval(t);
-  }, [sayfaSayisi, duraklat, hareketAzalt]);
 
   const aktif = Math.min(sayfa, sayfaSayisi - 1);
   const bas = aktif * boyut;
-  const gorunen = satirlar.slice(bas, bas + boyut);
-  const renkOf = (i: number) => (i >= bas && i < bas + boyut ? KATEGORI_RENKLERI[i - bas] : SOLUK_BOLUM);
+  const gorunen = liste.slice(bas, bas + boyut);
+  const renkHaritasi = new Map(gorunen.map((g, j) => [g.anahtar, KATEGORI_RENKLERI[j]]));
+  const renkOf = (anahtar: string) => renkHaritasi.get(anahtar) ?? SOLUK_BOLUM;
+  const seritSayfasi = (anahtar: string) => {
+    let i = liste.findIndex((l) => l.anahtar === anahtar);
+    if (i < 0) { setArama(""); i = satirlar.findIndex((l) => l.anahtar === anahtar); }
+    if (i >= 0) { setSayfa(Math.floor(i / boyut)); setGecisNo((n) => n + 1); }
+  };
 
   return (
     <Panel baslik={baslik} ikon={ikon} sag={olcuEtiketi} className={className} govdeSinifi="px-4 py-3 flex flex-col" {...rest}>
       {satirlar.length === 0 ? (
         <p className="py-6 text-xs text-center" style={{ color: TEXT_MUTED }}>Veri yok</p>
       ) : (
-        <div
-          className="flex-1 flex flex-col"
-          onMouseEnter={() => setDuraklat(true)}
-          onMouseLeave={() => setDuraklat(false)}
-          onFocus={() => setDuraklat(true)}
-          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDuraklat(false); }}
-        >
+        <div className="flex-1 flex flex-col">
           <div className="flex h-3 rounded-full overflow-hidden gap-[2px]" style={{ backgroundColor: ROW_HEADER_BG }} role="group" aria-label={`${baslik} payları`} data-pay-seridi="">
             {satirlar.map((b, i) => b.pay > 0 && (
               <button
@@ -324,36 +334,56 @@ export function DagilimKarti({ baslik, ikon, olcuEtiketi, satirlar, altBilgi, sa
                 tabIndex={-1}
                 title={`${i + 1}. ${b.ad}: ${yuzdeMetni(b.pay)}`}
                 aria-label={`${b.ad}: ${yuzdeMetni(b.pay)}`}
-                onClick={() => git(Math.floor(i / boyut))}
+                onClick={() => seritSayfasi(b.anahtar)}
                 className="h-full transition-colors duration-300"
-                style={{ width: `${b.pay * 100}%`, backgroundColor: renkOf(i), minWidth: 2, flexShrink: 1 }}
+                style={{ width: `${b.pay * 100}%`, backgroundColor: renkOf(b.anahtar), minWidth: 2, flexShrink: 1 }}
               />
             ))}
           </div>
 
-          <ul key={`${aktif}-${gecisNo}`} className="mt-3 mb-3 space-y-0.5" aria-live="polite" data-dagilim-sayfa={aktif + 1}>
-            {gorunen.map((b, j) => (
-              <li
-                key={b.anahtar}
-                className={`flex items-center gap-2 py-1.5 min-h-[52px] px-1 -mx-1 rounded hover:bg-white/[0.03] ${hareketAzalt ? "" : "dagilim-cevir"}`}
-                style={hareketAzalt ? undefined : { animationDelay: `${j * 55}ms` }}
-                title={b.ipucu}
-                data-dagilim={b.ad}
-              >
-                <span className="text-[10px] font-bold tabular-nums w-4 text-right shrink-0" style={{ color: TEXT_MUTED }}>{bas + j + 1}</span>
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: KATEGORI_RENKLERI[j] }} aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-white line-clamp-2 break-words leading-snug">{b.ad}</span>
-                  {b.alt && <span className="block text-[10px] truncate" style={{ color: TEXT_MUTED }}>{b.alt}</span>}
-                </span>
-                <span className="text-xs font-semibold text-white tabular-nums shrink-0">{b.deger}</span>
-                <span className="text-[11px] tabular-nums w-10 text-right shrink-0" style={{ color: TEXT_MUTED }}>{yuzdeMetni(b.pay)}</span>
-              </li>
-            ))}
-          </ul>
+          {aramaGoster && (
+            <div className="relative mt-3" data-dagilim-arama="">
+              <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: TEXT_MUTED }} aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input
+                type="search"
+                value={arama}
+                onChange={(e) => setArama(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") setArama(""); }}
+                placeholder={aramaYeri}
+                aria-label={`${baslik} içinde ara`}
+                className="w-full h-8 pl-8 pr-3 rounded-lg border text-xs text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/60"
+                style={{ backgroundColor: ROW_HEADER_BG, borderColor: CARD_BORDER }}
+              />
+            </div>
+          )}
 
-          <div className="mt-auto pt-2 border-t flex items-center justify-between gap-2 text-[10px]" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>
-            <div className="flex items-center gap-2 min-w-0" data-alt-bilgi="">{altBilgi}</div>
+          {liste.length === 0 ? (
+            <p className="py-6 text-xs text-center flex-1" style={{ color: TEXT_MUTED }} data-dagilim-bos="">“{arama.trim()}” ile eşleşen kayıt yok</p>
+          ) : (
+            <ul key={`${aktif}-${gecisNo}`} className="mt-3 mb-3 space-y-0.5" aria-live="polite" data-dagilim-sayfa={aktif + 1}>
+              {gorunen.map((b, j) => (
+                <li
+                  key={b.anahtar}
+                  className={`flex items-center gap-2 py-1.5 min-h-[52px] px-1 -mx-1 rounded hover:bg-white/[0.03] ${hareketAzalt ? "" : "dagilim-cevir"}`}
+                  style={hareketAzalt ? undefined : { animationDelay: `${j * 55}ms` }}
+                  title={b.ipucu}
+                  data-dagilim={b.ad}
+                >
+                  <span className="text-[11px] font-bold tabular-nums w-5 text-right shrink-0" style={{ color: TEXT_MUTED }}>{b.sira + 1}</span>
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: KATEGORI_RENKLERI[j] }} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-white line-clamp-2 break-words leading-snug">{b.ad}</span>
+                    {b.alt && <span className="block text-[11px] truncate" style={{ color: TEXT_MUTED }}>{b.alt}</span>}
+                  </span>
+                  <span className="text-xs font-semibold text-white tabular-nums shrink-0">{b.deger}</span>
+                  <span className="text-[11px] tabular-nums w-10 text-right shrink-0" style={{ color: TEXT_MUTED }}>{yuzdeMetni(b.pay)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-auto pt-2 border-t flex items-center justify-between gap-2 text-[11px]" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>
+            <div className="flex items-center gap-2 min-w-0" data-alt-bilgi="">{arama.trim() ? <span>{liste.length} / {satirlar.length} kayıt</span> : altBilgi}</div>
             {sayfaSayisi > 1 && (
               <nav className="flex items-center gap-1 shrink-0" aria-label={`${baslik} sayfaları`} data-dagilim-sayfalama="">
                 <button type="button" onClick={() => git(aktif - 1)} aria-label="Önceki sayfa" className="w-6 h-6 rounded-md border flex items-center justify-center hover:text-white hover:bg-white/[0.05] transition-colors" style={{ borderColor: CARD_BORDER }}>‹</button>
@@ -397,7 +427,7 @@ export function OzetKarti({ cumleler, ikon }: { cumleler: string[]; ikon?: React
           ))}
         </ul>
       )}
-      <p className="text-[10px] mt-3 pt-2 border-t" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>Sayfadaki kartlarla aynı verilerden hesaplanır; tahmin içermez.</p>
+      <p className="text-[11px] mt-3 pt-2 border-t" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>Sayfadaki kartlarla aynı verilerden hesaplanır; tahmin içermez.</p>
     </Panel>
   );
 }

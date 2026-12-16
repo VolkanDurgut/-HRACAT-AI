@@ -27,6 +27,13 @@ html, body {
   --ua-ust-katman: 255 255 255;   /* hover / secili satir tonu (alfa ile) */
 }
 
+/* Kontrol Merkezi (16.12.2026, kullanici: "alt metinler koyu gri tonunda, okunmasi zor; kontrast artirilmali"):
+   yalniz bu sayfada ikincil metin (TEXT_MUTED) acildi. #B4BECC, kart zemininde (#12161F) ~9,7:1 (onceki #8B95A5 ~6,3:1);
+   beyaz ana degerlerden ayrismaya devam eder. */
+[data-kontrol-merkezi] {
+  --ua-soluk: 180 190 204;      /* #B4BECC */
+}
+
 /* Faz 2 acik tema (05.12.2026): YALNIZ bu ozniteligi tasiyan alanin icinde gecerli (components/ua/tema-kapsami.tsx).
    Donusmemis ekranlar ve pencereler bu alanin disinda kaldigi icin koyu kalir. Kontrastlar beyaz kart / #F5F5F7 zeminde
    olculdu (yaz 4,5:1 ve ustu): metin 16,8 · soluk 5,1 · vurgu 5,5 · uyari 6,0 · hata 6,1 · bilgi 6,0; %10 rozet zemininde hepsi 4,7 ve ustu. */

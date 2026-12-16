@@ -20,9 +20,8 @@ const SUTUNLAR: Sutun[] = [
   { alan: "transit", ad: "Transit", sag: true, ipucu: "ETD → ETA ortalama gün (en az–en çok)" },
 ];
 
-export function LimanPerformansTablosu({ satirlar, tutarKisa, tutarTam, paraBirimi, className = "" }: {
+export function LimanPerformansTablosu({ satirlar, tutarTam, paraBirimi, className = "" }: {
   satirlar: LimanPerformansi[];
-  tutarKisa: (n: number) => string;
   tutarTam: (n: number) => string;
   paraBirimi: string;
   className?: string;
@@ -74,17 +73,17 @@ export function LimanPerformansTablosu({ satirlar, tutarKisa, tutarTam, paraBiri
                         <div className="h-1 rounded-full" style={{ width: `${maxKont > 0 ? Math.max((s.konteyner / maxKont) * 100, 2) : 0}%`, backgroundColor: ACCENT }} />
                       </div>
                       <span className="font-semibold text-white tabular-nums">{s.konteyner}</span>
-                      <span className="w-9 text-[10px] tabular-nums" style={{ color: TEXT_MUTED }}>{yuzdeMetni(s.pay)}</span>
+                      <span className="w-9 text-[11px] tabular-nums" style={{ color: TEXT_MUTED }}>{yuzdeMetni(s.pay)}</span>
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 text-right text-white tabular-nums whitespace-nowrap" title={tutarTam(s.hacim)}>{tutarKisa(s.hacim)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap" title={s.mts > 0 ? `${s.mts.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} MTS` : "Miktar girilmemiş"}>
+                  <td className="px-3 py-2.5 text-right text-white tabular-nums whitespace-nowrap" >{tutarTam(s.hacim)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap" title={s.mts > 0 ? `${s.mts.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} MTS` : "Miktar girilmemiş"}>
                     {s.birimFiyat !== null ? <span className="text-white">{tutarTam(s.birimFiyat)}<span style={{ color: TEXT_MUTED }}>/MTS</span></span> : <span style={{ color: TEXT_MUTED }}>—</span>}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
                     {s.transit ? (
                       <span className="text-white" title={`${s.transit.adet} rezervasyon`}>{s.transit.ortalama} gün
-                        {s.transit.enAz !== s.transit.enCok && <span className="text-[10px]" style={{ color: TEXT_MUTED }}> · {s.transit.enAz}–{s.transit.enCok}</span>}
+                        {s.transit.enAz !== s.transit.enCok && <span className="text-[11px]" style={{ color: TEXT_MUTED }}> · {s.transit.enAz}–{s.transit.enCok}</span>}
                       </span>
                     ) : <span style={{ color: TEXT_MUTED }} title="ETA girilince hesaplanır">—</span>}
                   </td>
@@ -93,7 +92,7 @@ export function LimanPerformansTablosu({ satirlar, tutarKisa, tutarTam, paraBiri
               ))}
             </tbody>
           </table>
-          <p className="px-4 py-2 text-[10px] border-t" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>
+          <p className="px-4 py-2 text-[11px] border-t" style={{ color: TEXT_MUTED, borderColor: CARD_BORDER }}>
             Birim fiyat = hacim / MTS ({paraBirimi}, teslim şekli fiyatı). Transit = ETD → ETA ortalaması. Liman adları farklı yazımlarla birleştirilir (satırın üzerine gelin).
           </p>
         </div>

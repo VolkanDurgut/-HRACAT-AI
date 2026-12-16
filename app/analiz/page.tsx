@@ -249,19 +249,17 @@ export default function AnalizPage() {
     return { paraBirimi: sirali[0] || "USD", paraBirimleri: sirali };
   }, [filtrelenmis]);
 
-  // Kisa tutar: "$769,6 bin", "$1,9 mn". Intl'in tr-TR kisaltmasi ("769,6 B $")
-  // Ingilizce okuyan icin "billion" gibi algilanabildigi icin kullanilmadi.
-  const tutarKisa = useCallback((deger: number) => {
-    const sembol = ({ USD: "$", EUR: "€", GBP: "£", TRY: "₺" } as Record<string, string>)[paraBirimi] ?? `${paraBirimi} `;
-    const sayi = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-    const mutlak = Math.abs(deger);
-    if (mutlak >= 1_000_000) return `${sembol}${sayi(deger / 1_000_000)} mn`;
-    if (mutlak >= 1_000) return `${sembol}${sayi(deger / 1_000)} bin`;
-    return `${sembol}${sayi(deger)}`;
+  // SAYI STANDARDI (16.12.2026, kullanici: "tum panelde tek bir standart belirlenmeli"): Kontrol Merkezi'nin her
+  // yerinde Turkce ayrac (binlik nokta, ondalik virgul), KISALTMA YOK ("$1,7 mn" / "$818,3 bin" kaldirildi).
+  // Tutar kurussuz tam ("$5.877.730"); MTS / konteyner / dosya tam sayi ("12.916 MTS"); yuzde "%N" (yuzdeMetni).
+  // Konteyner basi navlun gercek kurusu varsa gosterir ("$1.850,50", navlunYazi) - birim fiyat, toplam degil.
+  const tutarTam = useCallback((deger: number) => {
+    try {
+      return new Intl.NumberFormat("tr-TR", { style: "currency", currency: paraBirimi, maximumFractionDigits: 0 }).format(deger);
+    } catch {
+      return `${deger.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} ${paraBirimi}`;
+    }
   }, [paraBirimi]);
-  const tutarTam = useCallback((deger: number) => new Intl.NumberFormat("tr-TR", {
-    style: "currency", currency: paraBirimi, maximumFractionDigits: 0,
-  }).format(deger), [paraBirimi]);
 
   const toplamHacim = useMemo(() => filtrelenmis.reduce((s, d) => s + (d.toplam_tutar || 0), 0), [filtrelenmis]);
   const toplamKonteyner = useMemo(() => filtrelenmis.reduce((s, d) => s + konteynerSayisi(d), 0), [filtrelenmis]);
@@ -305,12 +303,12 @@ export default function AnalizPage() {
       s[m].tutar += d.toplam_tutar || 0; s[m].adet += 1; s[m].konteyner += konteynerSayisi(d);
     });
     return Object.entries(s).sort((a, b) => b[1].tutar - a[1].tutar).map(([ad, v]) => ({
-      anahtar: ad, ad, deger: tutarKisa(v.tutar), olcu: v.tutar, dosya: v.adet,
+      anahtar: ad, ad, deger: tutarTam(v.tutar), olcu: v.tutar, dosya: v.adet,
       pay: toplamHacim > 0 ? v.tutar / toplamHacim : 0,
       alt: `${v.adet} dosya · ${v.konteyner} konteyner`,
       ipucu: `${ad}: ${tutarTam(v.tutar)}`,
     }));
-  }, [filtrelenmis, toplamHacim, tutarKisa, tutarTam]);
+  }, [filtrelenmis, toplamHacim, tutarTam]);
 
   // Liman bazli toplamlar (birlestirilmis ad ile).
   const limanlar = useMemo(() => {
@@ -337,9 +335,9 @@ export default function AnalizPage() {
     Object.entries(limanlar).sort((a, b) => b[1].konteyner - a[1].konteyner || b[1].tutar - a[1].tutar).slice(0, 8).map(([ad, v]) => ({
       anahtar: ad, ad, deger: `${v.konteyner} kont.`, olcu: v.konteyner,
       pay: toplamKonteyner > 0 ? v.konteyner / toplamKonteyner : 0,
-      alt: `${v.adet} dosya · ${tutarKisa(v.tutar)}`,
+      alt: `${v.adet} dosya · ${tutarTam(v.tutar)}`,
       ipucu: yazimIpucu(ad, v.yazimlar),
-    })), [limanlar, toplamKonteyner, tutarKisa]);
+    })), [limanlar, toplamKonteyner, tutarTam]);
 
   const acenteSatirlari = useMemo<(AcenteOzeti & { anahtar: string; olcu: number })[]>(() => {
     const s: Record<string, { konteyner: number; adet: number }> = {};
@@ -500,14 +498,14 @@ export default function AnalizPage() {
       konteyner: v.konteyner,
       dosya: v.dosya,
       satirlar: [
-        v.tutar > 0 ? `Hacim ${tutarKisa(v.tutar)}` : null,
+        v.tutar > 0 ? `Hacim ${tutarTam(v.tutar)}` : null,
         v.mts > 0 && v.tutar > 0 ? `Ortalama ${tutarTam(v.tutar / v.mts)} / MTS` : null,
         v.booking > 0 ? `Yükleme planı: ${v.booking} booking (dosyası açılmamış)` : null,
         v.teslim.size ? `Teslim: ${Array.from(v.teslim).sort().join(", ")}` : null,
         transitGunleri.has(ad) ? `Ortalama transit ≈ ${transitGunleri.get(ad)! - TRANSIT_PAYI_GUN} gün` : null,
       ].filter((x): x is string => !!x),
     }));
-  }, [limanlar, filtreliPlan, aktiflik, tutarKisa, tutarTam, transitGunleri]);
+  }, [limanlar, filtreliPlan, aktiflik, tutarTam, transitGunleri]);
   const haritaHatlari = useMemo<HaritaHatti[]>(() => {
     const dosyaCikisi = (d: DosyaFull): CikisMerkezi | null =>
       cikisMerkezi(d.rezervasyonlar.map((r) => r.yuklenme_limani).find((y) => !!y?.trim())) || cikisMerkezi(d.yuklenme_limani);
@@ -542,14 +540,14 @@ export default function AnalizPage() {
       acik: acikSayisi,
       konteyner: toplamKonteyner,
       miktarMetni: toplamMts > 0 ? `${toplamMts.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} MTS` : null,
-      hacimMetni: tutarKisa(toplamHacim),
+      hacimMetni: tutarTam(toplamHacim),
       musteri: m ? { ad: m.ad, pay: m.pay, dosya: m.dosya } : null,
       liman: l ? { ad: l.ad, konteyner: l.olcu, pay: l.pay ?? 0 } : null,
       acente: a ? { ad: a.ad, konteyner: a.olcu, navlun: al && al.son !== null ? { liman: al.liman, metin: navlunYazi(al.son, al.paraBirimi) } : null } : null,
       aylar: aylikTrend.map((x) => ({ anahtar: x.anahtar, konteyner: x.konteyner })),
       buAy,
     });
-  }, [musteriSatirlari, limanSatirlari, acenteSatirlari, filtrelenmis.length, acikSayisi, toplamKonteyner, toplamMts, tutarKisa, toplamHacim, aylikTrend, buAy]);
+  }, [musteriSatirlari, limanSatirlari, acenteSatirlari, filtrelenmis.length, acikSayisi, toplamKonteyner, toplamMts, tutarTam, toplamHacim, aylikTrend, buAy]);
 
   const durumSecenekleri: { deger: DurumFiltre; ad: string }[] = [
     { deger: "tumu", ad: "Tümü" },
@@ -568,6 +566,9 @@ export default function AnalizPage() {
 
   return (
     <AppShell>
+      {/* 16.12.2026 (kullanici: "kartlarin icindeki alt metinler ... koyu gri, okunmasi zor"): bu sayfada ikincil metin
+          rengi acildi (globals.css [data-kontrol-merkezi] -> --ua-soluk); diger sayfalar etkilenmez. */}
+      <div data-kontrol-merkezi="">
       {/* Gemi Modal */}
       {gemiModal && (
         <>
@@ -647,11 +648,11 @@ export default function AnalizPage() {
           <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-6 gap-3 mb-4">
             <GostergeKutusu sira={1} etiket="Toplam Hacim" deger={tutarTam(toplamHacim)} alt={`${filtrelenmis.length} dosya`}
               seri={aylikTrend.filter((a) => a.anahtar <= buAy).map((a) => a.tutar)}
-              dipnot={referansAy ? <>{referansAyEtiketi}: <span className="text-white font-semibold">{tutarKisa(referansAy.tutar)}</span></> : "—"} />
+              dipnot={referansAy ? <>{referansAyEtiketi}: <span className="text-white font-semibold">{tutarTam(referansAy.tutar)}</span></> : "—"} />
             <GostergeKutusu sira={2} etiket="Toplam Konteyner" deger={toplamKonteyner.toLocaleString("tr-TR")} alt="rezervasyonlardaki adet"
               seri={aylikTrend.filter((a) => a.anahtar <= buAy).map((a) => a.konteyner)}
               dipnot={referansAy ? <>{referansAyEtiketi}: <span className="text-white font-semibold">{referansAy.konteyner.toLocaleString("tr-TR")} konteyner</span></> : "—"} />
-            <GostergeKutusu sira={3} etiket="Toplam Miktar" deger={toplamMts.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} alt="metrik ton (MTS)"
+            <GostergeKutusu sira={3} etiket="Toplam Miktar" deger={toplamMts.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} alt="metrik ton (MTS)"
               seri={aylikTrend.filter((a) => a.anahtar <= buAy).map((a) => a.mts)}
               dipnot={referansAy ? <>{referansAyEtiketi}: <span className="text-white font-semibold">{referansAy.mts.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} MTS</span></> : "—"} />
             <GostergeKutusu sira={4} etiket="Ortalama Birim Fiyat" deger={toplamMts > 0 && toplamHacim > 0 ? tutarTam(toplamHacim / toplamMts) : "—"} alt={toplamMts > 0 ? `${paraBirimi} / MTS · tüm teslim şekilleri` : "miktar girilmemiş"}
@@ -679,7 +680,7 @@ export default function AnalizPage() {
               {/* Grafik + harita yan yana (50/50) */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
                 {aylikTrend.length > 0 && (
-                  <AylikGrafik className="" veri={aylikTrend} buAy={buAy} tutarKisa={tutarKisa} tutarTam={tutarTam} paraBirimi={paraBirimi} ikon={<BarChart3 size={12} />} />
+                  <AylikGrafik className="" veri={aylikTrend} buAy={buAy} tutarTam={tutarTam} paraBirimi={paraBirimi} ikon={<BarChart3 size={12} />} />
                 )}
                 <SevkiyatHaritasi className={aylikTrend.length > 0 ? "" : "xl:col-span-2"} limanlar={haritaLimanlari} hatlar={haritaHatlari} />
               </div>
@@ -690,8 +691,9 @@ export default function AnalizPage() {
                   ikon={<Users size={12} />}
                   baslik="Müşteri Dağılımı"
                   olcuEtiketi={`${musteriSatirlari.length} müşteri · hacim payı`}
+                  aramaYeri="Müşteri ara..."
                   satirlar={musteriSatirlari.map((m) => ({ anahtar: m.anahtar, ad: m.ad, deger: m.deger, pay: m.pay, alt: m.alt, ipucu: m.ipucu }))}
-                  altBilgi={<><span>Toplam {musteriSatirlari.length} müşteri</span><span className="text-white font-semibold">{tutarKisa(toplamHacim)}</span></>}
+                  altBilgi={<><span>Toplam {musteriSatirlari.length} müşteri</span><span className="text-white font-semibold">{tutarTam(toplamHacim)}</span></>}
                   data-musteri-dagilimi=""
                 />
               </div>
@@ -701,7 +703,7 @@ export default function AnalizPage() {
           {sekme === "lojistik" && (
             <div role="tabpanel" id="panel-lojistik" aria-labelledby="sekme-lojistik">
               {/* Varis Limanlari + Birim Fiyat + Transit Suresi tek tabloda */}
-              <LimanPerformansTablosu className="mb-4" satirlar={limanPerformansSatirlari} tutarKisa={tutarKisa} tutarTam={tutarTam} paraBirimi={paraBirimi} />
+              <LimanPerformansTablosu className="mb-4" satirlar={limanPerformansSatirlari} tutarTam={tutarTam} paraBirimi={paraBirimi} />
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
                 <Panel className="xl:col-span-5" ikon={<Ship size={12} />} baslik="Gemi Başına Konteyner" sag="Detay için tıklayın">
                   {gemiler.length === 0 ? (
@@ -772,6 +774,7 @@ export default function AnalizPage() {
           )}
         </>
       )}
+      </div>
     </AppShell>
   );
 }

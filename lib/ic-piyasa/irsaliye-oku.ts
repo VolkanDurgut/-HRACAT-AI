@@ -187,7 +187,7 @@ export async function irsaliyePdfMetni(dosya: File): Promise<string> {
     const { text } = await extractText(pdf, { mergePages: true });
     return Array.isArray(text) ? text.join(" ") : text;
   } finally {
-    try { await pdf.destroy(); } catch { /* yoksay */ }
+    try { await pdf.loadingTask.destroy(); } catch { /* yoksay */ }
   }
 }
 

@@ -401,7 +401,7 @@ export async function siparisFormuParcalari(dosya: File | Blob): Promise<MetinPa
       .filter((i) => typeof i.str === "string" && Array.isArray(i.transform))
       .map((i) => ({ metin: i.str as string, x: i.transform![4], y: i.transform![5] }));
   } finally {
-    try { await pdf.destroy(); } catch { /* yoksay */ }
+    try { await pdf.loadingTask.destroy(); } catch { /* yoksay */ }
   }
 }
 
@@ -422,7 +422,7 @@ export async function pdfBilgiMetni(dosya: File | Blob): Promise<string> {
       const i = (m?.info || {}) as Record<string, unknown>;
       return [i.Title, i.Subject, i.Keywords].filter((x): x is string => typeof x === "string").join(" ");
     } finally {
-      try { await pdf.destroy(); } catch { /* yoksay */ }
+      try { await pdf.loadingTask.destroy(); } catch { /* yoksay */ }
     }
   } catch {
     return "";

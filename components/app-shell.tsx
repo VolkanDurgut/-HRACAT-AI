@@ -9,6 +9,7 @@ import DestekWidget from "@/components/destek-widget";
 import CutoffUyarilari from "@/components/cutoff-uyarilari";
 import ExportFormUyarisi from "@/components/export-form-uyarisi";
 import { ArkaPlanGorseli } from "@/components/arka-plan-gorseli";
+import { EvrenZemini } from "@/components/evren/evren-zemini";
 import { LogOut, ShieldAlert } from "lucide-react";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
 import { girisSonrasiKaydet } from "@/lib/giris-donus";
@@ -151,6 +152,8 @@ export function KabukCercevesi({ children }: { children: React.ReactNode }) {
     // isolate: arka plan gorseli (-z) bu kabin zemininin USTUNDE, icerigin altinda kalir
     <div className="relative isolate min-h-screen overflow-x-hidden" style={{ backgroundColor: PAGE_BG }}>
       <ArkaPlanGorseli tur="uygulama" />
+      {/* 17.12.2026: kilavuzun evreni tum uygulamada (bulutsu + suzulen yildizlar); kartlarin arkasinda */}
+      <EvrenZemini />
       <Sidebar />
       <main className="md:ml-[240px] min-h-screen w-full md:w-[calc(100%-240px)] max-w-full overflow-x-hidden">
         <div className="p-4 md:p-6 pt-16 md:pt-6 pb-24 md:pb-6">

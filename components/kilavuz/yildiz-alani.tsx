@@ -17,7 +17,14 @@ function hexRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function YildizAlani({ renk, warpRef }: { renk: string; warpRef: React.MutableRefObject<number> }) {
+/**
+ * 17.12.2026: tum uygulamanin zemini (components/evren/evren-zemini.tsx) da kullanir; orada daha hafif ayar:
+ * `sayi` (yildiz adedi), `dprUst` (piksel yogunlugu tavani), `kareMs` (iki kare arasi en az sure; 0 = her kare).
+ * Verilmezse kilavuzdaki eski davranis (420 yildiz, DPR 2, her kare).
+ */
+export function YildizAlani({ renk, warpRef, sayi = 420, dprUst = 2, kareMs = 0 }: {
+  renk: string; warpRef: React.MutableRefObject<number>; sayi?: number; dprUst?: number; kareMs?: number;
+}) {
   const tuvalRef = useRef<HTMLCanvasElement>(null);
   const renkRef = useRef(hexRgb(renk));
   renkRef.current = hexRgb(renk);
@@ -31,7 +38,7 @@ export function YildizAlani({ renk, warpRef }: { renk: string; warpRef: React.Mu
     try { azalt = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* eski tarayici */ }
 
     let g = 0, y = 0, dpr = 1;
-    const SAYI = 420;
+    const SAYI = Math.max(40, Math.min(600, Math.round(sayi)));
     const yildizlar: Yildiz[] = [];
     const yeni = (s: Yildiz | null): Yildiz => {
       const z = s ? 1 : Math.random();
@@ -42,7 +49,7 @@ export function YildizAlani({ renk, warpRef }: { renk: string; warpRef: React.Mu
     for (let i = 0; i < SAYI; i++) yildizlar.push(yeni(null));
 
     const boyutla = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(dprUst, window.devicePixelRatio || 1);
       g = tuval.clientWidth; y = tuval.clientHeight;
       tuval.width = Math.round(g * dpr); tuval.height = Math.round(y * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -53,7 +60,11 @@ export function YildizAlani({ renk, warpRef }: { renk: string; warpRef: React.Mu
 
     let hiz = 0; // yumusak warp
     let kare = 0;
-    const ciz = () => {
+    let son = 0;
+    const ciz = (zaman?: number) => {
+      // Hafif mod: kareMs dolmadan cizme (yildizlar yine akar, CPU yarisina iner)
+      if (kareMs > 0 && typeof zaman === "number" && zaman - son < kareMs) { kare = requestAnimationFrame(ciz); return; }
+      if (typeof zaman === "number") son = zaman;
       const hedef = azalt ? 0 : Math.max(0, Math.min(1, warpRef.current));
       hiz += (hedef - hiz) * 0.08;
       const [r, gr, b] = renkRef.current;
@@ -90,6 +101,7 @@ export function YildizAlani({ renk, warpRef }: { renk: string; warpRef: React.Mu
     kare = requestAnimationFrame(ciz);
     document.addEventListener("visibilitychange", gorunurluk);
     return () => { cancelAnimationFrame(kare); ro.disconnect(); document.removeEventListener("visibilitychange", gorunurluk); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [warpRef]);
 
   return <canvas ref={tuvalRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" />;

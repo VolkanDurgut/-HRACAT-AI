@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { ilkErisilebilirSayfa } from "@/lib/yetki-utils";
 import { yoneticiMi } from "@/lib/asistan/gorunum";
+import { sayfaGecisiBaslat } from "@/components/sayfa-gecisi";
+import { PROFORMA_EVRENI_AC, useTamEkranEvren } from "@/lib/evren-durumu";
 import { LayoutDashboard, FolderOpen, FileUp, Archive, LogOut, Menu, X, Weight, User, Anchor, Settings, ChevronDown, ShieldCheck, Ship, FileCheck2, Wheat, FileSignature, ShoppingCart, BookOpen, ClipboardCheck, ClipboardList, Store, Mail, DatabaseBackup, Link2, ListTodo, Radar, Truck } from "lucide-react";
 
 type MenuItem = {
@@ -24,8 +26,7 @@ const mainItems: MenuItem[] = [
   // 10.11.2026: PAZAR (UNEX Satis CRM) - Kontrol Merkezi'nin hemen alti (kullanici karari); yalniz yetkiliye gorunur
   { label: "Pazar", href: "/pazar", icon: <Store size={18} />, yetkiKey: "pazar", yalnizYetkili: true },
   { label: "Ana Panel",     href: "/panel",       icon: <FolderOpen size={18} />,      yetkiKey: "panel" },
-  // Proforma olusturucu (17.10.2026): "Yeni Dosya Ac"in hemen ustunde (kullanici karari)
-  { label: "Proforma Oluştur", href: "/proformalar", icon: <FileSignature size={18} />,   yetkiKey: "proformalar" },
+  // Proforma olusturucu: 17.12.2026'dan beri listenin EN USTUNDE, alevli giris (AlevliProformaGirisi, asagida)
   // 25.10.2026: "Yeni Dosya Ac" -> "Proforma Yukle" (kullanici karari; adres ve yetki ayni)
   { label: "Proforma Yükle", href: "/yeni-dosya", icon: <FileUp size={18} />,        yetkiKey: "yeni_dosya" },
   // 11.11.2026: Siparis Listesi + Yukleme Plani - Excel'leri kimse doldurmaz; proforma/dosya/rezervasyondan otomatik
@@ -83,9 +84,12 @@ const TEXT_MUTED = "#8B95A5";
 // Marka (11.11.2026, kullanici): logonun yaninda yalniz "IHRACAT YONETIM". 20.11.2026: program adi "UNEX-AI".
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { signOut, user, yetkiler, isSuperAdmin } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ayarlarAcik, setAyarlarAcik] = useState(pathname.startsWith("/ayarlar"));
+  // 17.12.2026: tam ekran evren (Proforma Olustur) acikken kenar cubugu yok (lib/evren-durumu.ts)
+  const tamEkran = useTamEkranEvren();
 
   const isActive = (href: string) => {
     // 02.12.2026: tek "Ic Piyasa" ogesi tum /ic-piyasa alt sayfalarinda (Alis dahil) aktif
@@ -98,8 +102,9 @@ export default function Sidebar() {
   // macOS tarzi (22.10.2026): yuzen, kenarlari yuvarlak cam panel; arka plan gorseli
   // her zaman acik oldugu icin yari saydam + bulanik (harita alttan sezilir).
   const panelStil: React.CSSProperties = {
-    backgroundColor: "rgba(16,20,28,0.62)", borderColor: "rgba(255,255,255,0.08)",
-    backdropFilter: "blur(20px) saturate(140%)", WebkitBackdropFilter: "blur(20px) saturate(140%)",
+    // 17.12.2026 performans: arkada hareketli yildiz alani var; tam boy buzlu cam (backdrop-filter) her karede yeniden
+    // bulaniklastiriliyordu (kasma). Bulaniklik kaldirildi, panel daha opak (okunurluk ayni).
+    backgroundColor: "rgba(14,18,25,0.9)", borderColor: "rgba(255,255,255,0.08)",
   };
 
   const renderItem = (item: MenuItem) => {
@@ -156,6 +161,19 @@ export default function Sidebar() {
 
       <nav className="flex-1 px-2 pb-3 overflow-y-auto overscroll-contain" aria-label="Ana menü">
         <Bolum baslik="İhracat" />
+        <AlevliProformaGirisi
+          erisim={!!yetkiler.sayfa_yetkileri.proformalar}
+          aktif={isActive("/proformalar")}
+          onAc={(e) => {
+            // ctrl / cmd / orta tik: tarayicinin kendi davranisi (yeni sekme)
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            closeMobile();
+            if (pathname.startsWith("/proformalar")) { window.dispatchEvent(new Event(PROFORMA_EVRENI_AC)); return; }
+            sayfaGecisiBaslat("/proformalar", "Proforma Oluştur");
+            router.push("/proformalar");
+          }}
+        />
         <div className="space-y-0.5">{mainItems.filter((i) => !i.yalnizYetkili || yetkiler.sayfa_yetkileri[i.yetkiKey]).map(renderItem)}</div>
 
         <Bolum baslik="Operasyon" />
@@ -255,6 +273,8 @@ export default function Sidebar() {
     </>
   );
 
+  if (tamEkran) return null;
+
   return (
     <>
       <button
@@ -287,5 +307,37 @@ export default function Sidebar() {
         {navContent}
       </aside>
     </>
+  );
+}
+
+/**
+ * ALEVLI PROFORMA GIRISI (17.12.2026). Kullanici: "Proforma olustur Kontrol merkezinin hemen ustune sari alevler ile
+ * parliyor sekilde gozukmeli. Ve tikladiginda unex logo gecisi ile beraber acilmali."
+ * Tiklama: logolu sayfa gecisi ("Proforma Oluştur" yazarak; components/sayfa-gecisi.tsx) ve tam ekran evren.
+ * Zaten Proforma sayfasindaysa (klasik gorunum) sayfa yeniden yuklenmez; evren acilir (PROFORMA_EVRENI_AC).
+ * Alevler yalniz CSS (globals.css .alev-*); "hareketi azalt" acikken durur, parilti sabit kalir.
+ * Yetkisi olmayana diger ogeler gibi soluk ve tiklanamaz.
+ */
+export function AlevliProformaGirisi({ erisim, aktif, onAc }: { erisim: boolean; aktif: boolean; onAc: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+  if (!erisim) {
+    return (
+      <div className="mb-1 flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[13px] font-medium cursor-not-allowed select-none opacity-40"
+        style={{ color: TEXT_MUTED }} title="Bu bölüme erişim yetkiniz yok">
+        <span className="shrink-0"><FileSignature size={18} /></span>
+        <span className="truncate">Proforma Oluştur</span>
+      </div>
+    );
+  }
+  return (
+    <a href="/proformalar" onClick={onAc} aria-current={aktif ? "page" : undefined} data-testid="menu-proforma-alev"
+      className={`alev-giris group mb-1.5 ${aktif ? "alev-aktif" : ""}`}>
+      <span className="alev-zemin" aria-hidden="true" />
+      <span className="alev-diller" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i} className={`alev-dil alev-dil-${i}`} />)}
+      </span>
+      <span className="alev-kivilcim" aria-hidden="true"><span /><span /><span /></span>
+      <span className="relative z-10 shrink-0 alev-ikon"><FileSignature size={18} /></span>
+      <span className="relative z-10 truncate alev-yazi">Proforma Oluştur</span>
+    </a>
   );
 }

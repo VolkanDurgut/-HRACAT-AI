@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useTamEkranEvren } from "@/lib/evren-durumu";
 import { supabase } from "@/lib/supabase";
 import { X, Loader2, Paperclip, Send, CheckCircle2, AlertTriangle, Lightbulb, Frown, Trash2 } from "lucide-react";
 import { CARD_BG, CARD_BORDER, TEXT_MUTED, ACCENT, alfa } from "@/lib/theme";
@@ -26,6 +27,7 @@ const MAKS_DOSYA_BOYUTU = 8 * 1024 * 1024; // 8 MB
 
 export default function DestekWidget() {
   const { user, companyId } = useAuth();
+  const tamEkran = useTamEkranEvren();
   const [acik, setAcik] = useState(false);
   const [tur, setTur] = useState<GeriBildirimTuru>("sorun");
   const [mesaj, setMesaj] = useState("");
@@ -105,6 +107,8 @@ export default function DestekWidget() {
   };
 
   if (!user) return null;
+  // 17.12.2026: tam ekran evren (Proforma Olustur) acikken gizli; alt cubuktaki Kaydet / PDF dugmeleriyle cakismasin
+  if (tamEkran) return null;
   const hitap = kullaniciHitabi(user.email, user.user_metadata);
 
   return (

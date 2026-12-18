@@ -14,6 +14,7 @@
 
 import { diibAnahtari as diibAnahtariYerel } from "@/lib/diib/hesap";
 import { limanAnahtari as limanAnahtariYerel } from "@/lib/liman-anahtari";
+import { kisaltmaBul } from "@/lib/kisaltma";
 
 export type FaturaKontrolSonucu = {
   uyumlu: boolean;
@@ -123,6 +124,11 @@ export function faturaMetniOku(metin: string): OkunanFatura | null {
   const net = /\bNET(?:\s*KG)?\s*:\s*([\d.,]+)/.exec(n);
   const brut = /\bBRUT(?:\s*KG)?\s*:\s*([\d.,]+)/.exec(n);
   const kap = /\bKAP\s*ADEDI\s*:\s*([\d.,]+)/.exec(n);
+  // 18.12.2026: iki kalemli ambalaj "KAP ADEDI :500 PIECES OF 50 KG+2.000 PIECES OF 25 KG PP BAGS" -> 2.500 (yalniz ilk
+  // sayi okunuyordu: 0162 yanlis "Kap adedi uyusmazligi"). Alan icindeki "<sayi> PIECES/PCS/ADET/CUVAL" kalemleri toplanir.
+  const kapAlani = /\bKAP\s*ADEDI\s*:\s*(.{1,160}?)(?=\s*(?:BRUT|NET\b|TESLIM|KONTEYNER|DIIB|ARACI|GEMI|MARKA|ODEME|VARIS|CIKIS|¦|$))/.exec(n);
+  const kapKalemleri = kapAlani ? Array.from(kapAlani[1].matchAll(/(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:PIECES|PIECE|PCS|ADET|CUVAL|BAGS)\b/g)).map((m) => trSayi(m[1]) || 0) : [];
+  const kapToplam = kapKalemleri.length >= 2 ? kapKalemleri.reduce((a, b) => a + b, 0) : null;
   // Kalem satirlarindaki "48.000 KG" miktarlari: aciklamada NET yazmiyorsa net yerine
   const kalemKg = Array.from(n.matchAll(/\b(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?\s*KG\s+[\d.,]+\s*(?:USD|EUR|GBP)\b/g)).map((m) => trSayi(m[1]) || 0);
   const konteynerler = Array.from(new Set(Array.from(n.matchAll(KONTEYNER)).map((m) => `${m[1]}${m[2]}`)));
@@ -138,7 +144,7 @@ export function faturaMetniOku(metin: string): OkunanFatura | null {
     paraBirimi: odenecek ? (odenecek[2] === "TRY" ? "TL" : odenecek[2]) : null,
     netKg: net ? trSayi(net[1]) : kalemKg.length ? kalemKg.reduce((a, b) => a + b, 0) : null,
     brutKg: brut ? trSayi(brut[1]) : null,
-    kap: kap ? trSayi(kap[1]) : null,
+    kap: kapToplam ?? (kap ? trSayi(kap[1]) : null),
     konteynerler,
     ek: faturaEkOku(n),
   };
@@ -395,8 +401,10 @@ function faturaAlanKontrolleri(f: OkunanFatura, b: FaturaBeklenen, sistemK: Set<
     const metin = e?.alici ? sade(e.alici) : e?.metin || "";
     const tam = !!ilk && kelimeVar(metin, ilk);
     const kisa = !tam && !!desen && desen.test(metin);
-    ekle("Alıcı", tam || kisa ? "uyumlu" : "bilgi", s.aliciFirma, e?.alici || "-",
-      kisa ? "Baş harfleriyle yazılmış." : tam ? undefined : "Alıcı adı faturada bulunamadı; kısaltılmış olabilir, elle bakın.", true);
+    // 18.12.2026: noktali kisaltma ("S.A.SAR", "B.A.A.S.Y", "D.U.F.I") - lib/kisaltma.ts
+    const kisaltma = !tam && !kisa ? kisaltmaBul(s.aliciFirma, metin) : null;
+    ekle("Alıcı", tam || kisa || kisaltma ? "uyumlu" : "bilgi", s.aliciFirma, e?.alici || "-",
+      kisa ? "Baş harfleriyle yazılmış." : kisaltma ? `Kısaltmayla yazılmış (${kisaltma}).` : tam ? undefined : "Alıcı adı faturada bulunamadı; kısaltılmış olabilir, elle bakın.", true);
   }
   if (s.marka) {
     const sis = sade(s.marka).split(/[,/]+| VE /).map((x) => x.replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").replace(/ BRAND$/, "").trim()).filter(Boolean);

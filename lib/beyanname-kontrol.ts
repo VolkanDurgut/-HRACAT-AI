@@ -20,6 +20,7 @@
 import { gidecegiUlke } from "@/lib/ulke-bul";
 import { limanAnahtari, sadelestir } from "@/lib/liman-anahtari";
 import { diibAnahtari } from "@/lib/diib/hesap";
+import { kisaltmaBul } from "@/lib/kisaltma";
 import { konteynerGecerli, kontrolHanesiHatalari, kontrolHanesiNotu } from "@/lib/konteyner-no";
 
 export type BeyannameOkunan = {
@@ -100,7 +101,8 @@ export function beyannameMetniOku(metinler: string[]): BeyannameOkunan {
   }
 
   // "Gemi ORNEK GEMI 49.95" / "Gemi MV ORNEK YILDIZ / 26 / 469"
-  const gemi = /GEMI\s+([A-Z][A-Z0-9 .\-]*?[A-Z])(?=\s*(?:\/|\d|GEMI|$))/.exec(metin);
+  // 18.12.2026: "Gemi M/V XIANG YU" - on ek (M/V, M/S, MT) atlanir; "/" sayesinde ad okunamiyordu (0162 "Gemi okunamadi")
+  const gemi = /GEMI\s+(?:M\/?[VS]\.?\s+|MT\.?\s+)?([A-Z][A-Z0-9 .\-]*?[A-Z])(?=\s*(?:\/|\d|GEMI|$))/.exec(metin);
   const inco = INCOTERM.exec(metin);
   // Esyanin bulundugu yer: "G0060 MARPORT" (onceki kutuya bitisik "ODEMEG0060" olabilir; sonraki kutu da bitisik: "G0060 ORNEKPORTAMBARLI GUMRUK..." olabilir)
   const yer = /G\d{4}\s?([A-Z]{3,})/.exec(sadelestir(anaMetin));
@@ -308,8 +310,11 @@ export function beyannameKarsilastir(o: BeyannameOkunan, b: BeyannameBeklenen, s
   if (b.varisLimani) {
     const anahtar = limanAnahtari(b.varisLimani);
     const ilk = anahtar ? anahtar.split(" ")[0] : "";
-    ekle("Varış / teslim yeri", ilk && ` ${o.metin} `.includes(` ${ilk} `) ? "uyumlu" : "bilgi", b.varisLimani, ilk && ` ${o.metin} `.includes(` ${ilk} `) ? ilk : "-",
-      ilk && ` ${o.metin} `.includes(` ${ilk} `) ? undefined : "Liman adı beyannamede bulunamadı; elle bakın.");
+    // 18.12.2026: kutular bitisik gelebiliyor ("GANA TEMA008 1 CIF"): kelime sinirinda yalniz HARF aranir, rakam bitisik olabilir
+    const ilkTemiz = ilk.replace(/[^A-Z0-9]/g, "");
+    const limanVar = ilkTemiz.length >= 2 && new RegExp(`(?:^|[^A-Z])${ilkTemiz}(?=[^A-Z]|$)`).test(o.metin);
+    ekle("Varış / teslim yeri", limanVar ? "uyumlu" : "bilgi", b.varisLimani, limanVar ? ilk : "-",
+      limanVar ? undefined : "Liman adı beyannamede bulunamadı; elle bakın.");
     const ulke = gidecegiUlke(b.varisLimani);
     if (ulke) {
       const u = sadelestir(ulke);
@@ -324,8 +329,11 @@ export function beyannameKarsilastir(o: BeyannameOkunan, b: BeyannameBeklenen, s
     const ilkKelime = sadelestir(b.aliciFirma).split(/[^A-Z0-9]+/).filter((x) => x.length >= 3)[0] || "";
     const desen = basHarfDeseni(b.aliciFirma);
     const var_ = (ilkKelime && ` ${o.metin} `.includes(` ${ilkKelime} `)) || (desen ? desen.test(o.metin) : false);
-    ekle("Alıcı", var_ ? "uyumlu" : "bilgi", b.aliciFirma, var_ ? (desen && desen.test(o.metin) && !(` ${o.metin} `.includes(` ${ilkKelime} `)) ? "baş harfleriyle yazılmış" : "var") : "-",
-      var_ ? undefined : "Alıcı adı beyannamede bulunamadı; kısaltılmış olabilir, elle bakın.");
+    // 18.12.2026: noktali kisaltma ("S.A.SAR", "D.U.F.I", "B.A.A.S.Y"; "V.D." kutusuna yapisik olabilir) - lib/kisaltma.ts
+    const kisaltma = !var_ ? kisaltmaBul(b.aliciFirma, o.metin) : null;
+    ekle("Alıcı", var_ || kisaltma ? "uyumlu" : "bilgi", b.aliciFirma,
+      kisaltma ? `kısaltma: ${kisaltma}` : var_ ? (desen && desen.test(o.metin) && !(` ${o.metin} `.includes(` ${ilkKelime} `)) ? "baş harfleriyle yazılmış" : "var") : "-",
+      var_ || kisaltma ? undefined : "Alıcı adı beyannamede bulunamadı; kısaltılmış olabilir, elle bakın.");
   }
 
   const uyusmayan = k.filter((x) => x.durum === "uyusmuyor");
